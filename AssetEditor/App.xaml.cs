@@ -50,7 +50,13 @@ namespace AssetEditor
             Current.DispatcherUnhandledException += new DispatcherUnhandledExceptionEventHandler(DispatcherUnhandledExceptionHandler);
 
             // Before anything loads: the game's packs load before there is a window to show anything in.
-            BusyPopup.Watch(Dispatcher);
+            if (e.Args.Contains(BackgroundMode.Argument))
+            {
+                _ = BackgroundMode.Start();
+                AssetEditorIpcServer.PipeName = AssetEditorIpcServer.BackgroundPipeName;
+            }
+            else
+                BusyPopup.Watch(Dispatcher);
             using var starting = BusyWork.Doing("Starting AssetEditor");
 
             var forceValidateServiceScopes = Debugger.IsAttached;
@@ -98,6 +104,9 @@ namespace AssetEditor
 
             _ipcServer = _serviceProvider.GetRequiredService<AssetEditorIpcServer>();
             _ipcServer.Start();
+
+            if (BackgroundMode.Enabled)
+                return;
 
             _ = CheckVersion(uiCommandFactory);
 
@@ -184,6 +193,7 @@ namespace AssetEditor
             mainWindow.DataContext = _serviceProvider.GetRequiredService<MainViewModel>();
             _ = _serviceProvider.GetRequiredService<PackChangedOnDiskChecker>(); // Checks open packs for outside changes whenever AE regains focus
             mainWindow.Closed += OnMainWindowClosed;
+            mainWindow.ShowInTaskbar = !BackgroundMode.Enabled;
             mainWindow.Show();
 
             // Ensure the window doesn't cover up the windows bar

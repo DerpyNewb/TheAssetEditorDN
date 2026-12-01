@@ -8,8 +8,10 @@ namespace Editors.Ipc
 {
     public class AssetEditorIpcServer : IDisposable
     {
-        public const string PipeName = "TheAssetEditor.Ipc";
-        public const string OwnershipMutexName = @"Local\TheAssetEditor.Ipc.Owner";
+        public const string BackgroundPipeName = "TheAssetEditor.Ipc.Background";
+        /// <summary>An instance started with --background serves BackgroundPipeName, so it never takes the pipe from the user's own.</summary>
+        public static string PipeName { get; set; } = "TheAssetEditor.Ipc";
+        public static string OwnershipMutexName => $@"Local\{PipeName}.Owner";
 
         // The pipe serves one client at a time, so a client that never finishes its request, or sends an
         // endless one, would otherwise hold it (and the memory for the request) forever.
