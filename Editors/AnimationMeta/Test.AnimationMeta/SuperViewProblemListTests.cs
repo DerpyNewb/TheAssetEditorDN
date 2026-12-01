@@ -4,6 +4,7 @@ using Editors.AnimationMeta.SuperView.Timeline;
 using Editors.AnimationMeta.SuperView.Visualisation;
 using Editors.Shared.Core.Common;
 using Editors.Shared.Core.Common.BaseControl;
+using GameWorld.Core.Components;
 using GameWorld.Core.Vfx;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.ToolCreation;
@@ -24,17 +25,7 @@ namespace Test.AnimationMeta
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
-            _runner.CreateCaContainer();
-            _runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
-
-            _superView = (SuperViewViewModel)_runner.ServiceProvider.GetRequiredService<IEditorManager>().Create(EditorEnums.SuperView_Editor)!;
-            _superView.Load(new AnimationToolInput
-            {
-                Mesh = _runner.PackFileService.FindFile(@"variantmeshes\variantmeshdefinitions\skv_throt.variantmeshdefinition")!,
-                FragmentName = @"animations/database/battle/bin/hu17_dlc16_throt.bin",
-                AnimationSlot = DefaultAnimationSlotTypeHelper.GetfromValue("ATTACK_5"),
-            });
+            (_runner, _, _superView) = ThrotSuperView.Open();
             _builder = _runner.GetRequiredServiceInCurrentEditorScope<IMetaDataBuilder>();
         }
 
@@ -82,7 +73,42 @@ namespace Test.AnimationMeta
             Assert.That(Drawn, Has.Count.EqualTo(before));
         }
 
-        // A corridor 0 wide used to throw out of the rebuild and leave the scene half built.
+        // A rigid model names no skeleton, so the prop's animation plays on the skeleton its own file names
+        [Test]
+        public void AStaticPropModelWithAnAnimation_IsDrawnWithTheAnimation()
+        {
+            const string staticModel = @"variantmeshes\wh_variantmodels\hu1\emp\emp_props\emp_karl_franz_hammer_2h_01.rigid_model_v2";
+            _runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), false);
+            var before = Drawn.Count;
+            var prop = Tag("ANIMATED_PROP_14", 1);
+            Assert.That(prop.Variables.Single(x => x.FieldName == "Animation Name").ValueAsString, Is.Not.Empty);
+
+            Set(prop, "Model Name", staticModel);
+
+            Assert.That(_builder.Problems.Where(x => x.Source == prop._input), Is.Empty);
+            Assert.That(Drawn, Has.Count.EqualTo(before));
+        }
+
+        // A prop that throws while it is built leaves no animation player running. A file that isn't an animation makes
+        // the prop throw after its model is loaded. A prop's player runs on the main animation's clock, never in the container.
+        [Test]
+        public void APropThatFailsToBuild_LeavesNoAnimationPlayerRunning()
+        {
+            var players = _runner.GetRequiredServiceInCurrentEditorScope<AnimationsContainerComponent>().Players;
+            int Live() => players.Count(x => !x.MarkedForRemoval);
+            var prop = Tag("ANIMATED_PROP_14", 1);
+            var model = prop.Variables.Single(x => x.FieldName == "Model Name").ValueAsString;
+            var before = Live();
+
+            Set(prop, "Animation Name", model);
+            Assert.That(_builder.Problems.Where(x => x.Source == prop._input).Select(x => x.ReasonKey), Is.EqualTo(new[] { "SuperView.Problems.PreviewFailed" }));
+            Set(prop, "Scale", "2");
+            Set(prop, "Scale", "3");
+
+            Assert.That(Live(), Is.EqualTo(before));
+        }
+
+        // A corridor 0 wide must not throw out of the rebuild and leave the scene half built
         [Test]
         public void ASplashAttackThatCannotBeDrawn_IsAProblem_NotAnException()
         {

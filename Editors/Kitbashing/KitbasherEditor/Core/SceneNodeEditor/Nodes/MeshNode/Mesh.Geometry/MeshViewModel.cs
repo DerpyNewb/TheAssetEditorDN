@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Editors.KitbasherEditor.Commands;
 using Editors.KitbasherEditor.Core;
 using GameWorld.Core.Components;
 using GameWorld.Core.SceneNodes;
@@ -63,8 +64,7 @@ namespace Editors.KitbasherEditor.ViewModels.SceneExplorer.Nodes.Rmv2
             var newPiv = new Vector3((float)Pivot.X.Value, (float)Pivot.Y.Value, (float)Pivot.Z.Value);
             var root = _sceneManager.GetNodeByName<MainEditableNode>(SpecialNodes.EditableModel);
             var allMeshes = root.GetMeshesInLod(0, false);
-            foreach (var mesh in allMeshes)
-                mesh.PivotPoint = newPiv;
+            _commandFactory.CreateWithBuilder<SetPivotPointCommand>().Configure(x => x.Configure(allMeshes, newPiv)).BuildAndExecute();
         }
 
         // Moves the pivot into the vertices as one undo step, so the mesh draws where it did with a pivot of 0, 0, 0, which

@@ -90,25 +90,15 @@ namespace Editors.AnimatioReTarget.Editor.BoneHandling
             if (_skeletonBoneHighlighter == null)
                 return;
                 
-            if(value == null)
-            {
-                _skeletonBoneHighlighter.SelectSourceSkeletonBone(-1);
-                _skeletonBoneHighlighter.SelectTargetSkeletonBone(-1);
-            }
-            else
-            {
-                _skeletonBoneHighlighter.SelectSourceSkeletonBone(value.BoneIndex);
-                if(value.HasMapping)
-                    _skeletonBoneHighlighter.SelectTargetSkeletonBone(value.MappedIndex);
-                else
-                    _skeletonBoneHighlighter.SelectTargetSkeletonBone(-1);
-            }
+            // A node is a target bone; its mapping is a source bone
+            _skeletonBoneHighlighter.SelectMeshSkeletonBone(value?.BoneIndex ?? -1);
+            _skeletonBoneHighlighter.SelectParentSkeletonBone(value != null && value.HasMapping ? value.MappedIndex : -1);
         }
 
         public void SetSceneNodes(SceneObject source, SceneObject target, SceneObject generated)
         {
-            // The tree is the target skeleton, drawn by the generated model; the mapping window calls its bones "source" too.
-            _skeletonBoneHighlighter = new SkeletonBoneHighlighter(generated, source);
+            // The mapping window maps the target skeleton (its mesh bones, drawn on the generated model) onto the source
+            _skeletonBoneHighlighter = new SkeletonBoneHighlighter(mesh: generated, parent: source);
         }
 
         public void UpdateTargetSkeleton(string? skeletonName) 

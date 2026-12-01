@@ -71,7 +71,7 @@ namespace Editors.TextureEditor.ViewModels
             _packFile = packFile;
 
             DisplayName = _packFile.Name;
-            ReplaceTextureType.Value = PngToDdsImporterViewModel.Guess(Path.GetFileNameWithoutExtension(_packFile.Name).ToLowerInvariant());
+            ReplaceTextureType.Value = PngToDdsImporterViewModel.GuessTextureType(Path.GetFileNameWithoutExtension(_packFile.Name).ToLowerInvariant());
 
             var viewModel = new TexturePreviewViewModel();
             viewModel.ImagePath.Value = _pfs.GetFullPath(_packFile);

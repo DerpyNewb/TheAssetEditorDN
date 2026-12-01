@@ -19,6 +19,8 @@ using Shared.Core.Events;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Utility;
+using Shared.Core.Services;
+using Shared.Core.ToolCreation;
 using Shared.GameFormats.Animation;
 using Shared.GameFormats.AnimationPack;
 using Shared.Ui.Common;
@@ -26,7 +28,7 @@ using SkeletonBoneNode = Editors.Shared.Core.Common.ReferenceModel.SkeletonBoneN
 
 namespace Editors.AnimationVisualEditors.AnimationKeyframeEditor
 {
-    public partial class AnimationKeyframeEditorViewModel : EditorHostBase, IDisposable
+    public partial class AnimationKeyframeEditorViewModel : EditorHostBase, ISaveableEditor, IDisposable
     {
         public override Type EditorViewModelType => typeof(EditorView);
         public override global::Shared.Core.ToolCreation.EditorEnums LayoutKey => global::Shared.Core.ToolCreation.EditorEnums.AnimationKeyFrame_Editor;
@@ -73,6 +75,9 @@ namespace Editors.AnimationVisualEditors.AnimationKeyframeEditor
         public NotifyAttr<bool> PasteScale { get; set; } = new(true);
 
         public NotifyAttr<bool> IsDirty { get; set; } = new(false);
+
+        // Closing the editor asks first while this is set
+        public bool HasUnsavedChanges { get => IsDirty.Value; set => IsDirty.Value = value; }
 
         public NotifyAttr<bool> AutoSelectPreviousBonesOnFrameChange { get; set; } = new(false);
 
@@ -136,12 +141,14 @@ namespace Editors.AnimationVisualEditors.AnimationKeyframeEditor
             CommandManager commandExecutor,
             IFileSaveService packFileSaveService,
             JointLimitStore jointLimitStore,
-            IEventHub eventHub)
+            IEventHub eventHub,
+            LocalizationManager localizationManager)
             : base(editorHostParameters)
         {
             DisplayName = "Keyedframing Editor";
             _pfs = pfs;
             _jointLimitStore = jointLimitStore;
+            _localizationManager = localizationManager;
 
 
             _skeletonAnimationLookUpHelper = skeletonAnimationLookUpHelper;
@@ -165,9 +172,21 @@ namespace Editors.AnimationVisualEditors.AnimationKeyframeEditor
             _eventHub = eventHub;
             // Every selection change, on whichever selection state is current: the gizmo toolbox hears only the first one.
             eventHub.Register<SelectionChangedEvent>(this, x => Sheet.BonesPicked(x.NewState));
+            eventHub.Register<CommandStackChangedEvent>(this, OnCommandStackChanged);
         }
 
         readonly IEventHub _eventHub;
+        readonly LocalizationManager _localizationManager;
+
+        // Every edit to the frames is an undoable command. Selecting bones is one too, but not a mutation
+        void OnCommandStackChanged(CommandStackChangedEvent e)
+        {
+            if (e.IsMutation)
+                IsDirty.Value = true;
+        }
+
+        bool ConfirmDiscardEdits() =>
+            !IsDirty.Value || MessageBox.Show(_localizationManager.Get("AnimationKeyframeEditor.DiscardEdits"), "Unsaved changes", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
 
         private void OutputAnimationSetSelected(IAnimationBinGenericFormat newValue)
         {
@@ -208,6 +227,8 @@ namespace Editors.AnimationVisualEditors.AnimationKeyframeEditor
             _mount.SkeletonChanged += MountSkeletonChanged;
             _rider.SkeletonChanged += RiderSkeletonChanges;
             _rider.AnimationChanged += TryReGenerateAnimation;
+            // Loading another animation replaces the edited clip, so the edits would be lost
+            _rider.ConfirmAnimationReplace = ConfirmDiscardEdits;
 
             MountLinkController = new MountLinkViewModel(SceneObjectEditor, _pfs, _skeletonAnimationLookUpHelper, rider, mount, UpdateCanSaveAndPreviewStates);
 
@@ -387,6 +408,10 @@ namespace Editors.AnimationVisualEditors.AnimationKeyframeEditor
             _gizmoToolbox.ScaleMode();
         }
 
+        System.Windows.Input.ICommand? _undoCommand, _redoCommand;
+        public override System.Windows.Input.ICommand UndoCommand => _undoCommand ??= new CommunityToolkit.Mvvm.Input.RelayCommand(UndoPose);
+        public override System.Windows.Input.ICommand RedoCommand => _redoCommand ??= new CommunityToolkit.Mvvm.Input.RelayCommand(RedoPose);
+
         public void UndoPose()
         {
             Pause();
@@ -530,8 +555,9 @@ namespace Editors.AnimationVisualEditors.AnimationKeyframeEditor
             var path = _rider.AnimationName.Value;
             MessageBox.Show($"this will save with anim version {animFile.Header.Version}\n" +
                             $"on this path {path}\n", "warn", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            _packFileSaveService.Save(path, AnimationFile.ConvertToBytes(animFile), true);
-            IsDirty.Value = false;
+            // Null when the overwrite prompt is cancelled; the edits are still unsaved
+            if (_packFileSaveService.Save(path, AnimationFile.ConvertToBytes(animFile), true) != null)
+                IsDirty.Value = false;
         }
         public void SaveAs()
         {
@@ -545,8 +571,15 @@ namespace Editors.AnimationVisualEditors.AnimationKeyframeEditor
 
             MessageBox.Show($"this will save with anim version {animFile.Header.Version}", "info", MessageBoxButtons.OK, MessageBoxIcon.Information);
             var bytes = AnimationFile.ConvertToBytes(animFile);
-            _packFileSaveService.SaveAs(".anim", bytes);
-            IsDirty.Value = false;
+            // Null when the dialog is cancelled; the edits are still unsaved
+            if (_packFileSaveService.SaveAs(".anim", bytes) != null)
+                IsDirty.Value = false;
+        }
+
+        bool ISaveableEditor.Save()
+        {
+            Save();
+            return !IsDirty.Value;
         }
 
         public void Dispose()
@@ -563,6 +596,7 @@ namespace Editors.AnimationVisualEditors.AnimationKeyframeEditor
             {
                 _rider.SkeletonChanged -= RiderSkeletonChanges;
                 _rider.AnimationChanged -= TryReGenerateAnimation;
+                _rider.ConfirmAnimationReplace = null;
                 _rider.Player.OnFrameChanged -= RiderOnFrameChanged;
             }
         }

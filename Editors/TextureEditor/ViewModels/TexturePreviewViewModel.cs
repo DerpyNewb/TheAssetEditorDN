@@ -52,7 +52,7 @@ namespace Editors.TextureEditor.ViewModels
             _information = imageInformation;
             Width.Value = _information.Width;
             Height.Value = _information.Height;
-            Format.Value = _information.Format.ToString();
+            Format.Value = _information.StoredFormat;
             NumMipMaps.Value = _information.Header_MipMapCount;
             ColourSpaceWarning.Value = ImagePath.Value?.Contains("base_colour", System.StringComparison.OrdinalIgnoreCase) == true && _information is { IsDdsImage: true, HasSrgbFlag: false }
                 ? $"This base colour is {_information.FormatName}, which has no sRGB flag. The game reads its colours as linear and draws them lighter, often pink or washed out. Save it as BC1_UNORM_SRGB, BC3_UNORM_SRGB or BC7_UNORM_SRGB, which writes a DX10 header."

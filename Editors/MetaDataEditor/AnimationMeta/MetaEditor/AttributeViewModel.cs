@@ -23,6 +23,10 @@ namespace Editors.AnimationMeta.Presentation
 
         public bool IsModified { get; set; } = false;
 
+        // Off while the field is built: a vector field's text can't be parsed until its own editor is set up, and
+        // announcing that would rebuild SuperView once per field
+        readonly bool _publishValidityChanges;
+
         [ObservableProperty] string _valueAsString;
         [ObservableProperty] string _fieldName;
         [ObservableProperty] string _description;
@@ -49,9 +53,8 @@ namespace Editors.AnimationMeta.Presentation
             _valueAsString = valueStr;
             _fieldName = fieldName;
             _description = description;
-            // A field being built announces nothing. The vector and orientation fields fail the base parse here, before they set
-            // IsValid themselves, and SuperView takes each announcement as an edit: a sound rebuild per field of every row.
-            Validate(announceValidity: false);
+            Validate();
+            _publishValidityChanges = true;
         }
 
         partial void OnValueAsStringChanged(string value) => Validate();
@@ -67,13 +70,12 @@ namespace Editors.AnimationMeta.Presentation
             return true;
         }
 
-        void Validate(bool announceValidity = true)
+        void Validate()
         {
             var wasValid = IsValid;
             IsValid = _parser.Encode(ValueAsString, out _) != null;
-            // A value that cannot be saved changes nothing in the tag, and nor may putting the old value back, but SuperView
-            // lists the field as a problem while it is invalid.
-            if (announceValidity && wasValid != IsValid)
+            // SuperView lists an invalid field as a problem, so a change of validity is announced though the tag is unchanged
+            if (_publishValidityChanges && wasValid != IsValid)
                 _eventHub.Publish(new MetaDataAttributeChangedEvent());
             if (IsValid)
             {

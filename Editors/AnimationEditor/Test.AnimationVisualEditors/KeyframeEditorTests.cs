@@ -32,6 +32,81 @@ namespace Test.AnimationVisualEditors
         }
 
         [Test]
+        public void SelectingBonesIsNotAnUnsavedChange()
+        {
+            var (editor, _, _) = Open();
+            Assert.That(editor, Is.InstanceOf<ISaveableEditor>(), "closing only asks about unsaved changes in an ISaveableEditor");
+
+            editor.EnterSelectMode();
+            editor.CommandFactory.CreateWithBuilder<BoneSelectionCommand>().Configure(x => x.Configure([7], false, false)).BuildAndExecute();
+            Assert.That(((ISaveableEditor)editor).HasUnsavedChanges, Is.False);
+        }
+
+        [Test]
+        public void EditingFramesIsAnUnsavedChange()
+        {
+            var edits = new Dictionary<string, Action<AnimationKeyframeEditorViewModel>>
+            {
+                ["Duplicate frame"] = x =>
+                {
+                    x.Rider.Player.CurrentFrame = 2;
+                    x.DuplicateFrame();
+                },
+                ["Apply to current frame"] = x =>
+                {
+                    x.SetFrameRange(0, 10);
+                    x.Rider.Player.CurrentFrame = 5;
+                    x.InterpolationValue = 0.5f;
+                    x.ApplyInterpolationOnCurrentFrame();
+                },
+            };
+
+            foreach (var (name, edit) in edits)
+            {
+                var (editor, _, _) = Open();
+                edit(editor);
+                Assert.That(((ISaveableEditor)editor).HasUnsavedChanges, Is.True, name);
+            }
+        }
+
+        [Test]
+        public void BrowsingToAMeshWithAnotherSkeletonAsksBeforeDroppingTheEdits()
+        {
+            var runner = VanillaRiders.Load();
+            var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationKeyFrame_Editor);
+            var sceneObjectEditor = runner.GetRequiredServiceInCurrentEditorScope<SceneObjectEditor>();
+            var rider = editor.Rider;
+            sceneObjectEditor.SetMesh(rider, runner.PackFileService.FindFile(RiderMesh)!);
+            sceneObjectEditor.SetAnimation(rider, RiderAnimation);
+            rider.Player.CurrentFrame = 2;
+            editor.DuplicateFrame();
+            var clip = rider.AnimationClip;
+            var skeleton = rider.SkeletonName.Value;
+
+            // The editor's own hook asks with a message box; answer it here instead
+            var asked = 0;
+            var answer = false;
+            rider.ConfirmAnimationReplace = () => { asked++; return answer; };
+
+            sceneObjectEditor.SetMesh(rider, runner.PackFileService.FindFile(MountMesh)!, askBeforeDroppingAnimation: true);
+            Assert.That(asked, Is.EqualTo(1), "the horse has another skeleton, so it asks");
+            Assert.That(rider.AnimationClip, Is.SameAs(clip), "No keeps the edited clip");
+            Assert.That(rider.SkeletonName.Value, Is.EqualTo(skeleton));
+            Assert.That(rider.MeshName.Value, Is.EqualTo(System.IO.Path.GetFileName(RiderMesh)), "No keeps the mesh too");
+            Assert.That(editor.IsDirty.Value, Is.True);
+
+            sceneObjectEditor.SetMesh(rider, runner.PackFileService.FindFile(RiderMesh)!, askBeforeDroppingAnimation: true);
+            Assert.That(asked, Is.EqualTo(1), "the same skeleton keeps the clip, so there's nothing to ask");
+            Assert.That(rider.AnimationClip, Is.SameAs(clip));
+
+            answer = true;
+            sceneObjectEditor.SetMesh(rider, runner.PackFileService.FindFile(MountMesh)!, askBeforeDroppingAnimation: true);
+            Assert.That(asked, Is.EqualTo(2));
+            Assert.That(rider.AnimationClip, Is.Null, "Yes loads the mesh and drops the clip");
+            Assert.That(rider.SkeletonName.Value, Is.Not.EqualTo(skeleton));
+        }
+
+        [Test]
         public void MovingABoneWorksAfterSelectBonesIsClickedAgain()
         {
             var runner = VanillaRiders.Load();

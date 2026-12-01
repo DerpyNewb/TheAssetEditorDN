@@ -44,6 +44,13 @@ namespace AssetEditor.UiCommands
 
         public void Open(string packPath)
         {
+            // The loader skips a missing file, which would give an empty pack that saves over the old path
+            if (File.Exists(packPath) == false)
+            {
+                _standardDialogs.ShowDialogBox(string.Format(_localizationManager.Get("OpenPackForEditingCommand.NotFound"), packPath), _localizationManager.Get("OpenPackForEditingCommand.Title"));
+                return;
+            }
+
             // Checked before loading, so an open pack isn't read a second time just to be refused
             if (_packFileService.IsPackFileLoaded(packPath))
             {

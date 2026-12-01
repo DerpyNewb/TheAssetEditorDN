@@ -43,8 +43,7 @@ namespace Editors.AnimationMeta.SuperView.Visualisation.Instances
             _placedByAnimation = placedByAnimation;
         }
 
-        // The tag's position and orientation, in its bone's frame.
-        Matrix Local => _binding == null ? Matrix.Identity : Matrix.CreateFromQuaternion(_binding.Orientation ?? Quaternion.Identity) * Matrix.CreateTranslation(_binding.Position);
+        Matrix Local => _binding?.LocalTransform ?? Matrix.Identity;
 
         Matrix Bone
         {

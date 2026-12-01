@@ -138,7 +138,9 @@ namespace Test.ImportExport.Importing.Importers.PngToDds
                 var importer = new PngToDdsImporterViewModel(pfs.Object);
                 var source = new PackFile(path, new FileSystemSource(path));
 
-                Assert.That((importer.CanImportFile(source), importer.TextureType), Is.EqualTo((ImportSupportEnum.HighPriority, TextureType.Normal)));
+                Assert.That(importer.CanImportFile(source), Is.EqualTo(ImportSupportEnum.HighPriority));
+                importer.Initialize(source);
+                Assert.That(importer.TextureType, Is.EqualTo(TextureType.Normal));
                 var result = importer.Execute(source, @"variantmeshes\tex", PackFileContainer.CreatePackFile("new"), Wh3, null, CancellationToken.None);
 
                 Assert.That(result.Succeeded, Is.True);

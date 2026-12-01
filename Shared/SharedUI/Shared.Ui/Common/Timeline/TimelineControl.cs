@@ -14,9 +14,9 @@ namespace Shared.Ui.Common.Timeline
 {
     /// <summary>
     /// A time ruler with a playhead, and below it rows of range bars and instant ticks (<see cref="ITimelineItem"/>).
-    /// Drag on the ruler or on empty track space to scrub <see cref="CurrentTime"/>. Click an item to select it,
-    /// double-click to raise <see cref="ItemDoubleClicked"/>. Hovering an item shows its tooltip.
-    /// With no items it is a plain scrub bar. <see cref="MaxVisibleRows"/> caps the height; the mouse wheel scrolls the rest.
+    /// Drag on the ruler or on empty track space to scrub <see cref="CurrentTime"/>. Click an item to select it and run
+    /// <see cref="ItemClickCommand"/>. Hovering an item shows its tooltip. With no items it is a plain scrub bar.
+    /// <see cref="MaxVisibleRows"/> caps the height; the mouse wheel scrolls the rest.
     /// </summary>
     public class TimelineControl : FrameworkElement
     {
@@ -63,9 +63,6 @@ namespace Shared.Ui.Common.Timeline
 
         public static readonly DependencyProperty ItemClickCommandProperty = DependencyProperty.Register(
             nameof(ItemClickCommand), typeof(ICommand), typeof(TimelineControl), new PropertyMetadata(null));
-
-        public static readonly DependencyProperty ItemDoubleClickCommandProperty = DependencyProperty.Register(
-            nameof(ItemDoubleClickCommand), typeof(ICommand), typeof(TimelineControl), new PropertyMetadata(null));
 
         /// <summary>The items to draw, each an <see cref="ITimelineItem"/>. Observed when it raises collection changes.</summary>
         public IEnumerable? ItemsSource
@@ -133,19 +130,6 @@ namespace Shared.Ui.Common.Timeline
             set => SetValue(ItemClickCommandProperty, value);
         }
 
-        public ICommand? ItemDoubleClickCommand
-        {
-            get => (ICommand?)GetValue(ItemDoubleClickCommandProperty);
-            set => SetValue(ItemDoubleClickCommandProperty, value);
-        }
-
-        public event Action<ITimelineItem>? ItemClicked;
-        public event Action<ITimelineItem>? ItemDoubleClicked;
-
-        /// <summary>Raised when a scrub drag starts and ends, so a player can pause while the user drags.</summary>
-        public event Action? ScrubStarted;
-        public event Action? ScrubCompleted;
-
         readonly ToolTip _toolTip = new() { Placement = PlacementMode.Mouse };
         readonly List<INotifyPropertyChanged> _observedItems = [];
         TimelineLayoutResult _layout = new([], 0, []);
@@ -154,11 +138,41 @@ namespace Shared.Ui.Common.Timeline
         int _firstVisibleRow;
         bool _scrollToSelection;
 
+        // Whether it listens to ItemsSource. A view rebuilt for the same view model (a re-ordered tab) unloads the
+        // old control; it lets go of the items then, or they keep it alive and keep redrawing it.
+        bool _listening = true;
+
         public TimelineControl()
         {
             ClipToBounds = true;
             Focusable = true;
             _toolTip.PlacementTarget = this;
+            Loaded += (_, _) => StartListening();
+            Unloaded += (_, _) => StopListening();
+        }
+
+        void StartListening()
+        {
+            if (_listening)
+                return;
+            _listening = true;
+            if (ItemsSource is INotifyCollectionChanged collection)
+                collection.CollectionChanged += ItemsCollectionChanged;
+            ObserveItems();
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+
+        void StopListening()
+        {
+            if (!_listening)
+                return;
+            _listening = false;
+            if (ItemsSource is INotifyCollectionChanged collection)
+                collection.CollectionChanged -= ItemsCollectionChanged;
+            foreach (var item in _observedItems)
+                item.PropertyChanged -= ItemPropertyChanged;
+            _observedItems.Clear();
         }
 
         IEnumerable<ITimelineItem> Items => ItemsSource?.OfType<ITimelineItem>() ?? [];
@@ -174,13 +188,11 @@ namespace Shared.Ui.Common.Timeline
             return new TimeAxis(start, end, width);
         }
 
-        // ---------------------------------------------------------------------
-        // Items
-        // ---------------------------------------------------------------------
-
         static void OnItemsSourceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var control = (TimelineControl)d;
+            if (!control._listening)
+                return;     // picked up when it is loaded again
             if (e.OldValue is INotifyCollectionChanged oldCollection)
                 oldCollection.CollectionChanged -= control.ItemsCollectionChanged;
             if (e.NewValue is INotifyCollectionChanged newCollection)
@@ -247,10 +259,6 @@ namespace Shared.Ui.Common.Timeline
             InvalidateVisual();
         }
 
-        // ---------------------------------------------------------------------
-        // Layout
-        // ---------------------------------------------------------------------
-
         protected override Size MeasureOverride(Size availableSize)
         {
             var width = double.IsFinite(availableSize.Width) ? availableSize.Width : ActualWidth;
@@ -280,10 +288,6 @@ namespace Shared.Ui.Common.Timeline
         double RowTop(int row) => RulerHeight + TrackPadding + (row - _firstVisibleRow) * RowHeight;
 
         bool IsRowVisible(int row) => row >= _firstVisibleRow && row < _firstVisibleRow + VisibleRowCount;
-
-        // ---------------------------------------------------------------------
-        // Rendering
-        // ---------------------------------------------------------------------
 
         static readonly Brush TrackBrush = Frozen(new SolidColorBrush(Color.FromRgb(30, 30, 34)));
         static readonly Brush OutOfRangeBrush = Frozen(new SolidColorBrush(Color.FromArgb(150, 15, 15, 17)));
@@ -349,8 +353,7 @@ namespace Shared.Ui.Common.Timeline
 
         void DrawGrid(DrawingContext dc, TimeAxis axis, double height)
         {
-            var step = TimeAxis.NiceStep(axis.Span, 10);
-            for (var t = Math.Floor(axis.Min / step) * step; t <= axis.Max + 0.001; t += step)
+            foreach (var t in axis.Ticks())
             {
                 var x = Math.Floor(axis.TimeToX(t)) + 0.5;
                 dc.DrawLine(GridPen, new Point(x, RulerHeight), new Point(x, height));
@@ -393,10 +396,6 @@ namespace Shared.Ui.Common.Timeline
             }
         }
 
-        // ---------------------------------------------------------------------
-        // Interaction
-        // ---------------------------------------------------------------------
-
         ITimelineItem? HitTestItem(Point position)
         {
             if (position.Y < RulerHeight)
@@ -423,16 +422,8 @@ namespace Shared.Ui.Common.Timeline
             if (item != null)
             {
                 SelectedItem = item;
-                if (e.ClickCount == 2)
-                {
-                    ItemDoubleClicked?.Invoke(item);
-                    Execute(ItemDoubleClickCommand, item);
-                }
-                else
-                {
-                    ItemClicked?.Invoke(item);
-                    Execute(ItemClickCommand, item);
-                }
+                if (ItemClickCommand?.CanExecute(item) == true)
+                    ItemClickCommand.Execute(item);
                 e.Handled = true;
                 return;
             }
@@ -440,7 +431,6 @@ namespace Shared.Ui.Common.Timeline
             _scrubbing = true;
             CaptureMouse();
             SetHovered(null);
-            ScrubStarted?.Invoke();
             ScrubTo(position.X);
             e.Handled = true;
         }
@@ -501,7 +491,6 @@ namespace Shared.Ui.Common.Timeline
             _scrubbing = false;
             if (IsMouseCaptured)
                 ReleaseMouseCapture();
-            ScrubCompleted?.Invoke();
         }
 
         void SetHovered(ITimelineItem? item)
@@ -517,12 +506,6 @@ namespace Shared.Ui.Common.Timeline
                 _toolTip.Content = item.Tooltip;
                 _toolTip.IsOpen = true;
             }
-        }
-
-        static void Execute(ICommand? command, ITimelineItem item)
-        {
-            if (command?.CanExecute(item) == true)
-                command.Execute(item);
         }
     }
 }

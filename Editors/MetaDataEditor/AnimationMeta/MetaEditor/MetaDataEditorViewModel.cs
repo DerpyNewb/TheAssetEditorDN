@@ -29,6 +29,10 @@ namespace Editors.AnimationMeta.Presentation
         // before the last rebuild is kept here. Loading and saving clear it.
         bool _changedBeforeRebuild;
 
+        /// <summary>Tags was rebuilt (load, new, delete, move, paste). Raised once per rebuild; Tags' own
+        /// CollectionChanged fires once per tag.</summary>
+        public event Action<MetaDataEditorViewModel>? TagsRebuilt;
+
         public bool HasUnsavedChanges
         {
             get => _changedBeforeRebuild || Tags.Any(tag => tag.Variables.Any(x => x.IsModified));
@@ -120,6 +124,12 @@ namespace Editors.AnimationMeta.Presentation
         public void UpdateView()
         {
             _changedBeforeRebuild = true;
+            BuildTags();
+            TagsRebuilt?.Invoke(this);
+        }
+
+        void BuildTags()
+        {
             Tags.Clear();
             if (ParsedFile != null)
             {

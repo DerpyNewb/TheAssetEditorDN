@@ -246,7 +246,13 @@ namespace CommonControls.Editors.AnimationPack
 
         BinTableChecks Checks() => new(_pfs, _skeletonAnimationLookUpHelper, _metaDataFileParser, _packFile);
         public void Close() => _globalEventHub.UnRegister(this);
-        public bool HasUnsavedChanges { get; set; }
+        // Text typed in the selected file but not yet applied counts too, so closing or reloading asks first
+        private bool _hasUnsavedPackChanges;
+        public bool HasUnsavedChanges
+        {
+            get => _hasUnsavedPackChanges || SelectedItemViewModel?.HasUnsavedChanges() == true;
+            set => _hasUnsavedPackChanges = value;
+        }
 
         // The editor writes its whole copy of the animpack back on save, so a table another editor saved into the same file since,
         // SuperView's slot grid say, would be undone. Unedited, the editor reads the file again; edited, its save asks first. Its own

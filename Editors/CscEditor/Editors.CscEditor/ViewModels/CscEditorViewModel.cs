@@ -47,7 +47,8 @@ namespace Editors.CscEditor.ViewModels
         public IWpfGame Scene { get; }
         public CscScene? SceneData { get; private set; }
 
-        public string DisplayName { get; set; } = "CSC Editor";
+        string _displayName = "CSC Editor";
+        public string DisplayName { get => _displayName; set => SetAndNotify(ref _displayName, value); }
         public PackFile CurrentFile { get; private set; } = null!;
 
         public bool HasUnsavedChanges
@@ -187,6 +188,7 @@ namespace Editors.CscEditor.ViewModels
         public ICommand ElementTimelineClickCommand { get; }
 
         // ---- Commands ----
+        public ICommand OpenCommand { get; }
         public ICommand SaveCommand { get; }
         public ICommand UndoCommand { get; }
         public ICommand RedoCommand { get; }
@@ -253,16 +255,14 @@ namespace Editors.CscEditor.ViewModels
             _eventHub.Register<SelectionChangedEvent>(this, OnScene3dSelectionChanged);
             _context.PropertyChanged += OnPlaybackContextChanged;
 
+            OpenCommand = new RelayCommand(Open);
             SaveCommand = new RelayCommand(() => Save());
             UndoCommand = new RelayCommand(() => Undo());
             RedoCommand = new RelayCommand(() => Redo());
             ElementTimelineClickCommand = new RelayCommand<ITimelineItem>(item =>
             {
-                if (item is not CscElementTimelineItem { Element: var elementViewModel } || elementViewModel == SelectedElement)
-                    return;
-                elementViewModel.IsSelected = true; // two-way TreeViewItem binding routes back to SelectedElement
-                SelectedElement = elementViewModel;
-                ExpandTo(elementViewModel);
+                if (item is CscElementTimelineItem { Element: var elementViewModel } && elementViewModel != SelectedElement)
+                    SelectInTree(elementViewModel);
             });
             PlayPauseCommand = new RelayCommand(() => _context.IsPlaying = !_context.IsPlaying);
             StopCommand = new RelayCommand(() =>
@@ -361,13 +361,7 @@ namespace Editors.CscEditor.ViewModels
                 _sceneBuilder.Build(SceneData);
                 RebuildElementTree();
                 _animation.SetScene(SceneData);
-                _animation.ApplyFrame();
-
-                UpdateSceneStatus();
-                NotifyPropertyChanged(nameof(Duration));
-                SceneRootItems[0].Duration = Duration;
-                NotifyPropertyChanged(nameof(ManifestEditable));
-                NotifyPropertyChanged(nameof(CurveStructureLocked));
+                RefreshSceneState();
                 _editHistory.InitializeLoadedDocument(bytes);
                 NotifyHistoryState();
             }
@@ -376,6 +370,16 @@ namespace Editors.CscEditor.ViewModels
                 _logger.Error(e, "Failed to load CSC file {Name}", file.Name);
                 _dialogs.ShowExceptionWindow(e, $"Failed to load '{file.Name}' as a CSC scene.");
             }
+        }
+
+        // A .csc picked from the loaded packs, the way a tab opened from the Tools menu gets one
+        void Open()
+        {
+            if (HasUnsavedChanges && _dialogs.ShowYesNoBox($"{DisplayName} has edits that are not saved. Open another file and lose them?", "Unsaved edits") != ShowMessageBoxResult.OK)
+                return;
+            var picked = _dialogs.DisplayBrowseDialog([".csc"]);
+            if (picked.Result && picked.File != null)
+                LoadFile(picked.File);
         }
 
         public bool Save()
@@ -482,18 +486,22 @@ namespace Editors.CscEditor.ViewModels
                      SceneData.FindElement(elementId) is { } element &&
                      FindViewModel(element) is { } elementViewModel)
             {
-                elementViewModel.IsSelected = true; // two-way TreeViewItem binding routes back to SelectedElement
-                SelectedElement = elementViewModel;
-                ExpandTo(elementViewModel);
+                SelectInTree(elementViewModel);
             }
 
+            RefreshSceneState();
+            RedrawCurves?.Invoke();
+        }
+
+        // After the scene was replaced: loaded, or an undo/redo snapshot applied
+        void RefreshSceneState()
+        {
             _animation.ApplyFrame();
             UpdateSceneStatus();
             NotifyPropertyChanged(nameof(Duration));
             SceneRootItems[0].Duration = Duration;
             NotifyPropertyChanged(nameof(ManifestEditable));
             NotifyPropertyChanged(nameof(CurveStructureLocked));
-            RedrawCurves?.Invoke();
         }
 
         /// <summary>Records the change just made as one undo step (or folds it into the active
@@ -717,6 +725,14 @@ namespace Editors.CscEditor.ViewModels
                 vm.IsSelected = true; // two-way TreeViewItem binding routes back to SelectedElement
                 ExpandTo(vm);
             }
+        }
+
+        // IsSelected first: the two-way TreeViewItem binding routes it back to SelectedElement
+        void SelectInTree(CscElementViewModel elementViewModel)
+        {
+            elementViewModel.IsSelected = true;
+            SelectedElement = elementViewModel;
+            ExpandTo(elementViewModel);
         }
 
         void ExpandTo(CscElementViewModel target)

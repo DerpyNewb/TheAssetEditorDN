@@ -148,7 +148,7 @@ namespace Shared.Ui.Editors.BoneMapping
             MeshBones.SelectedItem.MappedBoneName.Value = bone.Name.Value;
 
             if (_configuration.SkeletonBoneHighlighter != null)
-                _configuration.SkeletonBoneHighlighter.SelectTargetSkeletonBone(bone.BoneIndex.Value);
+                _configuration.SkeletonBoneHighlighter.SelectParentSkeletonBone(bone.BoneIndex.Value);
             MappingUpdated();
         }
 
@@ -157,12 +157,12 @@ namespace Shared.Ui.Editors.BoneMapping
             if (_configuration.SkeletonBoneHighlighter != null)
             {
                 if (bone == null)
-                    _configuration.SkeletonBoneHighlighter.SelectSourceSkeletonBone(-1);
+                    _configuration.SkeletonBoneHighlighter.SelectMeshSkeletonBone(-1);
                 else
                 {
-                    _configuration.SkeletonBoneHighlighter.SelectSourceSkeletonBone(bone.BoneIndex.Value);
+                    _configuration.SkeletonBoneHighlighter.SelectMeshSkeletonBone(bone.BoneIndex.Value);
                     if (bone.MappedBoneIndex.Value != -1)
-                        _configuration.SkeletonBoneHighlighter.SelectTargetSkeletonBone(bone.MappedBoneIndex.Value);
+                        _configuration.SkeletonBoneHighlighter.SelectParentSkeletonBone(bone.MappedBoneIndex.Value);
                 }
             }
         }

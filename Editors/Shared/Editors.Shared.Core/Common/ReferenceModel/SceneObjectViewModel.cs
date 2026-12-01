@@ -86,7 +86,7 @@ namespace Editors.Shared.Core.Common.ReferenceModel
                 SetMesh(result.File);
         }
 
-        public void SetMesh(PackFile file) => _sceneObjectBuilder.SetMesh(Data, file);
+        public void SetMesh(PackFile file) => _sceneObjectBuilder.SetMesh(Data, file, askBeforeDroppingAnimation: true);
 
         /// <summary>A skeleton with no model, which lists that skeleton's animation sets.</summary>
         public void SetSkeleton(PackFile file) => _sceneObjectBuilder.SetSkeleton(Data, file);

@@ -69,6 +69,7 @@ namespace Editors.KitbasherEditor
 
             // Commands
             serviceCollection.AddTransient<AssignMaterialFromOtherMeshCommand>();
+            serviceCollection.AddTransient<SetPivotPointCommand>();
             serviceCollection.AddTransient<ConstructPrimitiveCommand>();
             serviceCollection.AddTransient<PrimitiveConstructor>();
             

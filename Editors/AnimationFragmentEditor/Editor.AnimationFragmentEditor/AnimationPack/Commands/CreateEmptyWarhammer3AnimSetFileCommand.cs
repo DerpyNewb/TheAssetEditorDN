@@ -51,7 +51,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Commands
             {
                 TableVersion = 4,
                 TableSubVersion = 3,
-                Name = binName,
+                Name = System.IO.Path.GetFileNameWithoutExtension(filename), // the editor refuses a Name that isn't the file's name
                 Unknown = "",
                 MountBin = "",
                 SkeletonName = "humanoid01",

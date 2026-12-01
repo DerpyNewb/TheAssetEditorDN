@@ -20,7 +20,7 @@ using Shared.Ui.Common;
 
 namespace Editor.VisualSkeletonEditor.SkeletonEditor
 {
-    public partial class SkeletonEditorViewModel : EditorHostBase, IFileEditor
+    public partial class SkeletonEditorViewModel : EditorHostBase, IFileEditor, ISaveableEditor
     {
         SceneObject _techSkeletonNode;
 
@@ -47,6 +47,10 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
         [ObservableProperty] ObservableCollection<ParentChoice> _parentChoices = new();
         [ObservableProperty] ParentChoice? _selectedBoneParent;
         bool _showingParent;
+
+        // Set by every edit of the skeleton and cleared by loading or saving it, so the tab, closing it, and a reload
+        // after another program changed the file know whether there are edits that would be lost
+        [ObservableProperty] bool _hasUnsavedChanges;
 
         public record ParentChoice(int Index, string Name)
         {
@@ -134,33 +138,31 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
         partial void OnSelectedBoneParentChanged(ParentChoice? value) => SetSelectedBoneParent(value);
         partial void OnShowSkeletonChanged(bool value) => _techSkeletonNode.ShowSkeleton.Value = value;
         partial void OnShowRefMeshChanged(bool value) => _techSkeletonNode.ShowMesh.Value = value;
+        partial void OnSourceSkeletonNameChanged(string value) => HasUnsavedChanges = true;
 
 
         public PackFile CurrentFile { get; private set; }
-        public void LoadFile(PackFile file)
-        {
-            CurrentFile = file;
-            var skeletonPath = _packFileService.GetFullPath(file);
-            LoadSkeleton(_techSkeletonNode, skeletonPath);
-        }
+        public void LoadFile(PackFile file) => LoadSkeleton(file);
 
-        void LoadSkeleton(SceneObject techSkeletonNode, string skeletonPath)
+        // Loads the given file itself, not whatever a lookup of its path finds first, so a reload after another
+        // program changed it shows that file
+        void LoadSkeleton(PackFile file)
         {
+            var skeletonPath = _packFileService.GetFullPath(file);
             try
             {
+                CurrentFile = file;
                 DisplayName = Path.GetFileName(skeletonPath);
-                _techSkeletonNode = techSkeletonNode;
-            
+
                 RefreshBoneInformation(null);
-                var packFile = _packFileService.FindFile(skeletonPath);
                 SkeletonName = skeletonPath;
-                SceneObjectEditor.SetSkeleton(_techSkeletonNode, packFile);
+                SceneObjectEditor.SetSkeleton(_techSkeletonNode, file);
                 RefreshBoneList();
                 _undo.Clear();
                 _redo.Clear();
                 IsTechSkeleton = skeletonPath.ToLower().Contains("tech");
                 SourceSkeletonName = _techSkeletonNode.Skeleton.SkeletonName;
-                
+                HasUnsavedChanges = false;
             }
             catch (Exception e)
             {
@@ -276,7 +278,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
         {
             BeforeEdit("transform");
             BoneTransformHandler.Translate(SelectedBone,
-                _techSkeletonNode.Skeleton, 
+                _techSkeletonNode.Skeleton,
                 SelectedBoneTranslationOffset.GetAsVector3(),
                 SelectedBoneRotationOffset.GetAsVector3(),
                 ShowBonesAsWorldTransform);
@@ -293,6 +295,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             var skeleton = _techSkeletonNode?.Skeleton;
             if (_restoring || skeleton == null)
                 return;
+            HasUnsavedChanges = true;
             // A null value is a step of its own, as each button press is.
             if (value != null && _coalescer.Continues((value, SelectedBone?.BoneIndex)))
                 return;
@@ -324,6 +327,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
                 _restoring = false;
             }
             _coalescer.Break();
+            HasUnsavedChanges = true;
         }
 
         public void FocusSelectedBoneAction()
@@ -372,20 +376,22 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             RefreshBoneList();
         }
 
-        public void SaveSkeletonAction() => SaveSkeleton(bytes => _packFileSaveService.Save(SkeletonName, bytes, false));
+        public void SaveSkeletonAction() => Save();
+
+        public bool Save() => SaveSkeleton(bytes => _packFileSaveService.Save(SkeletonName, bytes, false));
 
         // A path picked in the editable pack. The .bone_inv_trans_mats goes beside it, and the editor goes on with the new file.
         public void SaveSkeletonAsAction() => SaveSkeleton(bytes => _packFileSaveService.SaveAs(".anim", bytes));
 
-        void SaveSkeleton(Func<byte[], PackFile?> writeAnimation)
+        bool SaveSkeleton(Func<byte[], PackFile?> writeAnimation)
         {
             if (_techSkeletonNode.Skeleton == null)
-                return;
+                return false;
 
             if (_techSkeletonNode.Skeleton.HasBoneScale())
             {
                 MessageBox.Show("Skeleton has scale, this needs to be baked before the skeleton can be saved");
-                return;
+                return false;
             }
 
             var skeletonClip = AnimationClip.CreateSkeletonAnimation(_techSkeletonNode.Skeleton);
@@ -395,24 +401,25 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
 
             var result = writeAnimation(animationBytes);
             if (result == null)
-                return; // Save as cancelled
+                return false;
             CurrentFile = result;
             SkeletonName = _packFileService.GetFullPath(result);
             DisplayName = Path.GetFileName(SkeletonName);
 
             var invMatrixFile = _techSkeletonNode.Skeleton.CreateInvMatrixFile();
             var invMatrixPath = Path.ChangeExtension(SkeletonName, ".bone_inv_trans_mats");
-            _packFileSaveService.Save(invMatrixPath, invMatrixFile.GetBytes(), false);
+            if (_packFileSaveService.Save(invMatrixPath, invMatrixFile.GetBytes(), false) == null)
+                return false;
+
+            HasUnsavedChanges = false;
+            return true;
         }
 
         public void LoadSkeletonAction()
         {
             var result = _packFileUiProvider.DisplayBrowseDialog([".anim"]);
-            if(result.Result && result.File != null)
-            {
-                var path = _packFileService.GetFullPath(result.File);
-                LoadSkeleton(_techSkeletonNode, path);
-            }
+            if (result.Result && result.File != null)
+                LoadSkeleton(result.File);
         }
 
         public void LoadRefMeshAction()

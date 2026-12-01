@@ -236,17 +236,19 @@ public class RmvMeshBuilder
                 source.Primitive.DrawPrimitiveType));
         }
 
+        var status = string.Format("Converting meshes {0:N0}/{1:N0}...", sourceIndex + 1, sourceCount);
         progress?.Report(new ImportProgress(
-            string.Format("Converting meshes {0:N0}/{1:N0}...",
-                sourceIndex + 1,
-                sourceCount),
+            status,
             string.Format("Mesh \"{0}\" · analysing triangles and parts",
                 source.ModelName)));
+        // A mirroring node transform (negative determinant) reverses which side of a glTF face is the
+        // front, so such faces are flipped back before the usual winding swap
+        var isMirrored = worldMatrix.GetDeterminant() < 0;
         var triangles = source.Primitive.GetTriangleIndices()
             .Select(triangle => (
                 A: checked((int)triangle.A),
-                B: checked((int)triangle.B),
-                C: checked((int)triangle.C)))
+                B: checked((int)(isMirrored ? triangle.C : triangle.B)),
+                C: checked((int)(isMirrored ? triangle.B : triangle.C))))
             .ToList();
         var plans = CreateSegmentPlans(source, positionsCount, triangles);
         var output = new List<(RmvMesh, RmvMeshSegmentImportSummary)>(plans.Count);
@@ -284,7 +286,7 @@ public class RmvMeshBuilder
                     useSourceTangents: !rebuildTangents);
                 rmv2Mesh.VertexList[outputVertexIndex] = converted.Vertex;
                 completedVertices++;
-                if (ShouldReportProgress(completedVertices, totalOutputVertices))
+                if (ImportProgress.IsReportStep(completedVertices, totalOutputVertices))
                     ReportVertexProgress();
                 if (converted.DiscardedWeight > 0)
                 {
@@ -298,9 +300,7 @@ public class RmvMeshBuilder
             }
 
             progress?.Report(new ImportProgress(
-                string.Format("Converting meshes {0:N0}/{1:N0}...",
-                    sourceIndex + 1,
-                    sourceCount),
+                status,
                 string.Format("Mesh \"{0}\" · computing normals, tangents and parts",
                     source.ModelName)));
             if (rebuildNormals)
@@ -327,9 +327,7 @@ public class RmvMeshBuilder
 
         void ReportVertexProgress() => progress?.Report(
             new ImportProgress(
-                string.Format("Converting meshes {0:N0}/{1:N0}...",
-                    sourceIndex + 1,
-                    sourceCount),
+                status,
                 string.Format("Mesh \"{0}\" · vertex {1:N0}/{2:N0}",
                     source.ModelName,
                     completedVertices,
@@ -338,14 +336,6 @@ public class RmvMeshBuilder
                 totalOutputVertices));
     }
 
-    private static bool ShouldReportProgress(long completed, long total)
-    {
-        if (completed == total)
-            return true;
-
-        var interval = Math.Max(1, total / 100);
-        return completed % interval == 0;
-    }
 
     private static string GetUniqueOutputModelName(
         string sourceModelName,

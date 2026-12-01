@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Editors.ImportExport.Importing.Importers.GltfToRmv.Helper;
 using Editors.ImportExport.Importing.Importers.PngToDds;
@@ -20,38 +20,51 @@ namespace Editors.ImportExport.Importing.Presentation.PngToDds
 
         public TextureType[] TextureTypes { get; } = [TextureType.BaseColour, TextureType.MaterialMap, TextureType.Normal, TextureType.Mask, TextureType.Diffuse, TextureType.Specular, TextureType.Gloss];
 
-        [ObservableProperty] TextureType _textureType = TextureType.BaseColour;
-        [ObservableProperty] bool _convert = true;
+        [ObservableProperty, NotifyPropertyChangedFor(nameof(CanConvertFromBlender))] TextureType _textureType = TextureType.BaseColour;
+        [ObservableProperty] bool _convertFromBlender = true;
+        [ObservableProperty] bool _overwriteExisting = false;
 
-        public ImportSupportEnum CanImportFile(PackFile file)
-        {
-            if (!InputExtensions.Contains(Path.GetExtension(file.Name).ToLowerInvariant()))
-                return ImportSupportEnum.NotSupported;
+        // Only material and normal maps have a Blender layout to convert from.
+        public bool CanConvertFromBlender => TextureType is TextureType.MaterialMap or TextureType.Normal;
 
-            TextureType = Guess(Path.GetFileNameWithoutExtension(file.Name).ToLowerInvariant());
-            return ImportSupportEnum.HighPriority;
-        }
+        public ImportSupportEnum CanImportFile(PackFile file) =>
+            InputExtensions.Contains(Path.GetExtension(file.Name).ToLowerInvariant()) ? ImportSupportEnum.HighPriority : ImportSupportEnum.NotSupported;
+
+        public void Initialize(PackFile inputFile) => TextureType = GuessTextureType(Path.GetFileNameWithoutExtension(inputFile.Name));
 
         public ImportResult Execute(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, GameTypeEnum gameType, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
         {
-            // Lower case: since WH3 6.1 an upper-case letter in a pack path crashes the game.
-            var name = Path.GetFileNameWithoutExtension(importSource.Name).ToLowerInvariant() + ".dds";
-            var dds = PngToDdsImporter.Import(importSource.DataSource.ReadData(), TextureType, gameType, name, Convert);
-            var path = Path.Combine(outputPath, name);
-            PackFileDispatcherWriter.AddFilesToPackIfNoConflicts(packFileService, packFileContainer, [new NewPackFileEntry(outputPath, dds)], [path], overwriteExisting: true);
-            return ImportResult.Success([path]);
+            try
+            {
+                // Lower case: since WH3 6.1 an upper-case letter in a pack path crashes the game.
+                var name = Path.GetFileNameWithoutExtension(importSource.Name).ToLowerInvariant() + ".dds";
+                var dds = PngToDdsImporter.Import(importSource.DataSource.ReadData(), TextureType, gameType, name, CanConvertFromBlender && ConvertFromBlender);
+                var path = Path.Combine(outputPath, name);
+                var conflicts = PackFileDispatcherWriter.AddFilesToPackIfNoConflicts(packFileService, packFileContainer, [new NewPackFileEntry(outputPath, dds)], [path], OverwriteExisting);
+                if (conflicts.Count != 0)
+                    return ImportResult.Failure([$"{path} already exists. Tick Overwrite existing file to replace it."]);
+                return ImportResult.Success([path]);
+            }
+            catch (Exception e)
+            {
+                return ImportResult.Failure(e);
+            }
         }
 
         // From CA's suffixes, and the ones this editor's own exports and Blender's add.
-        public static TextureType Guess(string name) => name switch
+        public static TextureType GuessTextureType(string fileName)
         {
-            _ when name.Contains("normal") => TextureType.Normal,
-            _ when name.Contains("material") => TextureType.MaterialMap,
-            _ when name.Contains("mask") => TextureType.Mask,
-            _ when name.Contains("spec") => TextureType.Specular,
-            _ when name.Contains("gloss") => TextureType.Gloss,
-            _ when name.Contains("diffuse") => TextureType.Diffuse,
-            _ => TextureType.BaseColour,
-        };
+            var name = fileName.ToLowerInvariant();
+            return name switch
+            {
+                _ when name.Contains("normal") => TextureType.Normal,
+                _ when name.Contains("material") => TextureType.MaterialMap,
+                _ when name.Contains("mask") => TextureType.Mask,
+                _ when name.Contains("spec") => TextureType.Specular,
+                _ when name.Contains("gloss") => TextureType.Gloss,
+                _ when name.Contains("diffuse") => TextureType.Diffuse,
+                _ => TextureType.BaseColour,
+            };
+        }
     }
 }

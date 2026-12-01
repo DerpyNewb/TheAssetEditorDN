@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Editors.Shared.Core.Common.AnimationPlayer;
@@ -83,6 +84,9 @@ namespace Editors.Shared.Core.Common.BaseControl
                 return false;
             return true;
         }
+        // Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z, anywhere in the editor (the 3D view included); null where it has no undo
+        public virtual ICommand? UndoCommand => null;
+        public virtual ICommand? RedoCommand => null;
 
         [RelayCommand] void ResetCamera() => _focusSelectableObjectService.ResetCamera();
         [RelayCommand] void FocusCamera() => _focusSelectableObjectService.FocusSelection();

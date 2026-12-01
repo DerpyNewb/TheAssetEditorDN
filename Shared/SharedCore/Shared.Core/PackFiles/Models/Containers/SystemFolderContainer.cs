@@ -31,6 +31,8 @@ namespace Shared.Core.PackFiles.Models.Containers
         public PackFileContainerType ContainerType => PackFileContainerType.SystemFolder;
         internal event EventHandler<SystemFolderContainerFilesChangedEventArgs>? FilesAddedExternally;
         internal event EventHandler<SystemFolderContainerFilesChangedEventArgs>? FilesRemovedExternally;
+        // Files still in the project whose content another program changed (written into, or replaced by delete/rename)
+        internal event EventHandler<SystemFolderContainerFilesChangedEventArgs>? FilesChangedExternally;
 
         public SystemFolderContainer(string folderPath, IFileSystemAccess fileSystemAccess, IFileSystemWatcher? watcher = null, SynchronizationContext? syncContext = null)
         {
@@ -526,6 +528,7 @@ namespace Shared.Core.PackFiles.Models.Containers
             _watcher.Created += OnExternalFileCreated;
             _watcher.Deleted += OnExternalFileDeleted;
             _watcher.Renamed += OnExternalFileRenamed;
+            _watcher.Changed += OnExternalFileChanged;
             _watcher.EnableRaisingEvents = true;
             _debounceTimer = new Timer(OnDebounceElapsed, null, Timeout.Infinite, Timeout.Infinite);
         }
@@ -545,6 +548,13 @@ namespace Shared.Core.PackFiles.Models.Containers
         }
 
         private void OnExternalFileRenamed(object? sender, RenamedEventArgs e)
+        {
+            if (_suppressWatcher) return;
+            lock (_pendingEvents) { _pendingEvents.Add(e); }
+            ResetDebounceTimer();
+        }
+
+        private void OnExternalFileChanged(object? sender, FileSystemEventArgs e)
         {
             if (_suppressWatcher) return;
             lock (_pendingEvents) { _pendingEvents.Add(e); }
@@ -581,12 +591,16 @@ namespace Shared.Core.PackFiles.Models.Containers
             // and creates it again within one batch; applying every delete after every create dropped that file off the list.
             var listed = new HashSet<string>(_fileList.Keys);
             var createdAt = new Dictionary<string, string>();
+            var writtenInto = new List<string>();
             foreach (var e in events)
             {
                 switch (e.ChangeType)
                 {
                     case WatcherChangeTypes.Created:
                         MarkCreated(e.FullPath, listed, createdAt);
+                        break;
+                    case WatcherChangeTypes.Changed:
+                        writtenInto.Add(e.FullPath);
                         break;
                     case WatcherChangeTypes.Deleted:
                         MarkDeleted(e.FullPath, listed);
@@ -611,15 +625,17 @@ namespace Shared.Core.PackFiles.Models.Containers
                 _fileList.Remove(key);
 
             var addedFiles = new List<PackFile>();
+            var changedFiles = new List<PackFile>();
             foreach (var (key, absolutePath) in createdAt)
             {
                 if (!listed.Contains(key))
                     continue; // created and gone again in the same batch, like a save's temp file: not opened, so no warning per save
                 try
                 {
+                    // Saved over: the same entry, so editors holding it stay attached
                     if (_fileList.TryGetValue(key, out var replaced))
                     {
-                        replaced.DataSource = new FileSystemSource(absolutePath); // saved over: same entry, the new file's size
+                        RefreshIfChangedOnDisk(replaced, absolutePath, changedFiles);
                         continue;
                     }
                     var packFile = new PackFile(Path.GetFileName(absolutePath), new FileSystemSource(absolutePath));
@@ -633,8 +649,15 @@ namespace Shared.Core.PackFiles.Models.Containers
                 }
             }
 
+            foreach (var absolutePath in writtenInto)
+                HandleExternalChanged(absolutePath, changedFiles);
+
             if (addedFiles.Count > 0)
                 FilesAddedExternally?.Invoke(this, new SystemFolderContainerFilesChangedEventArgs(addedFiles));
+
+            var stillTracked = changedFiles.Where(x => !removedFiles.Contains(x)).ToList();
+            if (stillTracked.Count > 0)
+                FilesChangedExternally?.Invoke(this, new SystemFolderContainerFilesChangedEventArgs(stillTracked));
         }
 
         private void MarkCreated(string absolutePath, HashSet<string> listed, Dictionary<string, string> createdAt)
@@ -663,6 +686,44 @@ namespace Shared.Core.PackFiles.Models.Containers
 
             listed.Add(normalizedPath);
             createdAt[normalizedPath] = absolutePath;
+        }
+
+        // Written into by another program. Directories and files the project doesn't have are left to Created.
+        private void HandleExternalChanged(string absolutePath, List<PackFile> changedFiles)
+        {
+            var relativePath = Path.GetRelativePath(SystemFilePath!, absolutePath);
+            if (PackFileSettings.IsExcluded(relativePath))
+                return;
+
+            var normalizedPath = PathNormalization.NormalizeFileName(relativePath);
+            if (IsProjectSettingsFilePath(normalizedPath))
+                return;
+
+            if (_fileList.TryGetValue(normalizedPath, out var file))
+                RefreshIfChangedOnDisk(file, absolutePath, changedFiles);
+        }
+
+        // AE's own writes give the file a new source after writing, so the watcher's late report of them finds the
+        // source still matching the disk and is ignored. That doesn't rely on the suppression flag, which is cleared
+        // before the watcher delivers the events.
+        private void RefreshIfChangedOnDisk(PackFile file, string absolutePath, List<PackFile> changedFiles)
+        {
+            try
+            {
+                if (!File.Exists(absolutePath))
+                    return;
+                if (file.DataSource is FileSystemSource source && source.MatchesFileOnDisk(absolutePath))
+                    return;
+
+                file.DataSource = new FileSystemSource(absolutePath);
+                if (!changedFiles.Contains(file))
+                    changedFiles.Add(file);
+            }
+            catch (Exception ex)
+            {
+                // File may be locked or still being written by another process; its next write reports it again
+                _logger.Here().Warning($"Failed to refresh externally changed file '{absolutePath}': {ex.Message}");
+            }
         }
 
         private void MarkDeleted(string absolutePath, HashSet<string> listed)

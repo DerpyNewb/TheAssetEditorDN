@@ -88,6 +88,8 @@
   "PackReloader.ChangedOnDisk": "“{0}”已在磁盘上被其他程序（例如 RPFM）修改。\n\n现在重新加载吗？你在 AssetEditor 中未保存的编辑会保留在新版本之上；尚未保存的重命名和删除将被撤销。\n\n在重新加载之前，AssetEditor 不会打开或保存此 pack 中的文件。你也可以稍后右键单击该 pack 并选择“从磁盘重新加载”。",
   "PackReloader.ConfirmReload": "要从磁盘重新加载“{0}”吗？\n\n你在 AssetEditor 中未保存的编辑会保留在磁盘版本之上；尚未保存的重命名和删除将被撤销。",
   "PackReloader.ReloadFailed": "AssetEditor 无法重新加载“{0}”：\n\n{1}",
+  "EditorManager.ReloadChangedFileTitle": "重新加载文件",
+  "EditorManager.ReloadChangedFile": "“{0}”已在磁盘上被其他程序修改。\n\n要重新加载吗？你在 AssetEditor 中未保存的更改将会丢失。\n\n如果保留这些更改，在 AssetEditor 中保存时会覆盖其他程序的版本。",
 
   "UpdaterWindow.Title": "更新器",
   "UpdaterWindow.UpdateInfo": "AssetEditor 有新版本可用！\n\n当前版本为 {0}。更新到版本 {1} 以获取以下最新更改。",
@@ -231,6 +233,7 @@
   "OpenProjectCommand.ProjectSettingsFileMissing": "所选文件夹不包含 aeproject.json，因此不是 AssetEditor 项目。",
   "OpenPackForEditingCommand.Title": "打开 Pack",
   "OpenPackForEditingCommand.AlreadyOpen": "此 pack 已经打开：\n\n{0}",
+  "OpenPackForEditingCommand.NotFound": "此 pack 已不存在：\n\n{0}",
   "SavePackFileContainerCommand.BackupFailedTitle": "备份失败",
   "SavePackFileContainerCommand.BackupFailed": "AssetEditor 无法在覆盖保存之前将当前的“{0}”保留为“{1}”：\n\n{2}\n\n尚未保存任何内容。要在没有备份的情况下保存吗？",
   "CreateNewPackCommand.Title": "新 pack 名称",
@@ -392,6 +395,7 @@
 
   "AnimationKeyframeEditor.Title": "动画关键帧编辑器",
   "AnimationKeyframeEditor.DirtyWarning": "警告：保存前不要更改骑乘者动画，否则将丢失进度",
+  "AnimationKeyframeEditor.DiscardEdits": "当前动画有未保存的关键帧修改，此操作会卸载该动画。要继续并放弃这些修改吗？",
   "AnimationKeyframeEditor.Options.AllowAnimRoot": "允许选择动画根节点",
   "AnimationKeyframeEditor.Options.SelectPreviousBones": "帧改变时选择之前的骨骼",
   "AnimationKeyframeEditor.Options.EnableIK": "启用反向动力学 (IK)",
@@ -498,6 +502,7 @@
   "CampaignAnimationSetEditor.FreezeAnimRoot.Tooltip": "选择一个 .anim，将其 animroot 骨骼在每一帧上归零以使其原地播放，并将结果保存到可编辑的 Pack 中。",
 
   "MountAnimationCreator.Title": "骑乘者动画编辑器",
+  "MountAnimationCreator.About": "此工具的用途",
   "MountAnimationCreator.Intro": "制作骑乘者动画集。在上方的 Rider 和 Mount 面板中加载骑乘者和坐骑，并在那里选择它们的动画集和槽位。选择坐骑槽位时，会同时选中同名的骑乘者槽位（RIDER_ 加坐骑槽位名）。",
   "MountAnimationCreator.Kinds.Synchronized": "同步：",
   "MountAnimationCreator.Kinds.Synchronized.Info": "骑乘者的 animroot 随坐骑的 animroot 移动，骑乘者坐在鞍座高度，例如帝国骑兵。",
@@ -653,6 +658,7 @@
   "SuperView.Problems.MissingModel": "找不到预览模型：{0}",
   "SuperView.Problems.MissingPropAnimation": "找不到预览动画，已不带动画显示：{0}",
   "SuperView.Problems.MissingPropSkeleton": "找不到附属模型动画所需的骨架 {0}，已不带动画显示",
+  "SuperView.Problems.StaticPropAnimation": "模型没有骨架，无法播放附属模型动画，已不带动画显示：{0}",
   "SuperView.Problems.MissingAnimation": "找不到预览动画：{0}",
   "SuperView.Problems.MissingEffect": "找不到预览特效，仅显示定位器：{0}",
   "SuperView.Problems.NoAnimationBin": "请选择动画 bin 以预览挂载",
@@ -711,7 +717,6 @@
 
   "ImportWindow.Title": "导入",
   "ImportWindow.SelectedFile": "选中文件",
-  "ImportWindow.CreateImportProject": "创建导入项目",
   "ImportWindow.AvailableImporters": "可用导入器",
   "ImportWindow.ImporterSettings": "导入器设置:",
   "ImportWindow.ImportButton": "导入",
@@ -739,11 +744,16 @@
   "RmvToGltfImporter.Tooltips.KeySamplesPerSecond": "动画每秒采样的关键帧数，必须大于 0。",
   "RmvToGltfImporter.OverwriteExisting": "覆盖已有文件",
   "RmvToGltfImporter.Tooltips.OverwriteExisting": "替换 Pack 中已存在的同名导入文件。关闭时，只要有任一文件已存在，导入就会停止且不写入任何文件。",
+  "PngToDdsImporter.TextureType": "纹理类型",
+  "PngToDdsImporter.Tooltips.TextureType": "纹理的用途。它决定游戏所需的 .dds 压缩格式。根据文件名自动推测。",
+  "PngToDdsImporter.ConvertFromBlender": "从 Blender 布局转换",
+  "PngToDdsImporter.Tooltips.ConvertFromBlender": "用于以 Dds_to_MaterialPng 或 Dds_to_NormalPng 导出、或在 Blender 中制作的材质贴图或法线贴图：将其转换回游戏的布局。若图像已是游戏布局，请关闭此项。",
+  "PngToDdsImporter.OverwriteExisting": "覆盖已有文件",
+  "PngToDdsImporter.Tooltips.OverwriteExisting": "若 Pack 中已存在该 .dds 则替换它。关闭时，若文件已存在，导入会停止且不写入任何文件。",
 
   "ExportWindow.Title": "导出",
   "ExportWindow.SystemPath": "系统路径",
   "ExportWindow.Browse": "浏览",
-  "ExportWindow.CreateImportProject": "创建导入项目",
   "ExportWindow.AvailableExporters": "可用导出器",
   "ExportWindow.ExportButton": "导出",
 
@@ -1263,6 +1273,9 @@
   "AudioFilesExplorer.Tooltips.CollapseExpandTree": "折叠/展开树。",
   "AudioFilesExplorer.Tooltips.SetAudioFiles": "将选中的音频文件设置为设置中的音频文件。",
   "AudioFilesExplorer.Tooltips.AddToAudioFiles": "将选中的音频文件添加到设置中已有的音频文件。",
+  "AudioFilesExplorer.ImportWavFiles": "导入 .wav 文件",
+  "AudioFilesExplorer.Tooltips.ImportWavFiles": "将电脑上的 .wav 文件复制到可编辑 Pack 的 audio\\wavs 下，使其显示在此处。",
+  "AudioFilesExplorer.ImportWavFiles.ReplaceExisting": "以下文件已存在于 audio\\wavs 中：\n\n{0}\n\n要替换它们吗？选择“否”则只导入其他文件。",
 
   "AudioProjectViewer.EditRow": "编辑行",
   "AudioProjectViewer.RemoveRow": "移除行",
@@ -1331,6 +1344,8 @@
 
   "BmdEditor.Refresh": "刷新",
   "BmdEditor.Save": "保存",
+  "BmdEditor.Open": "打开",
+  "BmdEditor.OpenTooltip": "从已加载的 Pack 中选择一个 .bmd，或战场地图的 BMD .bin",
   "BmdEditor.Export": "导出",
   "BmdEditor.Add": "添加",
   "BmdEditor.Prop": "道具...",
@@ -1479,6 +1494,8 @@
 
   "CscEditor.Timeline.Elements": "元素",
   "CscEditor.Save": "保存",
+  "CscEditor.Open": "打开",
+  "CscEditor.OpenTooltip": "从已加载的 Pack 中选择一个 .csc",
   "CscEditor.Undo": "撤销",
   "CscEditor.Redo": "重做",
   "CscEditor.UndoTooltip": "撤销 (Ctrl+Z)",
