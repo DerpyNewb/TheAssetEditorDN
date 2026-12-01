@@ -48,20 +48,14 @@ namespace Editors.CscEditor.Views
         // the undone scene.
         void Undo_Click(object sender, RoutedEventArgs e)
         {
-            CommitFocusedTextBox();
+            WpfHelpers.CommitFocusedTextBox();
             ViewModel?.Undo();
         }
 
         void Redo_Click(object sender, RoutedEventArgs e)
         {
-            CommitFocusedTextBox();
+            WpfHelpers.CommitFocusedTextBox();
             ViewModel?.Redo();
-        }
-
-        static void CommitFocusedTextBox()
-        {
-            if (Keyboard.FocusedElement is TextBox textBox)
-                textBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
         }
 
         // ---------------------------------------------------------------------

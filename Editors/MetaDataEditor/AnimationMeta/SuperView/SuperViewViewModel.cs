@@ -353,9 +353,9 @@ namespace Editors.AnimationMeta.SuperView
 
         void Initialize()
         {
-            PersistentMetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub);
-            MetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub);
-            SoundMetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub);
+            PersistentMetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub) { IsStandalone = false };
+            MetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub) { IsStandalone = false };
+            SoundMetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub) { IsStandalone = false };
             // Check meta checks against the playing clip and the skeleton. A persistent meta plays under every clip of the set,
             // so its tab gets no clip length to check start times against.
             MetaEditor.CheckScene = () => new MetaCheckScene(_asset.Data.Player.AnimationClip?.PlayTimeInSec, _asset.Data.Skeleton?.BoneNames);
@@ -803,8 +803,17 @@ namespace Editors.AnimationMeta.SuperView
 
         void ClearMarkerSelection() => CurrentEditor.SelectedTag = null;
 
-        [RelayCommand(CanExecute = nameof(CanUndoEditIn3D))] void UndoEditIn3D() => CurrentEditor.UndoCommand.Execute(null);
-        [RelayCommand(CanExecute = nameof(CanRedoEditIn3D))] void RedoEditIn3D() => CurrentEditor.RedoCommand.Execute(null);
+        [RelayCommand(CanExecute = nameof(CanUndoEditIn3D))] void UndoEditIn3D() { if (!CancelActiveDrag()) CurrentEditor.UndoCommand.Execute(null); }
+        [RelayCommand(CanExecute = nameof(CanRedoEditIn3D))] void RedoEditIn3D() { if (!CancelActiveDrag()) CurrentEditor.RedoCommand.Execute(null); }
+
+        // Undo or redo replaces the file's tags, so during a move or turn in the view it only cancels the drag
+        bool CancelActiveDrag()
+        {
+            if (!_editSession.IsGestureActive)
+                return false;
+            _editSession.CancelGesture();
+            return true;
+        }
         public override System.Windows.Input.ICommand UndoCommand => UndoEditIn3DCommand;
         public override System.Windows.Input.ICommand RedoCommand => RedoEditIn3DCommand;
 

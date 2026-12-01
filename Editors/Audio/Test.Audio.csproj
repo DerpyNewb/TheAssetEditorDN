@@ -25,7 +25,6 @@
     <Compile Include="AudioCacheTests.cs" />
     <Compile Include="AudioExplorerTests.cs" />
     <Compile Include="SoundTriggerTests.cs" />
-    <Compile Include="AudioProjectUndoTests.cs" />
     <Compile Include="WemVorbisEncoderTests.cs" />
     <Compile Include="MusicAudioProjectServiceTests.cs" />
     <Compile Include="AmsFragmentMergeTests.cs" />
@@ -34,6 +33,7 @@
     <Compile Include="MusicHierarchyFactoryTests.cs" />
     <Compile Include="MusicHierarchyGenerationTests.cs" />
     <Compile Include="MusicProjectBuildTests.cs" />
+    <Compile Include="AudioEditorUndoSnapshotTests.cs" />
     <Compile Include="MusicSwitchContainerMergeTests.cs" />
     <Compile Include="SetStateActionGenerationTests.cs" />
     <Compile Include="SoundEnginePlaybackFormatTests.cs" />

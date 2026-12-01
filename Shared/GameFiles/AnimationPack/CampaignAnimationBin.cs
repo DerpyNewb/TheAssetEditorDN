@@ -430,6 +430,15 @@ namespace Shared.GameFormats.AnimationPack
             return ReadStrTable(new ByteChunk(data.Buffer, data.ReadInt32()))[1];
         }
 
+        /// <summary>Every string a written .bin refers to (file name, skeleton, statuses, animation and meta paths).</summary>
+        public static string[] ReadStringTable(byte[] bytes)
+        {
+            var data = new ByteChunk(bytes);
+            data.ReadInt32();
+            var strTableOffset = data.ReadInt32();
+            return ReadStrTable(new ByteChunk(bytes, strTableOffset));
+        }
+
         public static byte[] Write(CampaignAnimationBin bin, string fileName)
         {
             var dataWriter = new ChuckWriter();

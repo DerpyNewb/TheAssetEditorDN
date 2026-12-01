@@ -84,6 +84,7 @@ namespace Editors.KitbasherEditor.ViewModels
             // Events
             eventHub.Register<ScopedFileSavedEvent>(this, OnFileSaved);
             eventHub.Register<CommandStackChangedEvent>(this, OnCommandStackChanged);
+            eventHub.Register<UiCommands.KitbashOpenModelRequestedEvent>(this, OnOpenModelRequested);
             skeletonChangedHandler.Subscribe(eventHub);
             
             // Kitbash poses no bones: its toolbar knows object, face and vertex mode, and a click in bone mode asks for an animation
@@ -115,6 +116,15 @@ namespace Editors.KitbasherEditor.ViewModels
 
         /// <summary>The toolbar's Save, with its dialog and check; false when either was cancelled.</summary>
         public bool Save() => _commands.Create<SaveCommand>().ExecuteWithResult() != null;
+
+        // File > Open: a tab opened from the Tools menu has no model yet and loads it; one that has opens it in a new tab
+        void OnOpenModelRequested(UiCommands.KitbashOpenModelRequestedEvent request)
+        {
+            if (_inputFileReference == null)
+                LoadFile(request.File);
+            else
+                _commands.Create<global::Shared.Core.Commands.OpenEditorCommand>().Execute(request.File, EditorEnums.Kitbash_Editor);
+        }
 
         public void Close()
         {

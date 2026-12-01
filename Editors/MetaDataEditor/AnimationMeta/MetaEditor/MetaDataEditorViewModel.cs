@@ -33,6 +33,9 @@ namespace Editors.AnimationMeta.Presentation
         /// CollectionChanged fires once per tag.</summary>
         public event Action<MetaDataEditorViewModel>? TagsRebuilt;
 
+        /// <summary>False where a host has its own Undo/Redo and picks the file itself (SuperView)</summary>
+        [ObservableProperty] bool _isStandalone = true;
+
         public bool HasUnsavedChanges
         {
             get => _changedBeforeRebuild || Tags.Any(tag => tag.Variables.Any(x => x.IsModified));
@@ -262,6 +265,7 @@ namespace Editors.AnimationMeta.Presentation
         bool HasFile() => ParsedFile != null;
         [RelayCommand(CanExecute = nameof(HasFile))] void CheckAction() => _uiCommandFactory.Create<CheckMetaCommand>(x => x.Configure(this)).Execute();
         [RelayCommand(CanExecute = nameof(HasFile))] void ExamplesAction() => _uiCommandFactory.Create<OpenVanillaExamplesCommand>(x => x.Configure(this)).Execute();
+        [RelayCommand] void OpenAction() => _uiCommandFactory.Create<OpenMetaFileCommand>().Execute(this);
         [RelayCommand(CanExecute = nameof(HasFile))] void SaveAction() =>_uiCommandFactory.Create<SaveCommand>().Execute(this);
     }
 }

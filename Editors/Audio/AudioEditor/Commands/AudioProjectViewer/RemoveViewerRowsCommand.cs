@@ -10,8 +10,7 @@ namespace Editors.Audio.AudioEditor.Commands.AudioProjectViewer
     public class RemoveViewerRowsCommand(
         IAudioEditorStateService audioEditorStateService,
         IAudioProjectMutationUICommandFactory audioProjectMutationUICommandFactory,
-        IEventHub eventHub,
-        IAudioProjectUndoService undo) : IAeCommand
+        IEventHub eventHub) : IAeCommand
     {
         private readonly IAudioEditorStateService _audioEditorStateService = audioEditorStateService;
         private readonly IAudioProjectMutationUICommandFactory _audioProjectMutationUICommandFactory = audioProjectMutationUICommandFactory;
@@ -25,7 +24,6 @@ namespace Editors.Audio.AudioEditor.Commands.AudioProjectViewer
 
         public void Execute()
         {
-            undo.BeforeChange();
             var selectedAudioProjectExplorerNode = _audioEditorStateService.SelectedAudioProjectExplorerNode;
             foreach (var row in _rows)
             {

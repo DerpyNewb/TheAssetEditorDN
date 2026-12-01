@@ -27,7 +27,18 @@ namespace Editors.TextureEditor.ViewModels
         private readonly IFileSaveService _fileSaveService;
         private readonly ApplicationSettingsService _settings;
 
-        public string DisplayName { get; set; } = "Not set";
+        string _displayName = "Texture Viewer";
+        public string DisplayName { get => _displayName; set => SetAndNotify(ref _displayName, value); }
+
+        // A texture picked from the loaded packs, the way a tab opened from the Tools menu gets one
+        public System.Windows.Input.ICommand OpenCommand { get; }
+
+        void Open()
+        {
+            var result = _dialogs.DisplayBrowseDialog([".dds", ".png", ".jpeg"]);
+            if (result.Result && result.File != null)
+                LoadFile(result.File);
+        }
 
         PackFile _packFile;
         public PackFile CurrentFile => _packFile;
@@ -64,6 +75,7 @@ namespace Editors.TextureEditor.ViewModels
             _fileSaveService = fileSaveService;
             _settings = settings;
             ReplaceFormat.Value = ReplaceFormats[0];
+            OpenCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(Open);
         }
 
         public void LoadFile(PackFile packFile)

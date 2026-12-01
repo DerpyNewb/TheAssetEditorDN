@@ -34,7 +34,8 @@ namespace CommonControls.Editors.AnimationPack
         private readonly IFileSaveService _packFileSaveService;
         private readonly MetaDataFileParser _metaDataFileParser;
 
-        public string DisplayName { get; set; } = "Not set";
+        string _displayName = "Animation Pack Editor";
+        public string DisplayName { get => _displayName; set => SetAndNotify(ref _displayName, value); }
 
         PackFile _packFile;
 
@@ -191,6 +192,17 @@ namespace CommonControls.Editors.AnimationPack
                 if (!value)
                     BinGrid?.Reload();
             }
+        }
+
+        // An .animpack picked from the loaded packs, the way a tab opened from the Tools menu gets one
+        [RelayCommand]
+        private void OpenAction()
+        {
+            if (HasUnsavedChanges && MessageBox.Show($"{DisplayName} has changes that are not saved. Open another file and lose them?", "Unsaved changes", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+            var result = _dialogs.DisplayBrowseDialog([".animpack"]);
+            if (result.Result && result.File != null)
+                LoadFile(result.File);
         }
 
         bool BeforeItemSelected(IAnimationPackFile item)
@@ -360,6 +372,8 @@ namespace CommonControls.Editors.AnimationPack
 
         public void LoadFile(PackFile file)
         {
+            SelectedItemViewModel?.ResetChangeLog();
+            AnimationPackItems.SelectedItem = null;
             _packFile = file;
             var animPack = AnimationPackSerializer.Load(_packFile, _pfs);
             var itemNames = animPack.Files.ToList();

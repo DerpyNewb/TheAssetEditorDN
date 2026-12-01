@@ -46,6 +46,8 @@ namespace Editors.KitbasherEditor.ChildEditors.SaveDialog
             }
 
             var mainNode = _sceneManager.GetNodeByName<MainEditableNode>(SpecialNodes.EditableModel);
+            if (mainNode == null)
+                return null; // nothing opened yet
 
             // Checked after the dialog, which decides the LODs and whether hidden meshes are saved.
             var problems = _saveValidator.Validate(mainNode, _settings);

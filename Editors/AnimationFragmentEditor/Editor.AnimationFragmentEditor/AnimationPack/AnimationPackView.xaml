@@ -37,6 +37,7 @@
             </ToggleButton>
             <Menu>
                 <MenuItem Header="{loc:Loc AnimationPack.Menu.File}">
+                    <MenuItem Header="{loc:Loc AnimationPack.Menu.Open}" Command="{Binding OpenActionCommand}"/>
                     <MenuItem Header="{loc:Loc AnimationPack.Menu.Save}" Command="{Binding SaveActionCommand}"/>
                     <Separator/>
                     <MenuItem Header="{loc:Loc AnimationPack.Menu.NewAnimationSetWh3Or3k}"  Command="{Binding CreateEmptyWarhammer3AnimSetFileActionCommand}" />

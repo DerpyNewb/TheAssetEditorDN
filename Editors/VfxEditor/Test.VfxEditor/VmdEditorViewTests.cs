@@ -130,10 +130,11 @@ namespace Test.VfxEditor
             var window = new Window { Width = 1400, Height = 700, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None };
             foreach (var theme in new[] { "ColourDictionaries/DarkTheme.xaml", "ControlColours.xaml", "Controls.xaml" })
                 window.Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(new Uri("/AssetEditor;component/Themes/" + theme, UriKind.Relative)));
-            // The shared text editor (Show as XML) reads its combo box template while it is built, before the view is in the window, so
-            // from the app's resources, which the test has no App.xaml to give.
+            // The shared text editor (Show as XML) reads its combo box template and App.xaml's NullToVisibilityConverter while it is
+            // built, before the view is in the window, so from the app's resources, which the test has no App.xaml to give.
             var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.Resources["ComboBoxTemplate"] = window.Resources["ComboBoxTemplate"];
+            app.Resources["NullToVisibilityConverter"] = new Shared.Ui.Common.ValueConverters.NullVisibilityConverter();
             window.Content = new VmdEditorView { DataContext = editor };
             window.Show();
             Pump();
