@@ -1,6 +1,8 @@
 ﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Octokit;
@@ -23,13 +25,17 @@ namespace AssetEditor.ViewModels
 
         private readonly ILogger _logger = Logging.Create<UpdaterViewModel>();
         private Action? _closeAction;
-
-        private const string AssetEditorUpdaterExe = "AssetEditorUpdater.exe";
+        private CancellationTokenSource? _download;
 
         private List<Release> _newerReleases = [];
 
         [ObservableProperty] private ObservableCollection<ReleaseNoteItem> _releaseNotesItems = [];
         [ObservableProperty] private string _updateInfo = string.Empty;
+        [ObservableProperty] private string? _status;
+        [ObservableProperty] private double _progress;
+        [ObservableProperty] private bool _isDownloading;
+
+        public string? DownloadedRelease { get; private set; }
 
         public void SetReleaseInfo(List<Release> newerReleases)
         {
@@ -43,7 +49,7 @@ namespace AssetEditor.ViewModels
                 ReleaseNotesItems.Add(new ReleaseNoteItem(release));
         }
 
-        [RelayCommand] public void Update()
+        [RelayCommand] private async Task Update()
         {
             if (Debugger.IsAttached)
                 return;
@@ -51,45 +57,97 @@ namespace AssetEditor.ViewModels
             var latestRelease = _newerReleases[0];
             _logger.Information($"Updating AssetEditor from DN v{ForkRelease.Current} to DN v{ForkRelease.Parse(latestRelease.TagName)}");
 
-            // Only a publish ships the updater (PublishUpdater in AssetEditor.csproj); a plain build gets the release page.
-            if (!File.Exists(Path.Combine(AppContext.BaseDirectory, AssetEditorUpdaterExe)))
+            _download = new CancellationTokenSource();
+            IsDownloading = true;
+            try
             {
-                _logger.Warning($"{AssetEditorUpdaterExe} is not beside the app, opening {latestRelease.HtmlUrl}");
-                Process.Start(new ProcessStartInfo(latestRelease.HtmlUrl) { UseShellExecute = true });
+                var asset = latestRelease.Assets.FirstOrDefault(x => Path.GetExtension(x.Name) == ".zip")
+                    ?? throw new InvalidDataException($"{latestRelease.Name} has no .zip to download.");
+
+                var updateDirectory = DirectoryHelper.UpdateDirectory;
+                if (Directory.Exists(updateDirectory))
+                    Directory.Delete(updateDirectory, true);
+                Directory.CreateDirectory(updateDirectory);
+
+                var zipPath = Path.Combine(updateDirectory, asset.Name);
+                await DownloadAsync(asset, zipPath, _download.Token);
+
+                Status = _localisationManager.Get("UpdaterWindow.Unpacking");
+                DownloadedRelease = await Task.Run(() => UpdateInstaller.Stage(zipPath, Path.Combine(updateDirectory, "Release")));
                 _closeAction?.Invoke();
-                return;
             }
-
-            DeleteUpdateDirectory();
-
-            LaunchUpdater();
-
-            Application.Current.Shutdown();
-        }
-
-        public static void DeleteUpdateDirectory()
-        {
-            var updateDirectory = DirectoryHelper.UpdateDirectory;
-            if (Directory.Exists(updateDirectory))
-                Directory.Delete(updateDirectory, true);
-        }
-
-        public static void LaunchUpdater()
-        {
-            var currentDirectory = AppContext.BaseDirectory;
-            var updaterPath = Path.Combine(currentDirectory, AssetEditorUpdaterExe);
-
-            var processStartInfo = new ProcessStartInfo
+            catch (OperationCanceledException)
             {
-                FileName = updaterPath,
-                WorkingDirectory = currentDirectory,
-                UseShellExecute = true,
+            }
+            catch (Exception exception)
+            {
+                _logger.Error($"The update failed: {exception}");
+                Status = string.Format(_localisationManager.Get("UpdaterWindow.Failed"), exception.Message);
+            }
+            finally
+            {
+                IsDownloading = false;
+            }
+        }
+
+        private async Task DownloadAsync(ReleaseAsset asset, string path, CancellationToken cancellationToken)
+        {
+            using var client = new HttpClient();
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("AssetEditor");
+
+            using var response = await client.GetAsync(asset.BrowserDownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await using var target = File.Create(path);
+
+            var downloadingText = _localisationManager.Get("UpdaterWindow.Downloading");
+            var buffer = new byte[1 << 20];
+            long received = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                received += read;
+                Progress = 100.0 * received / asset.Size;
+                Status = string.Format(downloadingText, received / 1048576.0, asset.Size / 1048576.0);
+            }
+        }
+
+        public static void InstallOnExit(string releaseDirectory)
+        {
+            var mainWindow = Application.Current.MainWindow;
+            var closed = false;
+            mainWindow.Closed += (_, _) => closed = true;
+            mainWindow.Close();
+            if (!closed)
+                return;
+
+            var startInfo = new ProcessStartInfo(Path.Combine(releaseDirectory, UpdateInstaller.UpdaterExe))
+            {
+                WorkingDirectory = releaseDirectory,
+                ArgumentList = { UpdateInstaller.InstallArgument, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), releaseDirectory, Environment.ProcessId.ToString() },
             };
 
             if (UpdaterRequiresAdministratorPrivileges())
-                processStartInfo.Verb = "runas";
+            {
+                startInfo.UseShellExecute = true;
+                startInfo.Verb = "runas";
+                startInfo.WindowStyle = ProcessWindowStyle.Hidden;
+            }
+            else
+            {
+                startInfo.CreateNoWindow = true;
+            }
 
-            Process.Start(processStartInfo);
+            try
+            {
+                Process.Start(startInfo);
+            }
+            catch (Win32Exception exception)
+            {
+                Logging.Create<UpdaterViewModel>().Warning($"The updater did not start: {exception.Message}");
+            }
         }
 
         public static bool UpdaterRequiresAdministratorPrivileges()
@@ -111,8 +169,11 @@ namespace AssetEditor.ViewModels
             }
         }
 
-        [RelayCommand] public void CloseWindowAction() => _closeAction?.Invoke();
-
+        [RelayCommand] public void CloseWindowAction()
+        {
+            _download?.Cancel();
+            _closeAction?.Invoke();
+        }
 
         public void SetCloseAction(Action closeAction) => _closeAction = closeAction;
     }

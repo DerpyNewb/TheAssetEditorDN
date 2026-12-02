@@ -96,6 +96,9 @@
   "UpdaterWindow.ReleaseNotes": "Release Notes",
   "UpdaterWindow.UpdateButton": "Update",
   "UpdaterWindow.CancelButton": "Cancel",
+  "UpdaterWindow.Downloading": "Downloading the update: {0:0} of {1:0} MB. AssetEditor restarts when it's done.",
+  "UpdaterWindow.Unpacking": "Unpacking the update. AssetEditor will close and restart in a moment.",
+  "UpdaterWindow.Failed": "The update failed: {0}",
 
   "KitbashTool.RenderSettings.Title": "Render settings",
   "KitbashTool.RenderSettings.UseBackfaceCulling": "Use backface culling",

@@ -96,6 +96,9 @@
   "UpdaterWindow.ReleaseNotes": "更新说明",
   "UpdaterWindow.UpdateButton": "更新",
   "UpdaterWindow.CancelButton": "取消",
+  "UpdaterWindow.Downloading": "正在下载更新：{0:0} / {1:0} MB。下载完成后 AssetEditor 将重新启动。",
+  "UpdaterWindow.Unpacking": "正在解压更新。AssetEditor 即将关闭并重新启动。",
+  "UpdaterWindow.Failed": "更新失败：{0}",
 
   "KitbashTool.RenderSettings.Title": "渲染设置",
   "KitbashTool.RenderSettings.UseBackfaceCulling": "使用背面剔除",

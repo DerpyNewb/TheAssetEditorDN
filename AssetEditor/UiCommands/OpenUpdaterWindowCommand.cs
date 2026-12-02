@@ -26,6 +26,9 @@ namespace AssetEditor.UiCommands
             viewModel.SetCloseAction(window.Close);
             window.DataContext = viewModel;
             window.ShowDialog();
+
+            if (viewModel.DownloadedRelease != null)
+                UpdaterViewModel.InstallOnExit(viewModel.DownloadedRelease);
         }
     }
 }
