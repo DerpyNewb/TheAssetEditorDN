@@ -1,8 +1,8 @@
 ﻿using System;
 using System.IO;
 using DirectXTexNet;
-using Editors.ImportExport.Importing.Importers.PngToDds;
-using Editors.ImportExport.Importing.Presentation.PngToDds;
+using Editors.TextureImportExport.Importing.Importers.PngToDds;
+using Editors.TextureImportExport.Importing.Presentation.PngToDds;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;

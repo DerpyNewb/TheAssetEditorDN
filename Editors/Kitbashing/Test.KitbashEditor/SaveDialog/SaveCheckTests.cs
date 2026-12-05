@@ -239,7 +239,7 @@ namespace Test.KitbashEditor.SaveDialog
                 }
             }
 
-            var english = new LocalizationManager();
+            var english = new LocalizationManager([new LanguageResources("kitbash", typeof(Editors.KitbasherEditor.KitbasherPlugin).Assembly)]);
             english.LoadLanguage("en");
             var keys = new[] { "Title", "SaveTitle", "SaveHeader", "NothingFound", "SaveAnyway", "Cancel", "CheckAgain", "CheckAgainTooltip", "Close" }
                 .Concat(new[] { SaveFix.NormaliseWeights, SaveFix.BindToBone, SaveFix.ReplaceTexturePath }.SelectMany(x => new[] { $"Fix.{x}", $"Fix.{x}.Tooltip" }));

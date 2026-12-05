@@ -23,7 +23,7 @@ namespace Test.AnimationMeta
             runner.PackFileService.AddContainer(ca);
 
             var file = runner.PackFileService.FindFile(@"variantmeshes\variantmeshdefinitions\ogr_hunter.variantmeshdefinition")!;
-            var superView = (Editors.AnimationMeta.SuperView.SuperViewViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(file, EditorEnums.SuperView_Editor);
+            var superView = (Editors.SuperView.SuperViewViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(file, EditorEnums.SuperView_Editor);
             var selection = superView.SceneObjects[0].FragAndSlotSelection;
             var anim = Environment.GetEnvironmentVariable("SV_ANIM") ?? "hu13_plague_ogre_2handed_axe_attack_01";
             var found = false;

@@ -1,56 +1,34 @@
-﻿using System.Reflection;
-using System.Windows;
+﻿using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Xna.Framework;
 using Shared.Core.Misc;
-using Shared.Core.ToolCreation;
 
 namespace Shared.Core.DependencyInjection
 {
     public class DependencyContainer
     {
-        public virtual void Register(IServiceCollection serviceCollection) { }
+        public virtual void ConfigureServices(IServiceCollection serviceCollection) { }
 
-        public virtual void RegisterTools(IEditorDatabase factory) { }
-
-        protected void RegisterAllAsOriginalType<T>(IServiceCollection serviceCollection, ServiceLifetime scope)
+        // Registers every concrete T in this container's assembly as itself
+        protected void RegisterAllAsOriginalType<T>(IServiceCollection serviceCollection, ServiceLifetime lifetime)
         {
-            var implementations = Assembly.GetCallingAssembly()
-                .GetTypes()
-                .Where(type => typeof(T).IsAssignableFrom(type))
-                .Where(type => !type.IsAbstract)
-                .ToList();
-
-            foreach (var implementation in implementations)
-                serviceCollection.Add(new ServiceDescriptor(implementation.UnderlyingSystemType, implementation, ServiceLifetime.Transient));
+            foreach (var implementation in FindImplementations<T>())
+                serviceCollection.Add(new ServiceDescriptor(implementation, implementation, lifetime));
         }
 
-        protected void RegisterAllAsInterface<T>(IServiceCollection serviceCollection, ServiceLifetime scope)
+        // Registers every concrete T in this container's assembly as T
+        protected void RegisterAllAsInterface<T>(IServiceCollection serviceCollection, ServiceLifetime lifetime)
         {
-            var implementations = Assembly.GetCallingAssembly()
-                .GetTypes()
-                .Where(type => typeof(T).IsAssignableFrom(type))
-                .Where(type => !type.IsAbstract)
-                .ToList();
-
-            foreach (var implementation in implementations)
-            {
-                serviceCollection.Add(new ServiceDescriptor(typeof(T), implementation, ServiceLifetime.Transient));
-                //serviceCollection.Add(new ServiceDescriptor(implementation, ServiceLifetime.Transient));
-            }
+            foreach (var implementation in FindImplementations<T>())
+                serviceCollection.Add(new ServiceDescriptor(typeof(T), implementation, lifetime));
         }
 
-        protected void RegisterGameComponent<T>(IServiceCollection serviceCollection) where T : class, IGameComponent
-        {
-            serviceCollection.AddScoped<T>();
-            serviceCollection.AddScoped<IGameComponent, T>(x => x.GetRequiredService<T>());
-        }
-
-        protected void RegisterGameComponent<TInterface, TActual>(IServiceCollection serviceCollection) where TInterface : class, IGameComponent where TActual : class, TInterface
-        {
-            serviceCollection.AddScoped<TInterface, TActual>();
-            serviceCollection.AddScoped<IGameComponent, TInterface>(x => x.GetRequiredService<TInterface>());
-        }
+        // The derived container's own assembly, rather than Assembly.GetCallingAssembly(), which depends on
+        // how the call got here (a base class in another assembly, or JIT inlining, changes the answer)
+        List<Type> FindImplementations<T>() => GetType().Assembly
+            .GetTypes()
+            .Where(type => typeof(T).IsAssignableFrom(type))
+            .Where(type => !type.IsAbstract)
+            .ToList();
 
         protected void RegisterWindow<TForm>(IServiceCollection serviceCollection) where TForm : Window
         {

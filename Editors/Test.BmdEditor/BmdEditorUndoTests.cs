@@ -1,8 +1,8 @@
+using Editors.BmdEditor;
 using Editors.BmdEditor.ViewModels;
 using Shared.Core.Commands;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
-using Shared.Core.ToolCreation;
 using Shared.GameFormats.Bmd;
 using Test.TestingUtility.Shared;
 
@@ -17,11 +17,11 @@ namespace Test.BmdEditor
 
         static BmdEditorViewModel OpenEditor()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new BmdEditorPlugin()]);
             var pack = runner.CreateOutputPack();
             runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry("prefabs", PackFile.CreateFromBytes("undo_test.bmd", EmptyPrefab()))]);
             var file = runner.PackFileService.FindFile(Path)!;
-            return runner.CommandFactory.Create<OpenEditorCommand>().Execute<BmdEditorViewModel>(file, EditorEnums.BMD_Editor);
+            return runner.CommandFactory.Create<OpenEditorCommand>().Execute<BmdEditorViewModel>(file, BmdEditorPlugin.BmdEditor);
         }
 
         [Test]

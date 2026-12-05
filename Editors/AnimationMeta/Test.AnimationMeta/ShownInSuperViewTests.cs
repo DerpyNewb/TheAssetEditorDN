@@ -1,6 +1,6 @@
 using Editors.AnimationMeta.Presentation.View;
-using Editors.AnimationMeta.SuperView;
-using Editors.AnimationMeta.SuperView.Visualisation;
+using Editors.SuperView;
+using Editors.SuperView.Visualisation;
 using Editors.Shared.Core.Common.BaseControl;
 using Shared.Core.Commands;
 using Shared.Core.ToolCreation;
@@ -9,7 +9,7 @@ using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.GameFormats.AnimationPack;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
-using static Editors.AnimationMeta.SuperView.Visualisation.ShownInSuperView;
+using static Editors.AnimationMeta.MetaEditor.ShownInSuperView;
 
 namespace Test.AnimationMeta
 {

@@ -1,4 +1,5 @@
-﻿using Editors.AnimationMeta.Presentation;
+﻿using Editors.AnimationMeta;
+using Editors.AnimationMeta.Presentation;
 using Shared.Core.Commands;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Test.TestingUtility.Shared;
@@ -14,7 +15,7 @@ namespace Test.AnimationMeta
         {
             // Arrange
             var packFile = PathHelper.GetDataFile("Throt.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.AnswersOverride();
             runner.CreateCaContainer();
             var outputPackFile = runner.LoadPackFile(packFile, true);
@@ -23,7 +24,7 @@ namespace Test.AnimationMeta
             var metaPackFile = runner.PackFileService.FindFile(filePath);
             var editor = runner.CommandFactory
                 .Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
 
             Assert.That(editor.ParsedFile, Is.Not.Null);
             var initialCount = editor.Tags.Count;
@@ -57,7 +58,7 @@ namespace Test.AnimationMeta
         {
             // Arrange
             var packFile = PathHelper.GetDataFile("Throt.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.CreateCaContainer();
             var outputPackFile = runner.LoadPackFile(packFile, true);
 
@@ -65,7 +66,7 @@ namespace Test.AnimationMeta
             var metaPackFile = runner.PackFileService.FindFile(filePath);
             var editor = runner.CommandFactory
                 .Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
 
             Assert.That(editor.ParsedFile, Is.Not.Null);
             var initialCount = editor.Tags.Count;
@@ -86,7 +87,7 @@ namespace Test.AnimationMeta
         {
             // Arrange
             var packFile = PathHelper.GetDataFile("Throt.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.CreateCaContainer();
             runner.LoadPackFile(packFile, true);
 
@@ -94,7 +95,7 @@ namespace Test.AnimationMeta
             var metaPackFile = runner.PackFileService.FindFile(filePath);
             var editor = runner.CommandFactory
                 .Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
 
             Assert.That(editor.ParsedFile, Is.Not.Null);
             var initialCount = editor.Tags.Count;
@@ -115,7 +116,7 @@ namespace Test.AnimationMeta
         {
             // Arrange
             var packFile = PathHelper.GetDataFile("Throt.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.CreateCaContainer();
             runner.LoadPackFile(packFile, true);
 
@@ -123,7 +124,7 @@ namespace Test.AnimationMeta
             var metaPackFile = runner.PackFileService.FindFile(filePath);
             var editor = runner.CommandFactory
                 .Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
 
             Assert.That(editor.ParsedFile, Is.Not.Null);
             Assert.That(editor.Tags.Count, Is.GreaterThan(3));
@@ -152,7 +153,7 @@ namespace Test.AnimationMeta
         {
             // Arrange
             var packFile = PathHelper.GetDataFile("Throt.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.CreateCaContainer();
             runner.LoadPackFile(packFile, true);
 
@@ -160,7 +161,7 @@ namespace Test.AnimationMeta
             var metaPackFile = runner.PackFileService.FindFile(filePath);
             var editor = runner.CommandFactory
                 .Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
 
             Assert.That(editor.ParsedFile, Is.Not.Null);
             Assert.That(editor.Tags.Count, Is.GreaterThan(3));
@@ -189,7 +190,7 @@ namespace Test.AnimationMeta
         {
             // Arrange
             var packFile = PathHelper.GetDataFile("Throt.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.AnswersOverride();
             runner.CreateCaContainer();
             var outputPackFile = runner.LoadPackFile(packFile, true);
@@ -198,7 +199,7 @@ namespace Test.AnimationMeta
             var metaPackFile = runner.PackFileService.FindFile(filePath);
             var editor = runner.CommandFactory
                 .Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
 
             Assert.That(editor.ParsedFile, Is.Not.Null);
 
@@ -224,7 +225,7 @@ namespace Test.AnimationMeta
         {
             // Arrange
             var packFile = PathHelper.GetDataFile("Throt.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.CreateCaContainer();
             runner.LoadPackFile(packFile, true);
 
@@ -232,7 +233,7 @@ namespace Test.AnimationMeta
             var metaPackFile = runner.PackFileService.FindFile(filePath);
             var editor = runner.CommandFactory
                 .Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
 
             Assert.That(editor.ParsedFile, Is.Not.Null);
 
@@ -251,7 +252,7 @@ namespace Test.AnimationMeta
         {
             // Arrange
             var packFile = PathHelper.GetDataFile("Throt.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.CreateCaContainer();
             runner.LoadPackFile(packFile, true);
 
@@ -259,7 +260,7 @@ namespace Test.AnimationMeta
             var metaPackFile = runner.PackFileService.FindFile(filePath);
             var editor = runner.CommandFactory
                 .Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
 
             Assert.That(editor.ParsedFile, Is.Not.Null);
 
@@ -278,7 +279,7 @@ namespace Test.AnimationMeta
         {
             // Arrange
             var packFile = PathHelper.GetDataFile("Throt.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.CreateCaContainer();
             runner.LoadPackFile(packFile, true);
 
@@ -286,7 +287,7 @@ namespace Test.AnimationMeta
             var metaPackFile = runner.PackFileService.FindFile(filePath);
             var editor = runner.CommandFactory
                 .Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
 
             Assert.That(editor.ParsedFile, Is.Not.Null);
 

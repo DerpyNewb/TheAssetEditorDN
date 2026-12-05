@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using AssetEditor.Services;
+using Editors.Shared.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Commands;
 using Shared.Core.Events;
@@ -35,7 +36,7 @@ namespace Test.AnimationMeta
             File.WriteAllText(Path.Combine(_dir, "project", "db", "a.xml"), "<a>one</a>");
             File.WriteAllText(Path.Combine(_dir, "project", "db", "b.xml"), "<b>one</b>");
 
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new SharedEditorsPlugin()]); // only the Text Editor
             _runner.CreateCaContainer(); // packs and projects are refused, with a message box, until game packs are loaded
             _editors = (EditorManager)_runner.ServiceProvider.GetRequiredService<IEditorManager>();
             _asked = 0;
@@ -60,7 +61,7 @@ namespace Test.AnimationMeta
         }
 
         TextEditorViewModel<DefaultTextConverter> Open(string path) =>
-            _runner.CommandFactory.Create<OpenEditorCommand>().Execute<TextEditorViewModel<DefaultTextConverter>>(_runner.PackFileService.FindFile(path)!, EditorEnums.XML_Editor);
+            _runner.CommandFactory.Create<OpenEditorCommand>().Execute<TextEditorViewModel<DefaultTextConverter>>(_runner.PackFileService.FindFile(path)!, SharedEditorsPlugin.TextEditor);
 
         void ChangeOnDisk(IPackFileContainer container, string path, string text)
         {

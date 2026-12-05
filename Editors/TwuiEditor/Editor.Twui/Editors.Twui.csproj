@@ -6,14 +6,17 @@
         <UseWPF>true</UseWPF>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <PluginId>twui</PluginId>
+        <PluginDescription>Shows .twui.xml UI layout files. It's unfinished, so it's only there when AssetEditor runs under a debugger.</PluginDescription>
+        <PluginName>Twui Editor</PluginName>
     </PropertyGroup>
+    <Import Project="..\..\Plugin.props" />
     
     
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\GameWorld\GameWorldCore\GameWorld.Core\GameWorld.Core.csproj" />
     <ProjectReference Include="..\..\..\Shared\SharedUI\Shared.Ui\Shared.Ui.csproj" />
-    <ProjectReference Include="..\..\TextureEditor\Editors.TextureEditor.csproj" />
   </ItemGroup>
     
     

@@ -1,5 +1,5 @@
 using System.IO;
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 using Shared.Core.Commands;

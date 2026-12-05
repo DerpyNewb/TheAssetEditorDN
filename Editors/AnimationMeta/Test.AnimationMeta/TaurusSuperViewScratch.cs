@@ -1,5 +1,5 @@
 using System.IO;
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.SceneNodes;

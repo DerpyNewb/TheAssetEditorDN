@@ -1,6 +1,6 @@
 using Editors.AnimationMeta.MetaEditor.Check;
 using Editors.Audio.SoundTriggers;
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Events;
 using Shared.Core.ToolCreation;

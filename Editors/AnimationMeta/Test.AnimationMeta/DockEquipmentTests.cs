@@ -1,5 +1,5 @@
-using Editors.AnimationMeta.SuperView.Visualisation;
-using Editors.AnimationMeta.SuperView.Visualisation.Rules;
+using Editors.SuperView.Visualisation;
+using Editors.SuperView.Visualisation.Rules;
 using GameWorld.Core.Animation;
 using GameWorld.Core.SceneNodes;
 using Microsoft.Xna.Framework;

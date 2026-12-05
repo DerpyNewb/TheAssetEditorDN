@@ -1,4 +1,8 @@
 using System.Text;
+using Editors.KitbasherEditor;
+using Editors.Shared.Core;
+using Editors.SuperView;
+using Editors.VfxEditor;
 using Editors.VfxEditor.VariantMesh;
 using Moq;
 using Shared.Core.Commands;
@@ -27,7 +31,7 @@ namespace Test.VfxEditor
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry(Folder, PackFile.CreateFromBytes("unit.variantmeshdefinition", Encoding.UTF8.GetBytes(text)))]);
             runner.CreateOutputPack();
-            var editor = (VmdEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(FilePath, EditorEnums.VariantMesh_Editor);
+            var editor = (VmdEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(FilePath, VfxEditorPlugin.VariantMeshEditor);
             return (runner, editor);
         }
 
@@ -38,8 +42,8 @@ namespace Test.VfxEditor
         {
             var runner = new AssetEditorTestRunner();
             var database = (IEditorDatabase)runner.ServiceProvider.GetService(typeof(IEditorDatabase))!;
-            var info = database.GetEditorInfos().Single(x => x.EditorEnum == EditorEnums.VariantMesh_Editor);
-            Assert.That(info.Extensions.Select(x => (x.Extention, x.Priority)), Is.EqualTo(new[] { (".variantmeshdefinition", EditorPriorites.High + 1) }));
+            var info = database.GetEditorInfos().Single(x => x.Id == VfxEditorPlugin.VariantMeshEditor);
+            Assert.That(info.Extensions.Select(x => (x.Extension, x.Priority)), Is.EqualTo(new[] { (".variantmeshdefinition", EditorPriority.High + 1) }));
         }
 
         // A double-click asks which editor; the grid is the one picked already, so Enter opens it. The app's own editors, in a
@@ -49,17 +53,17 @@ namespace Test.VfxEditor
         {
             var runner = new AssetEditorTestRunner();
             var registered = ((IEditorDatabase)runner.ServiceProvider.GetService(typeof(IEditorDatabase))!).GetEditorInfos();
-            List<EditorEnums>? offered = null;
+            List<EditorId>? offered = null;
             var chooser = new Mock<IToolSelectorUiProvider>();
-            chooser.Setup(x => x.CreateAndShow(It.IsAny<IEnumerable<EditorEnums>>()))
-                .Callback<IEnumerable<EditorEnums>>(x => offered = x.ToList()).Returns(EditorEnums.None);
+            chooser.Setup(x => x.CreateAndShow(It.IsAny<IReadOnlyList<EditorInfo>>()))
+                .Callback<IReadOnlyList<EditorInfo>>(x => offered = x.Select(e => e.Id).ToList()).Returns((EditorInfo?)null);
             var database = new EditorDatabase(Mock.Of<IScopeRepository>(), chooser.Object);
             foreach (var info in registered)
                 database.Register(info);
 
             database.Create(FilePath, null);
 
-            Assert.That(offered, Is.EqualTo(new[] { EditorEnums.VariantMesh_Editor, EditorEnums.XML_VariantMesh_Editor, EditorEnums.Kitbash_Editor, EditorEnums.SuperView_Editor }));
+            Assert.That(offered, Is.EqualTo(new[] { VfxEditorPlugin.VariantMeshEditor, SharedEditorsPlugin.VariantMeshTextEditor, KitbasherPlugin.KitbashEditor, SuperViewPlugin.SuperViewEditor }));
         }
 
         [Test]

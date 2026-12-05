@@ -3,11 +3,16 @@
 	  <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
       <Nullable>enable</Nullable>
+      <PluginId>texture-viewer</PluginId>
+      <PluginDescription>Shows a texture (.dds, .png, .jpeg) and each of its colour channels on its own, with its format, size and mipmap count.</PluginDescription>
+      <PluginHelpPage>..\..\docs\Documentation\TextureViewer.html</PluginHelpPage>
+      <PluginName>Texture Viewer</PluginName>
   </PropertyGroup>
+  <Import Project="..\Plugin.props" />
 
     <ItemGroup>
       <ProjectReference Include="..\..\GameWorld\GameWorldCore\GameWorld.Core\GameWorld.Core.csproj" />
-      <ProjectReference Include="..\ImportExportEditor\Editors.ImportExport\Editors.ImportExport.csproj" />
+      <ProjectReference Include="..\ImportExport\Editors.TextureImportExport\Editors.TextureImportExport.csproj" />
     </ItemGroup>
 
 </Project>

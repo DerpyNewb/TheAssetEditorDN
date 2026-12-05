@@ -24,6 +24,8 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\Testing\Shared\Test.TestingUtility.csproj" />
         <ProjectReference Include="..\Editors.VfxEditor\Editors.VfxEditor.csproj" />
+        <ProjectReference Include="..\..\Kitbashing\KitbasherEditor\Editors.KitbasherEditor.csproj" />
+        <ProjectReference Include="..\..\MetaDataEditor\SuperView\Editors.SuperView.csproj" />
     </ItemGroup>
 
     <ItemGroup>

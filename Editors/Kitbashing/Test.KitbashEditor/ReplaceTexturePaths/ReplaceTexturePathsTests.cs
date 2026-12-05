@@ -229,7 +229,7 @@ namespace Test.KitbashEditor.ReplaceTexturePaths
                 window.Close();
             }
 
-            var english = new LocalizationManager();
+            var english = new LocalizationManager([new LanguageResources("kitbash", typeof(Editors.KitbasherEditor.KitbasherPlugin).Assembly)]);
             english.LoadLanguage("en");
             var keys = new[] { "Menu", "Title", "Find", "ReplaceWith", "MatchCase", "OnlySelected", "OnlySelectedTooltip", "ChangeCount", "Replace", "Cancel" };
             Assert.That(keys.Where(x => english.Get("KitbashTool.ReplaceTexturePaths." + x) == "KitbashTool.ReplaceTexturePaths." + x), Is.Empty);

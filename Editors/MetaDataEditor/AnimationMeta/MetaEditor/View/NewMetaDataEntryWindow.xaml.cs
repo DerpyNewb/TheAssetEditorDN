@@ -4,7 +4,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using CommunityToolkit.Diagnostics;
 using Editors.AnimationMeta.MetaEditor.Examples;
-using Editors.AnimationMeta.SuperView.Visualisation;
+using Editors.AnimationMeta.MetaEditor;
 using Shared.Core.Misc;
 using Shared.GameFormats.AnimationMeta.Parsing;
 

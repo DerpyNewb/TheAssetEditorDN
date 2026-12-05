@@ -21,10 +21,11 @@ namespace Shared.Core
         {
         }
 
-        public override void Register(IServiceCollection services)
+        public override void ConfigureServices(IServiceCollection services)
         {
             services.AddSingleton<ApplicationSettingsService>();
             services.AddSingleton<IEditorDatabase, EditorDatabase>();
+            services.AddSingleton<MainMenuRegistry>();
             services.AddSingleton<CopyPasteManager>();
             services.AddSingleton<IPackFileService, PackFileService>();
             services.AddScoped<IFileSaveService, FileSaveService>();

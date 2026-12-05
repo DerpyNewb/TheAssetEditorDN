@@ -123,19 +123,19 @@ namespace Test.E2EVerification
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var pfs = runner.PackFileService;
             pfs.GetAllPackfileContainers().Single(x => x.Name.Contains("Throt")).IsCaPackFile = true;
-            var superView = (Editors.AnimationMeta.SuperView.SuperViewViewModel)runner.CommandFactory.Create<OpenEditorCommand>()
+            var superView = (Editors.SuperView.SuperViewViewModel)runner.CommandFactory.Create<OpenEditorCommand>()
                 .Execute(pfs.FindFile(@"variantmeshes\variantmeshdefinitions\skv_throt.variantmeshdefinition")!, EditorEnums.SuperView_Editor)!;
             var selection = superView.SceneObjects[0].FragAndSlotSelection;
             selection.FragmentList.SelectedItem = selection.FragmentList.PossibleValues.First(x => x.FullPath == "animations/database/battle/bin/hu17_dlc16_throt.bin");
             selection.FragmentSlotList.SelectedItem = selection.FragmentSlotList.PossibleValues.First(x => x.SlotName == "ATTACK_5");
             superView.SelectedTabControllerIndex = 1;
 
-            var panel = Offscreen(new Editors.AnimationMeta.SuperView.EditorView { DataContext = superView }, 420, 900);
+            var panel = Offscreen(new Editors.SuperView.EditorView { DataContext = superView }, 420, 900);
             panel.Show();
             Save(panel, Path.Combine(outDir, "custommeta_vanilla.png"));
 
             // The slot grid, as the pane under the player shows it, then with an edit in it: bold, with Undo and Save lit.
-            var grid = Offscreen(new Editors.AnimationMeta.SuperView.SlotGridView { DataContext = superView.SlotGrid }, 1180, 330);
+            var grid = Offscreen(new Editors.SuperView.SlotGridView { DataContext = superView.SlotGrid }, 1180, 330);
             grid.Show();
             Save(grid, Path.Combine(outDir, "slotgrid.png"));
             var attackRow = superView.SlotGrid.SelectedRow!;

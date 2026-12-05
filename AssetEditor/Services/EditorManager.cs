@@ -73,7 +73,7 @@ namespace AssetEditor.Services
             }
         }
 
-        public IEditorInterface CreateFromFile(PackFile file, EditorEnums? preferedEditor)
+        public IEditorInterface CreateFromFile(PackFile file, EditorId? preferredEditor)
         {
             if (file == null)
             {
@@ -83,7 +83,7 @@ namespace AssetEditor.Services
 
             NameUntilIdle($"Opening {file.Name}");
             var fullFileName = _packFileService.GetFullPath(file);
-            var editorViewModel = _editorDatabase.Create(fullFileName, preferedEditor);
+            var editorViewModel = _editorDatabase.Create(fullFileName, preferredEditor);
             if (editorViewModel == null)
             {
                 _logger.Here().Information($"No editor selected");
@@ -121,7 +121,7 @@ namespace AssetEditor.Services
             return editorViewModel;
         }
 
-        public IEditorInterface Create(EditorEnums editor, Action<IEditorInterface>? onInitializeCallback = null)
+        public IEditorInterface Create(EditorId editor, Action<IEditorInterface>? onInitializeCallback = null)
         {
             NameUntilIdle($"Opening the {editor.ToString().Replace('_', ' ')}");
             var editorViewModel = _editorDatabase.Create(editor);
@@ -142,10 +142,10 @@ namespace AssetEditor.Services
                 busy.Dispose();
         }
 
-        public Window CreateWindow(PackFile packFile, EditorEnums? preferedEditor = null)
+        public Window CreateWindow(PackFile packFile, EditorId? preferredEditor = null)
         {
             var fullFileName = _packFileService.GetFullPath(packFile);
-            var editorViewModel = _editorDatabase.Create(fullFileName, preferedEditor);
+            var editorViewModel = _editorDatabase.Create(fullFileName, preferredEditor);
 
             if (editorViewModel is IFileEditor fileEditor)
                 fileEditor.LoadFile(packFile);
@@ -257,8 +257,8 @@ namespace AssetEditor.Services
         // If the new one fails to load, the old one stays.
         private void ReloadEditor(IEditorInterface editor, PackFile file, string path)
         {
-            var editorEnum = _editorDatabase.GetEditorInfos().FirstOrDefault(x => x.ViewModel == editor.GetType())?.EditorEnum;
-            if (editorEnum == null)
+            var editorId = _editorDatabase.GetEditorInfos().FirstOrDefault(x => x.ViewModel == editor.GetType())?.Id;
+            if (editorId == null)
             {
                 _logger.Here().Warning($"'{path}' changed on disk, but {editor.GetType().Name} is not a registered editor, so it was not reloaded");
                 return;
@@ -267,9 +267,9 @@ namespace AssetEditor.Services
             IEditorInterface? replacement = null;
             try
             {
-                replacement = _editorDatabase.Create(path, editorEnum);
+                replacement = _editorDatabase.Create(path, editorId);
                 if (replacement is not IFileEditor replacementFileEditor)
-                    throw new InvalidOperationException($"{editorEnum} did not create a file editor");
+                    throw new InvalidOperationException($"{editorId} did not create a file editor");
                 replacementFileEditor.LoadFile(file);
             }
             catch (Exception ex)

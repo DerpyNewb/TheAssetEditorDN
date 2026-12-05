@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using Editors.KitbasherEditor.EventHandlers;
 using Editors.KitbasherEditor.Services;
+using Editors.KitbasherEditor.UiCommands;
 using Editors.KitbasherEditor.ViewModels.SceneExplorer;
 using Editors.KitbasherEditor.ViewModels.SceneNodeEditor;
 using GameWorld.Core.Components;
@@ -25,7 +26,8 @@ namespace Editors.KitbasherEditor.ViewModels
         IEditorInterface, 
         IFileEditor,
         ISaveableEditor,
-        IDropTarget<PackFile>
+        IDropTarget<PackFile>,
+        IAcceptsImportedFile
     {
         private readonly ILogger _logger;
         private readonly KitbashViewDropHandler _dropHandler;
@@ -123,7 +125,7 @@ namespace Editors.KitbasherEditor.ViewModels
             if (_inputFileReference == null)
                 LoadFile(request.File);
             else
-                _commands.Create<global::Shared.Core.Commands.OpenEditorCommand>().Execute(request.File, EditorEnums.Kitbash_Editor);
+                _commands.Create<global::Shared.Core.Commands.OpenEditorCommand>().Execute(request.File, KitbasherPlugin.KitbashEditor);
         }
 
         public void Close()
@@ -141,6 +143,15 @@ namespace Editors.KitbasherEditor.ViewModels
                 OnPropertyChanged(nameof(HasUnsavedChanges));
             }
         }
+
+        public bool CanImport(PackFile file)
+        {
+            return string.Equals(file.Extension, ".rigid_model_v2", StringComparison.InvariantCultureIgnoreCase)
+                || string.Equals(file.Extension, ".wsmodel", StringComparison.InvariantCultureIgnoreCase)
+                || string.Equals(file.Extension, ".variantmeshdefinition", StringComparison.InvariantCultureIgnoreCase);
+        }
+
+        public void Import(PackFile file) => _commands.Create<ImportReferenceMeshCommand>(x => x.Configure(file)).Execute();
 
         public bool AllowDrop(PackFile node, PackFile targeNode = null) => _dropHandler.AllowDrop(node, targeNode);
         public bool Drop(PackFile node, PackFile targeNode = null) => _dropHandler.Drop(node);

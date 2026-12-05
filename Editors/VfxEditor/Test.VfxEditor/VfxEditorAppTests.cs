@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Editors.Shared.Core;
+using Editors.VfxEditor;
 using Editors.VfxEditor.Preview;
 using Editors.VfxEditor.ViewModels;
 using Editors.VfxEditor.Views;
@@ -38,7 +40,7 @@ namespace Test.VfxEditor
         [Test]
         public void A_vfx_file_opens_in_the_editor_takes_a_linked_edit_and_saves()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             var output = runner.CreateOutputPack();
@@ -69,7 +71,7 @@ namespace Test.VfxEditor
         [Test, Apartment(ApartmentState.STA)]
         public void A_typed_value_lands_before_the_tier_changes_and_before_a_save()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             var output = runner.CreateOutputPack();
@@ -100,7 +102,7 @@ namespace Test.VfxEditor
         [Test, Apartment(ApartmentState.STA)]
         public void A_value_typed_before_the_vocabulary_arrives_is_kept()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             runner.CreateOutputPack();
@@ -121,7 +123,7 @@ namespace Test.VfxEditor
         [Test, Apartment(ApartmentState.STA)]
         public void A_name_picked_for_add_survives_a_value_edit()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [
                 new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default))),
@@ -143,7 +145,7 @@ namespace Test.VfxEditor
         [Test]
         public void An_edit_that_only_renames_a_node_keeps_the_tree()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             runner.CreateOutputPack();
@@ -170,7 +172,7 @@ namespace Test.VfxEditor
         [Test]
         public void An_effect_cannot_reference_itself()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             runner.CreateOutputPack();
@@ -187,7 +189,7 @@ namespace Test.VfxEditor
         [Test]
         public void A_linked_edit_says_which_tiers_it_left_alone()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             runner.CreateOutputPack();
@@ -211,7 +213,7 @@ namespace Test.VfxEditor
         [Test]
         public void The_tools_menu_opens_the_editor_and_open_picks_a_file_from_the_packs()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             runner.CreateOutputPack();
@@ -219,8 +221,8 @@ namespace Test.VfxEditor
             runner.Dialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>())).Returns(new BrowseDialogResultFile(true, file));
 
             var database = (IEditorDatabase)runner.ServiceProvider.GetService(typeof(IEditorDatabase))!;
-            var info = database.GetEditorInfos().Single(x => x.EditorEnum == EditorEnums.Vfx_Editor);
-            Assert.That((info.AddToolbarButton, info.ToolbarName, info.IsToolbarButtonEnabled), Is.EqualTo((true, "VFX Editor", true)));
+            var info = database.GetEditorInfos().Single(x => x.Id == Editors.VfxEditor.VfxEditorPlugin.VfxEditor);
+            Assert.That((info.ShowInToolsMenu, info.DisplayName), Is.EqualTo((true, "VFX Editor")));
 
             var editor = Open(runner, null);
             Assert.That((editor.Tree.Count, editor.CurrentFile), Is.EqualTo((0, (PackFile?)null)));
@@ -424,7 +426,7 @@ namespace Test.VfxEditor
         [Test]
         public void A_new_effect_gets_a_usual_emitter_and_saves_where_it_is_told()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             source.IsCaPackFile = true;   // the vocabulary reads CA's packs
@@ -451,7 +453,7 @@ namespace Test.VfxEditor
         [Test]
         public void The_shader_library_and_editor_data_are_in_the_tree()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.WithComponents)))]);
             var editor = Open(runner);
@@ -465,7 +467,8 @@ namespace Test.VfxEditor
         [Test]
         public void A_texture_row_shows_and_browses_and_a_material_row_opens()
         {
-            var runner = new AssetEditorTestRunner();
+            // The material opens in the Text Editor, which the shared editors plugin adds
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin(), new SharedEditorsPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             var effect = Fixtures.Default.Replace("<texture_property name=\"diffuse\" path=\"vfx/a.dds\"/>",
                 "<texture_property name=\"diffuse\" path=\"vfx/a.dds\"/><property name=\"material\" type=\"file\" path=\"vfx\\materials\\m.xml.material\"/>");
@@ -504,7 +507,7 @@ namespace Test.VfxEditor
                 + "<property name=\"ParticleLifeTime\" quality=\"0\">" + string.Format(Constant, "100.0") + "</property>"
                 + "\r\n\t\t</emitter>";
             var chain = "<behaviour_chain id=\"e1\"><quality value=\"0\"><modifier fragment=\"ps_texture\"><texture_property name=\"diffuse\" type=\"file\" path=\"vfx/a.dds\"/></modifier></quality></behaviour_chain>";
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [
                 new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Effect(emitters: emitter, chains: chain, references: "")))),
@@ -546,7 +549,7 @@ namespace Test.VfxEditor
                 + events + "\r\n\t\t</emitter>";
             static string Chain(string id, string texture) => "<behaviour_chain id=\"" + id + "\"><quality value=\"0\"><modifier fragment=\"ps_texture\"><texture_property name=\"diffuse\" type=\"file\" path=\"" + texture + "\"/></modifier></quality></behaviour_chain>";
             var death = "<property_event name=\"OnParticleDeath\" quality=\"0\" vfx_name=\"boom\" death_event_time_offset=\"0.00\"/>";
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [
                 new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Effect(emitters: Emitter("e1", "0.5", "2.0", death), chains: Chain("e1", "vfx/red.dds"), references: "")))),
@@ -565,7 +568,7 @@ namespace Test.VfxEditor
         [Test, Apartment(ApartmentState.STA)]
         public void A_curve_row_draws_its_graph()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             var editor = Open(runner);
@@ -583,7 +586,7 @@ namespace Test.VfxEditor
         [Test]
         public void An_emitter_is_renamed_and_retyped_from_its_node()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default)))]);
             var output = runner.CreateOutputPack();
@@ -1005,7 +1008,7 @@ namespace Test.VfxEditor
         [Test]
         public void The_add_list_leaves_out_what_the_shown_tier_has()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             var source = runner.CreateEmptyPackFile("source", false);
             var lib = Fixtures.Effect(emitters: "\r\n\t\t<emitter type=\"continuous_mesh\" id=\"x\">\r\n\t\t\t<property name=\"C\" quality=\"0\" value=\"1\"/>\r\n\t\t</emitter>");
             runner.PackFileService.AddFilesToPack(source, [
@@ -1025,7 +1028,7 @@ namespace Test.VfxEditor
         // vfx\fx.xml open in the editor, with Karl Franz's model as what the pack browser will hand back.
         static (AssetEditorTestRunner, VfxEditorViewModel, VfxPreviewComponent) OpenWithAGuideModelOffered()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin()]);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), false);
             var source = runner.CreateEmptyPackFile("source", false);
@@ -1042,7 +1045,7 @@ namespace Test.VfxEditor
         static VfxEditorViewModel Open(AssetEditorTestRunner runner, string? path = "vfx\\fx.xml")
         {
             var command = runner.CommandFactory.Create<OpenEditorCommand>();
-            var editor = (VfxEditorViewModel)(path == null ? command.Execute(EditorEnums.Vfx_Editor) : command.Execute(path, EditorEnums.Vfx_Editor));
+            var editor = (VfxEditorViewModel)(path == null ? command.Execute(VfxEditorPlugin.VfxEditor) : command.Execute(path, VfxEditorPlugin.VfxEditor));
             var frame = new System.Windows.Threading.DispatcherFrame();
             editor.VocabularyLoaded.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
             System.Windows.Threading.Dispatcher.PushFrame(frame);

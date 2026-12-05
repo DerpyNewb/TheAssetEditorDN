@@ -1,6 +1,6 @@
 using Editors.AnimationMeta.Presentation;
-using Editors.AnimationMeta.SuperView;
-using Editors.AnimationMeta.SuperView.Visualisation.Instances;
+using Editors.SuperView;
+using Editors.SuperView.Visualisation.Instances;
 using Editors.Shared.Core.Common.BaseControl;
 using Microsoft.Xna.Framework;
 using Shared.Core.Commands;

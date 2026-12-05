@@ -1,4 +1,4 @@
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using Editors.Shared.Core.Common;
 using Moq;
 using Shared.Core.Commands;

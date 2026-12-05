@@ -1,3 +1,4 @@
+﻿using Editors.AnimationMeta;
 using Editors.AnimationMeta.Presentation;
 using Shared.Core.Commands;
 using Shared.GameFormats.AnimationMeta.Definitions;
@@ -15,11 +16,11 @@ namespace Test.AnimationMeta
 
         static MetaDataEditorViewModel Open()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin()]);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var metaPackFile = runner.PackFileService.FindFile(FilePath);
-            return runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(metaPackFile!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+            return runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(metaPackFile!, MetaEditorPlugin.MetaEditor);
         }
 
         static SplashAttack_v10 Splash(MetaDataEditorViewModel editor) => (SplashAttack_v10)editor.ParsedFile!.Attributes[4];
@@ -101,10 +102,11 @@ namespace Test.AnimationMeta
             editor.UndoCommand.Execute(null);
             Assert.That(editor.ParsedFile!.Attributes, Has.Count.EqualTo(count));
             Assert.That(editor.ParsedFile!.Attributes[4], Is.InstanceOf<SplashAttack_v10>());
-            Assert.That(editor.HasUnsavedChanges, Is.True, "an undo is a change from what is saved");
+            Assert.That(editor.HasUnsavedChanges, Is.False, "undone back to the file as loaded");
 
             DragAoeShape(editor, 11);
             Assert.That(editor.RedoCommand.CanExecute(null), Is.False);
+            Assert.That(editor.HasUnsavedChanges, Is.True);
         }
     }
 }

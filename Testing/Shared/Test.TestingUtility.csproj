@@ -29,6 +29,34 @@
     <ProjectReference Include="..\..\Shared\SharedCore\Shared.Core\Shared.Core.csproj" />
   </ItemGroup>
 
+  <!-- Every PluginReference of AssetEditor.csproj, so a test that boots every built-in plugin finds their assemblies beside it -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Editors\AnimationFragmentEditor\Editor.AnimationFragmentEditor\Editors.AnimationFragmentEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\Audio\Editors.Audio.csproj" />
+    <ProjectReference Include="..\..\Editors\AudioEditor\Editors.AudioEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\AudioExplorer\Editors.AudioExplorer.csproj" />
+    <ProjectReference Include="..\..\Editors\Reports\Editors.Reports.csproj" />
+    <ProjectReference Include="..\..\Editors\ImportExport\Editors.TextureImportExport\Editors.TextureImportExport.csproj" />
+    <ProjectReference Include="..\..\Editors\ImportExport\Editors.GltfImportExport\Editors.GltfImportExport.csproj" />
+    <ProjectReference Include="..\..\Editors\Kitbashing\KitbasherEditor\Editors.KitbasherEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\MetaDataEditor\AnimationMeta\Editors.AnimationMeta.csproj" />
+    <ProjectReference Include="..\..\Editors\MetaDataEditor\SuperView\Editors.SuperView.csproj" />
+    <ProjectReference Include="..\..\Editors\TextureEditor\Editors.TextureEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\RiderAnimationEditor\Editors.RiderAnimationEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\KeyframeEditor\Editors.KeyframeEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\SkeletonEditor\Editor.VisualSkeletonEditor\Editor.VisualSkeletonEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\AnimationReTarget\Editors.AnimatioReTarget\Editors.AnimatioReTarget.csproj" />
+    <ProjectReference Include="..\..\Editors\TwuiEditor\Editor.Twui\Editors.Twui.csproj" />
+    <ProjectReference Include="..\..\Editors\Ipc\IpcEditor\Editors.Ipc.csproj" />
+    <ProjectReference Include="..\..\Editors\BmdEditor\Editors.BmdEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\CscEditor\Editors.CscEditor\Editors.CscEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\VfxEditor\Editors.VfxEditor\Editors.VfxEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\CampaignAnimationSetEditor\Editors.CampaignAnimationSetEditor\Editors.CampaignAnimationSetEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\MusicDatEditor\Editors.MusicDatEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\MusicProjectEditor\Editors.MusicProjectEditor.csproj" />
+    <ProjectReference Include="..\..\Editors\UnitSimulator\Editors.UnitSimulator\Editors.UnitSimulator.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="NUnit.Framework" />
   </ItemGroup>

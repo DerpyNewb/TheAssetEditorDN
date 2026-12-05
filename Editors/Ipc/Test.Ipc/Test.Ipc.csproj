@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\IpcEditor\Editors.Ipc.csproj" />
+    <ProjectReference Include="..\..\MetaDataEditor\AnimationMeta\Editors.AnimationMeta.csproj" />
     <!-- EditorRequestsTests drives a real Kitbash editor through the app's own container. -->
     <ProjectReference Include="..\..\..\AssetEditor\AssetEditor.csproj" />
     <ProjectReference Include="..\..\..\Testing\Shared\Test.TestingUtility.csproj" />

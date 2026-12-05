@@ -38,7 +38,7 @@ namespace Test.KitbashEditor.Animation
                 window.Close();
             }
 
-            var english = new LocalizationManager();
+            var english = new LocalizationManager([new LanguageResources("kitbash", typeof(Editors.KitbasherEditor.KitbasherPlugin).Assembly)]);
             english.LoadLanguage("en");
             Assert.That(s_transport.Select(x => english.Get("KitbashTool.AnimationView." + x)), Is.EqualTo(new[] { "First frame", "Previous frame", "Play or pause", "Next frame", "Last frame" }));
         }

@@ -9,9 +9,9 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Editors.AnimationMeta.Presentation;
 using Editors.AnimationMeta.Presentation.View;
-using Editors.AnimationMeta.SuperView;
-using Editors.AnimationMeta.SuperView.Editing;
-using Editors.AnimationMeta.SuperView.Timeline;
+using Editors.SuperView;
+using Editors.SuperView.Editing;
+using Editors.SuperView.Timeline;
 using Editors.Shared.Core.Common.BaseControl;
 using GameWorld.Core.Animation;
 using Material.Icons;
@@ -340,8 +340,8 @@ namespace Test.AnimationMeta
                         var icon = FindAll<MaterialIcon>(row).Single(x => AutomationProperties.GetAutomationId(x) == "SuperViewMark");
                         var kind = entry.SuperViewMark.Drawn switch
                         {
-                            Editors.AnimationMeta.SuperView.Visualisation.ShownInSuperView.Drawn.Yes => MaterialIconKind.Eye,
-                            Editors.AnimationMeta.SuperView.Visualisation.ShownInSuperView.Drawn.Partly => MaterialIconKind.EyeOutline,
+                            Editors.AnimationMeta.MetaEditor.ShownInSuperView.Drawn.Yes => MaterialIconKind.Eye,
+                            Editors.AnimationMeta.MetaEditor.ShownInSuperView.Drawn.Partly => MaterialIconKind.EyeOutline,
                             _ => MaterialIconKind.EyeOffOutline,
                         };
                         Assert.That(icon.Kind, Is.EqualTo(kind), entry.DisplayName);

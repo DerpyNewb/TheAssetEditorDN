@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using AnimationEditor.Common.AnimationPlayer;
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using Editors.Shared.Core.Common;
 using Editors.Shared.Core.Common.BaseControl;
 using GameWorld.Core.Animation;

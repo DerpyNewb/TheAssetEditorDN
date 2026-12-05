@@ -107,7 +107,7 @@ namespace Test.E2EVerification
 
             T Current<T>() where T : notnull => runner.ScopeRepository.GetRequiredService<T>(runner.ScopeRepository.GetEditorHandles().Last());
             var file = runner.PackFileService.FindFile(Environment.GetEnvironmentVariable("VMD_PATH")!)!;
-            var superView = (Editors.AnimationMeta.SuperView.SuperViewViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(file, EditorEnums.SuperView_Editor)!;
+            var superView = (Editors.SuperView.SuperViewViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(file, EditorEnums.SuperView_Editor)!;
             var selection = superView.SceneObjects[0].FragAndSlotSelection;
             selection.FragmentList.SelectedItem = selection.FragmentList.PossibleValues.First(x => x.FullPath.Contains(Environment.GetEnvironmentVariable("SV_BIN")!));
             selection.FragmentSlotList.SelectedItem = selection.FragmentSlotList.PossibleValues.First(x => x.SlotName.Contains(Environment.GetEnvironmentVariable("SV_SLOT")!));
@@ -152,7 +152,7 @@ namespace Test.E2EVerification
             // SuperView's panel: the timeline, the tag list with its marks and buttons, the picked tag's fields.
             superView.SelectedTabControllerIndex = 1;
             superView.Player.SetAnimationTime(seconds);
-            var panel =Offscreen(new Editors.AnimationMeta.SuperView.EditorView { DataContext = superView }, 560, 1250);
+            var panel =Offscreen(new Editors.SuperView.EditorView { DataContext = superView }, 560, 1250);
             panel.Show();
             Save(panel, Path.Combine(outDir, "panel.png"));
             panel.Close();

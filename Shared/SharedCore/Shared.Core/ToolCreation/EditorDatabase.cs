@@ -7,15 +7,15 @@ namespace Shared.Core.ToolCreation
     {
         public void Register(EditorInfo editorInfo);
 
-        IEditorInterface? Create(string fullFileName, EditorEnums? preferedEditor = null);
-        IEditorInterface Create(EditorEnums editorEnum);
+        IEditorInterface? Create(string fullFileName, EditorId? preferredEditor = null);
+        IEditorInterface Create(EditorId editor);
 
         void DestroyEditor(IEditorInterface instance);
         Type GetViewTypeFromViewModel(Type viewModelType);
         List<EditorInfo> GetEditorInfos();
 
         /// <summary>The editors that can open this file, the one Create picks first when no editor is asked for.</summary>
-        List<EditorEnums> EditorsFor(string fullFileName);
+        List<EditorId> EditorsFor(string fullFileName);
     }
 
     public class EditorDatabase : IEditorDatabase
@@ -35,9 +35,9 @@ namespace Shared.Core.ToolCreation
 
         public void Register(EditorInfo editorInfo)
         {
-            if (_editors.Any(x => x.EditorEnum == editorInfo.EditorEnum))
+            if (_editors.Any(x => x.Id == editorInfo.Id))
             {
-                var errorMessage = $"Tool already registered - {editorInfo.EditorEnum}";
+                var errorMessage = $"Tool already registered - {editorInfo.Id}";
                 _logger.Here().Error(errorMessage);
                 throw new Exception(errorMessage);
             }
@@ -53,13 +53,13 @@ namespace Shared.Core.ToolCreation
             return instance.View;
         }
 
-        public IEditorInterface Create(EditorEnums editorEnum) 
+        public IEditorInterface Create(EditorId editor)
         {
-            var editor = _editors.First(x => x.EditorEnum == editorEnum);
-            return CreateEditorInternal(editor.ViewModel);
+            var editorInfo = _editors.First(x => x.Id == editor);
+            return CreateEditorInternal(editorInfo.ViewModel);
         }
 
-        public IEditorInterface? Create(string fullFileName, EditorEnums? preferedEditor)
+        public IEditorInterface? Create(string fullFileName, EditorId? preferredEditor = null)
         {
             var allEditors = GetAllPossibleEditors(fullFileName);
 
@@ -74,19 +74,19 @@ namespace Shared.Core.ToolCreation
             {
                 selectedEditor = allEditors.First().ViewModel;
             }
-            else if (allEditors.Count > 1 && preferedEditor != null)
+            else if (allEditors.Count > 1 && preferredEditor != null)
             {
-                var preferedEditorType = allEditors.FirstOrDefault(x => x.EditorEnum == preferedEditor);
-                if(preferedEditorType == null)
-                    throw new Exception($"The prefered editor {preferedEditor} can not open {fullFileName}");
-                selectedEditor = preferedEditorType.ViewModel;
+                var preferredEditorType = allEditors.FirstOrDefault(x => x.Id == preferredEditor);
+                if(preferredEditorType == null)
+                    throw new Exception($"The preferred editor {preferredEditor} can not open {fullFileName}");
+                selectedEditor = preferredEditorType.ViewModel;
             }
             else
             {
-                var selectedToolType = _toolSelectorUiProvider.CreateAndShow(allEditors.Select(x => x.EditorEnum));
-                if (selectedToolType == EditorEnums.None)
+                var selectedTool = _toolSelectorUiProvider.CreateAndShow(allEditors);
+                if (selectedTool == null)
                     return null;
-                selectedEditor = allEditors.First(x => x.EditorEnum == selectedToolType).ViewModel;
+                selectedEditor = selectedTool.ViewModel;
             }
 
             return CreateEditorInternal(selectedEditor);
@@ -101,31 +101,31 @@ namespace Shared.Core.ToolCreation
 
         List<EditorInfo> GetAllPossibleEditors(string fullFileName)
         {
-            var extention = Regex.Match(fullFileName, @"\..*").Value;
-            if (extention.Contains("{") && extention.Contains("}"))
+            var extension = Regex.Match(fullFileName, @"\..*").Value;
+            if (extension.Contains("{") && extension.Contains("}"))
             {
-                var ext2 = Regex.Match(extention, @"\..*\.(.*)\.(.*)");
+                var ext2 = Regex.Match(extension, @"\..*\.(.*)\.(.*)");
                 if (ext2.Success)
                 {
-                    extention = "." + ext2.Groups[1].Value + "." + ext2.Groups[2].Value;
+                    extension = "." + ext2.Groups[1].Value + "." + ext2.Groups[2].Value;
                 }
             }
 
             var output = new List<(EditorInfo info, int priority)>();
             foreach (var toolLookUp in _editors)
             {
-                var hasValidExtention = false;
+                var hasValidExtension = false;
          
                 var priority = -1;
 
-                foreach (var toolExtention in toolLookUp.Extensions)
+                foreach (var toolExtension in toolLookUp.Extensions)
                 {
-                    if (toolExtention.Extention == extention)
+                    if (toolExtension.Extension == extension)
                     {
-                        if (toolExtention.Priority > priority)
+                        if (toolExtension.Priority > priority)
                         {
-                            hasValidExtention = true;
-                            priority = toolExtention.Priority;
+                            hasValidExtension = true;
+                            priority = toolExtension.Priority;
                         }
                     }
                 }
@@ -137,14 +137,14 @@ namespace Shared.Core.ToolCreation
                 }
                 else
                 {
-                    foreach (var toolExtention in toolLookUp.FolderRules)
+                    foreach (var folderRule in toolLookUp.FolderRules)
                     {
-                        if (fullFileName.Contains(toolExtention))
+                        if (fullFileName.Contains(folderRule))
                             isValidForFolder = true;
                     }
                 }
  
-                if (hasValidExtention && isValidForFolder)
+                if (hasValidExtension && isValidForFolder)
                     output.Add((toolLookUp, priority));
             }
 
@@ -162,7 +162,7 @@ namespace Shared.Core.ToolCreation
 
         public List<EditorInfo> GetEditorInfos() => _editors;
 
-        public List<EditorEnums> EditorsFor(string fullFileName) => GetAllPossibleEditors(fullFileName).Select(x => x.EditorEnum).ToList();
+        public List<EditorId> EditorsFor(string fullFileName) => GetAllPossibleEditors(fullFileName).Select(x => x.Id).ToList();
 
         public void DestroyEditor(IEditorInterface instance) => _scopeRepository.RemoveScope(instance);
     }

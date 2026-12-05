@@ -62,7 +62,7 @@ namespace Test.AnimationMeta
             T Current<T>() where T : notnull => runner.ScopeRepository.GetRequiredService<T>(runner.ScopeRepository.GetEditorHandles().Last());
             var file = runner.PackFileService.FindFile(Environment.GetEnvironmentVariable("VMD_PATH")!)!;
             var opened = runner.CommandFactory.Create<OpenEditorCommand>().Execute(file, editor);
-            if (opened is Editors.AnimationMeta.SuperView.SuperViewViewModel superView)
+            if (opened is Editors.SuperView.SuperViewViewModel superView)
             {
                 // SV_BIN and SV_SLOT: substrings of the bin and the slot to play; the lists are printed to pick from.
                 var selection = superView.SceneObjects[0].FragAndSlotSelection;
@@ -172,7 +172,7 @@ namespace Test.AnimationMeta
                     // FAKE_PARTICLE=1: an empty item in the particle bucket, so the frame takes the particle path with nothing drawn.
                     if (Environment.GetEnvironmentVariable("FAKE_PARTICLE") == "1")
                         Current<RenderEngineComponent>().AddRenderItem(RenderBuckedId.Transparent, new NothingItem());
-                    if (opened is Editors.AnimationMeta.SuperView.SuperViewViewModel playing)
+                    if (opened is Editors.SuperView.SuperViewViewModel playing)
                         foreach (var item in playing.SceneObjects)
                             item.Data.Update(time);
                     foreach (var component in components.OfType<IDrawable>().OrderBy(x => x.DrawOrder))

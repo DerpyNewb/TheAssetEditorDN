@@ -1,5 +1,5 @@
-using Editors.AnimationMeta.SuperView.Visualisation;
-using Editors.AnimationMeta.SuperView.Visualisation.Instances;
+using Editors.SuperView.Visualisation;
+using Editors.SuperView.Visualisation.Instances;
 using Editors.Shared.Core.Common;
 using GameWorld.Core.Animation;
 using GameWorld.Core.SceneNodes;

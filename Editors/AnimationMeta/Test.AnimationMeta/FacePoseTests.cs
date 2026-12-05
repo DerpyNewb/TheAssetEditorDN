@@ -1,4 +1,4 @@
-using Editors.AnimationMeta.SuperView.Visualisation;
+using Editors.SuperView.Visualisation;
 using GameWorld.Core.Animation;
 using GameWorld.Core.SceneNodes;
 using Microsoft.Xna.Framework;

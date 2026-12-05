@@ -1,5 +1,5 @@
 using DirectXTexNet;
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Rendering.Materials.Capabilities;

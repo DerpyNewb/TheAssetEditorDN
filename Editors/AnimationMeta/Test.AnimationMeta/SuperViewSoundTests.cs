@@ -5,7 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Editors.AnimationMeta.Presentation;
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using Editors.Audio.SoundTriggers;
 using Editors.Shared.Core.Common;
 using Editors.Shared.Core.Common.BaseControl;

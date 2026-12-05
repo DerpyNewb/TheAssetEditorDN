@@ -40,7 +40,7 @@ namespace Test.AnimationMeta
 
             T Current<T>() where T : notnull => runner.ScopeRepository.GetRequiredService<T>(runner.ScopeRepository.GetEditorHandles().Last());
             var file = runner.PackFileService.FindFile(Environment.GetEnvironmentVariable("VMD_PATH")!)!;
-            var superView = (Editors.AnimationMeta.SuperView.SuperViewViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(file, EditorEnums.SuperView_Editor)!;
+            var superView = (Editors.SuperView.SuperViewViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(file, EditorEnums.SuperView_Editor)!;
             var selection = superView.SceneObjects[0].FragAndSlotSelection;
             var bin = Environment.GetEnvironmentVariable("SV_BIN")!;
             TestContext.Out.WriteLine("bins: " + string.Join(", ", selection.FragmentList.PossibleValues.Select(x => x.FullPath).Where(x => x.Contains(bin))));

@@ -4,13 +4,12 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using AssetEditor.Services;
+using AssetEditor.Services.Plugins;
 using AssetEditor.UiCommands;
 using AssetEditor.ViewModels;
 using AssetEditor.Views;
 using AssetEditor.Views.StartPanel;
 using CommunityToolkit.Diagnostics;
-using Editors.Audio.Shared.Storage;
-using Editors.Ipc;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.DevConfig;
 using Shared.Core.ErrorHandling;
@@ -20,6 +19,7 @@ using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.ErrorHandling;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
+using Shared.Core.Plugins;
 using Shared.Core.Services;
 using Shared.Core.Settings;
 using Shared.Core.ToolCreation;
@@ -30,7 +30,6 @@ namespace AssetEditor
     public partial class App : Application, IAssetEditorMain
     {
         IServiceProvider? _serviceProvider;
-        AssetEditorIpcServer? _ipcServer;
 
         public IServiceProvider ServiceProvider 
         {
@@ -51,16 +50,18 @@ namespace AssetEditor
 
             // Before anything loads: the game's packs load before there is a window to show anything in.
             if (e.Args.Contains(BackgroundMode.Argument))
-            {
                 _ = BackgroundMode.Start();
-                AssetEditorIpcServer.PipeName = AssetEditorIpcServer.BackgroundPipeName;
-            }
             else
                 BusyPopup.Watch(Dispatcher);
             using var starting = BusyWork.Doing("Starting AssetEditor");
 
             var forceValidateServiceScopes = Debugger.IsAttached;
-            _serviceProvider = new DependencyInjectionConfig().Build(forceValidateServiceScopes);
+            // Plugins in folders, the built-in ones in the Plugins folder beside the exe included, are found, and the
+            // ones turned off in Settings > Plugins skipped, before the settings service exists, so the disabled list is
+            // read from the settings file directly
+            var pluginSearchPaths = PluginDiscovery.DefaultSearchPaths();
+            var disabledPlugins = PluginDiscovery.ReadDisabledPlugins(ApplicationSettingsService.SettingsFile);
+            _serviceProvider = new DependencyInjectionConfig(pluginSearchPaths: pluginSearchPaths, disabledPlugins: disabledPlugins, builtInPluginsFolder: PluginDiscovery.BuiltInPluginsFolder).Build(forceValidateServiceScopes);
 
             _ = _serviceProvider.GetRequiredService<RecentFilesTracker>(); // Force instance of the RecentFilesTracker
             _ = _serviceProvider.GetRequiredService<PackAutosave>(); // Its timer runs from the start
@@ -102,8 +103,8 @@ namespace AssetEditor
 
             ShowMainWindow();
 
-            _ipcServer = _serviceProvider.GetRequiredService<AssetEditorIpcServer>();
-            _ipcServer.Start();
+            // The plugins' startup work, such as the IPC server and the game-files audio cache build
+            StartupTasks.RunAll(_serviceProvider);
 
             if (BackgroundMode.Enabled)
                 return;
@@ -156,30 +157,8 @@ namespace AssetEditor
                         ? $"Unable to load all CA packfiles in {gamePath}"
                         : $"The game folder '{gamePath}' does not exist, so no game packs were loaded. Set the right folder in Settings, then load them from File > Open Game files.");
                 else
-                {
                     packfileService.AddContainer(loadRes);
-                    StartGameFilesAudioCacheBuild();
-                }
             }
-        }
-
-        // Takes minutes after a game update, so don't block the main window. Audio tools wait for it or build it on first use.
-        private void StartGameFilesAudioCacheBuild()
-        {
-            var scopeFactory = _serviceProvider!.GetRequiredService<IServiceScopeFactory>();
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    // IAudioRepository is scoped; resolving it from the root provider fails when scope validation is on.
-                    using var scope = scopeFactory.CreateScope();
-                    scope.ServiceProvider.GetRequiredService<IAudioRepository>().EnsureGameFilesCache();
-                }
-                catch (Exception exception)
-                {
-                    Logging.Create<App>().Here().Warning($"Failed to build the game-files audio cache: {exception.Message}");
-                }
-            });
         }
 
         void ShowMainWindow()
@@ -204,21 +183,35 @@ namespace AssetEditor
                 SystemCommands.MaximizeWindow(mainWindow);
         }
 
-       private void OnMainWindowClosed(object sender, EventArgs e)
+        private void OnMainWindowClosed(object sender, EventArgs e)
         {
-            _ipcServer?.Dispose();
-            _ipcServer = null;
-
             foreach (Window window in Current.Windows)
                 window.Close();
+            DisposeServices();
             Shutdown();
         }
 
         protected override void OnExit(ExitEventArgs e)
         {
-            _ipcServer?.Dispose();
-            _ipcServer = null;
+            DisposeServices();
             base.OnExit(e);
+        }
+
+        // Stops what the plugins started, such as the IPC server, by disposing the singletons that need it
+        private void DisposeServices()
+        {
+            if (_serviceProvider is not IDisposable disposable)
+                return;
+            _serviceProvider = null;
+
+            try
+            {
+                disposable.Dispose();
+            }
+            catch (Exception exception)
+            {
+                Logging.Create<App>().Here().Error(exception, "Disposing the services on exit failed");
+            }
         }
 
 
@@ -240,6 +233,11 @@ namespace AssetEditor
                 MessageBox.Show(args.Exception.ToString(), "Error");
 
             args.Handled = true;
+
+            // Building the services failed, so there's no main window and nothing to recover. ShutdownMode is
+            // OnExplicitShutdown, so without this the process would stay running with no window.
+            if (_serviceProvider == null)
+                Shutdown(1);
         }
     }
 }

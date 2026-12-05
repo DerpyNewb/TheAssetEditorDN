@@ -1,10 +1,10 @@
-﻿using Editors.AnimatioReTarget.Editor;
+﻿using Editors.AnimatioReTarget;
+using Editors.AnimatioReTarget.Editor;
 using Editors.AnimatioReTarget.Editor.BoneHandling;
 using Editors.Shared.Core.Common;
 using GameWorld.Core.SceneNodes;
 using Shared.Core.Commands;
 using Shared.Core.PackFiles.Models;
-using Shared.Core.ToolCreation;
 using Shared.GameFormats.Animation;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
@@ -21,13 +21,13 @@ namespace Test.AnimatioReTarget
             // Target (The one that gets the animation)  = celestialgeneral
             // Source (The one we take animation from)   = Karl
 
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new AnimationRetargetPlugin()]);
             runner.CreateCaContainer();
             var outputPackFile = runner.LoadPackFile(_inputPackFileKarl, true);
 
             // Open the tool
             var originalRmv2File = runner.PackFileService.FindFile("animations\\skeletons\\humanoid01.anim");
-            var editorInterface = runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationRetarget_Editor);
+            var editorInterface = runner.CommandFactory.Create<OpenEditorCommand>().Execute(AnimationRetargetPlugin.AnimationRetargetEditor);
 
             var editor = editorInterface as AnimationRetargetEditor;
             Assert.That(editor, Is.Not.Null);

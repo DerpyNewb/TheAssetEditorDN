@@ -1,8 +1,9 @@
-﻿using System.Collections.ObjectModel;
+﻿using Editors.KeyframeEditor;
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Editors.AnimationMeta.Presentation;
-using Editors.AnimationMeta.SuperView.Visualisation;
+using Editors.SuperView.Visualisation;
 using Editors.Shared.Core.Common;
 using Editors.Shared.Core.Common.BaseControl;
 using Editors.Shared.Core.Common.ReferenceModel;
@@ -56,7 +57,7 @@ namespace Editors.UnitSimulator
             new("Table", "UnitSimulator.Pane.Table", typeof(Views.TableView), this),
             new("Bake", "UnitSimulator.Pane.Bake", typeof(Views.BakeView), Bake),
         ];
-        public override global::Shared.Core.ToolCreation.EditorEnums LayoutKey => global::Shared.Core.ToolCreation.EditorEnums.UnitSimulator_Editor;
+        public override global::Shared.Core.ToolCreation.EditorId LayoutKey => global::Shared.Core.ToolCreation.EditorEnums.UnitSimulator_Editor;
 
         public SceneObjectViewModel Mount { get; }
         public SceneObjectViewModel Rider { get; }
@@ -390,7 +391,7 @@ namespace Editors.UnitSimulator
         [RelayCommand]
         void OpenInKeyFrameTool()
         {
-            var editor = (Editors.AnimationVisualEditors.AnimationKeyframeEditor.AnimationKeyframeEditorViewModel)_editorManager.Create(EditorEnums.AnimationKeyFrame_Editor);
+            var editor = (AnimationKeyframeEditorViewModel)_editorManager.Create(KeyframeEditorPlugin.KeyframeEditor);
             editor.LoadRiderAndMount(Rider, Mount);
         }
 

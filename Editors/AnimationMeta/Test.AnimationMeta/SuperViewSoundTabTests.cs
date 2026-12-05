@@ -1,8 +1,8 @@
-using Editors.AnimationMeta.SuperView.Editing;
-using Editors.AnimationMeta.SuperView.Timeline;
+using Editors.SuperView.Editing;
+using Editors.SuperView.Timeline;
 using System.IO;
 using Editors.AnimationMeta.Presentation;
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using Editors.Shared.Core.Common;
 using Editors.Shared.Core.Common.BaseControl;
 using Microsoft.Extensions.DependencyInjection;

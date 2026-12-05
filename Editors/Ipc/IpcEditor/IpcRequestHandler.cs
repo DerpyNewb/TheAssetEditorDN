@@ -11,11 +11,12 @@ namespace Editors.Ipc
         private readonly IIpcUserNotifier _userNotifier;
         private readonly EditorRequests? _editorRequests;
         private readonly IUiDispatcher? _uiDispatcher;
+        private readonly IEditorDatabase? _editorDatabase;
 
         static readonly TimeSpan EditorReplyTimeout = TimeSpan.FromSeconds(5);
 
         public IpcRequestHandler(IExternalPackLoader packLoader, IExternalPackFileLookup packFileLookup, IExternalFileOpenExecutor fileOpenExecutor, IIpcUserNotifier userNotifier,
-            EditorRequests? editorRequests = null, IUiDispatcher? uiDispatcher = null)
+            EditorRequests? editorRequests = null, IUiDispatcher? uiDispatcher = null, IEditorDatabase? editorDatabase = null)
         {
             _packLoader = packLoader;
             _packFileLookup = packFileLookup;
@@ -23,6 +24,7 @@ namespace Editors.Ipc
             _userNotifier = userNotifier;
             _editorRequests = editorRequests;
             _uiDispatcher = uiDispatcher;
+            _editorDatabase = editorDatabase;
         }
 
         public async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken cancellationToken)
@@ -65,12 +67,13 @@ namespace Editors.Ipc
             if (string.IsNullOrWhiteSpace(normalizedPath))
                 return IpcResponse.Failure("Path is empty");
 
-            EditorEnums? openWith = null;
+            EditorId? openWith = null;
             if (string.IsNullOrWhiteSpace(request.OpenWith) == false)
             {
-                openWith = ParseEditor(request.OpenWith);
+                var editors = _editorDatabase?.GetEditorInfos().Select(x => x.Id).ToList() ?? [];
+                openWith = ParseEditor(request.OpenWith, editors);
                 if (openWith == null)
-                    return IpcResponse.Failure($"No editor \"{request.OpenWith}\"; one of {string.Join(", ", Enum.GetValues<EditorEnums>().Where(x => x != EditorEnums.None))}");
+                    return IpcResponse.Failure($"No editor \"{request.OpenWith}\"; one of {string.Join(", ", editors)}");
             }
 
             var packFile = _packFileLookup.FindByPath(normalizedPath);
@@ -89,13 +92,13 @@ namespace Editors.Ipc
             return error == null ? IpcResponse.Success() : IpcResponse.Failure(error, normalizedPath);
         }
 
-        // "SuperView", "superview_editor" and "SuperView_Editor" all name EditorEnums.SuperView_Editor.
-        public static EditorEnums? ParseEditor(string name)
+        // "SuperView", "superview_editor" and "SuperView_Editor" all name the editor registered as SuperView_Editor.
+        public static EditorId? ParseEditor(string name, IEnumerable<EditorId> editors)
         {
             name = name.Trim();
-            foreach (var editor in Enum.GetValues<EditorEnums>().Where(x => x != EditorEnums.None))
+            foreach (var editor in editors)
             {
-                var full = editor.ToString();
+                var full = editor.Value;
                 var shortName = full.EndsWith("_Editor", StringComparison.Ordinal) ? full[..^"_Editor".Length] : full;
                 if (string.Equals(name, full, StringComparison.OrdinalIgnoreCase) || string.Equals(name, shortName, StringComparison.OrdinalIgnoreCase))
                     return editor;

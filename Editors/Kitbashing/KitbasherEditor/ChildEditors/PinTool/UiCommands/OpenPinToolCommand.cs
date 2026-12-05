@@ -31,7 +31,7 @@ namespace Editors.KitbasherEditor.ChildEditors.PinTool.UiCommands
             }
             else
             {
-                _windowInstance.Activate();
+                _windowInstance.BringToFront();
             }
         }
 

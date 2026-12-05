@@ -1,0 +1,8 @@
+{
+  "AudioExplorer.PlayAudio": "Play Audio",
+
+  "WaveformVisualiser.Play": "Play",
+  "WaveformVisualiser.Pause": "Pause",
+  "MenuBar.Reports.DialogueEventsStateGroups": "Dialogue Events with State Groups",
+  "MenuBar.Reports.DialogueEventNames": "Dialogue Event and Event Names"
+}

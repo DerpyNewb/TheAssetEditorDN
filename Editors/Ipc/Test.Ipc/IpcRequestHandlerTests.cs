@@ -279,9 +279,9 @@ namespace Test.Ipc
             public PackFile? LastFile { get; private set; }
             public bool LastBringToFront { get; private set; }
             public bool LastOpenInExistingKitbashTab { get; private set; }
-            public EditorEnums? LastOpenWith { get; private set; }
+            public EditorId? LastOpenWith { get; private set; }
 
-            public Task<string?> OpenAsync(PackFile file, bool bringToFront, bool openInExistingKitbashTab, EditorEnums? openWith, CancellationToken cancellationToken)
+            public Task<string?> OpenAsync(PackFile file, bool bringToFront, bool openInExistingKitbashTab, EditorId? openWith, CancellationToken cancellationToken)
             {
                 OpenCallCount++;
                 LastFile = file;

@@ -1,4 +1,4 @@
-using Editors.AnimationVisualEditors.AnimationKeyframeEditor;
+using Editors.KeyframeEditor;
 using GameWorld.Core.Animation;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.ToolCreation;

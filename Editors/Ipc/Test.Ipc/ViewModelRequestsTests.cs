@@ -1,3 +1,4 @@
+using Editors.AnimationMeta;
 using Editors.AnimationMeta.Presentation;
 using Editors.Ipc;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +26,7 @@ namespace Test.Ipc
             _runner = new AssetEditorTestRunner();
             _runner.CreateCaContainer();
             _runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
-            _editor = _runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(_runner.PackFileService.FindFile(MetaPath)!, EditorEnums.Meta_Editor)!;
+            _editor = _runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(_runner.PackFileService.FindFile(MetaPath)!, MetaEditorPlugin.MetaEditor)!;
             _handler = _runner.ServiceProvider.GetRequiredService<IIpcRequestHandler>();
         }
 

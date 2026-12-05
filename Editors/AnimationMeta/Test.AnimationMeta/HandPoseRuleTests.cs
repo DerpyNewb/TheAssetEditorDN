@@ -1,4 +1,4 @@
-using Editors.AnimationMeta.SuperView.Visualisation.Rules;
+using Editors.SuperView.Visualisation.Rules;
 using GameWorld.Core.Animation;
 using Microsoft.Xna.Framework;
 using Shared.GameFormats.Animation;

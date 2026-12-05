@@ -4,7 +4,12 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PluginId>vfx-editor</PluginId>
+    <PluginDescription>Edits particle effects (the XML files under vfx/): their emitters, how those spawn and change particles, and how the particles are drawn, with a 3D preview.</PluginDescription>
+    <PluginHelpPage>..\..\docs\Documentation\VfxEditor.html</PluginHelpPage>
+    <PluginName>VFX Editor</PluginName>
   </PropertyGroup>
+  <Import Project="..\..\Plugin.props" />
 
   <ItemGroup>
     <InternalsVisibleTo Include="Test.VfxEditor" />

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using Editors.Audio.SoundTriggers;
 using Microsoft.Extensions.DependencyInjection;
 using NAudio.Wave;

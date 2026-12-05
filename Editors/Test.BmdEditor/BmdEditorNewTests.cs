@@ -1,3 +1,4 @@
+using Editors.BmdEditor;
 using Editors.BmdEditor.Services;
 using Editors.BmdEditor.ViewModels;
 using Moq;
@@ -5,7 +6,6 @@ using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
 using Shared.GameFormats.Bmd;
 using Test.TestingUtility.Shared;
 
@@ -17,11 +17,11 @@ namespace Test.BmdEditor
         [Test]
         public void New_is_unsaved_and_the_first_save_asks_where()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new BmdEditorPlugin()]);
             runner.CreateOutputPack();
             runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>()))
                 .Returns(new SaveDialogResult(true, null, @"prefabs\my_prefab.bmd"));
-            var editor = (BmdEditorViewModel)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(EditorEnums.BMD_Editor);
+            var editor = (BmdEditorViewModel)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(BmdEditorPlugin.BmdEditor);
 
             editor.NewCommand.Execute(null);
             Assert.That(editor.BmdFile, Is.Not.Null);
@@ -45,7 +45,7 @@ namespace Test.BmdEditor
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(dataFolder != null && Directory.Exists(dataFolder), "set WH3_DATA");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new BmdEditorPlugin()]);
             runner.CreateCaContainer();
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var pack = runner.PackFileService.AddContainer(loader.CreateFromPackFile(Shared.Core.PackFiles.Models.PackFileContainerType.Normal, Path.Combine(dataFolder!, "data.pack"), true))!;

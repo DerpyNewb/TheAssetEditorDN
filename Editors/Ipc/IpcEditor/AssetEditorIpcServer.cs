@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Ui.Common;
 
 namespace Editors.Ipc
 {
@@ -10,7 +11,12 @@ namespace Editors.Ipc
     {
         public const string BackgroundPipeName = "TheAssetEditor.Ipc.Background";
         /// <summary>An instance started with --background serves BackgroundPipeName, so it never takes the pipe from the user's own.</summary>
-        public static string PipeName { get; set; } = "TheAssetEditor.Ipc";
+        public static string PipeName
+        {
+            get => _pipeName ?? (BackgroundMode.Enabled ? BackgroundPipeName : "TheAssetEditor.Ipc");
+            set => _pipeName = value;
+        }
+        static string? _pipeName;
         public static string OwnershipMutexName => $@"Local\{PipeName}.Owner";
 
         // The pipe serves one client at a time, so a client that never finishes its request, or sends an

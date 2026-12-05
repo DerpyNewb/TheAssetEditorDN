@@ -124,7 +124,7 @@ namespace Test.AnimationMeta
                     var bone = t.TargetNode;
                     var name = skeleton.BoneNames[bone];
                     var before = AnimationSampler.Sample(0.5f, skeleton, clip).BoneTransforms[bone].WorldTransform;
-                    var after = AnimationSampler.Sample(0.5f, skeleton, clip, new List<GameWorld.Core.Animation.AnimationChange.IAnimationChangeRule> { new Editors.AnimationMeta.SuperView.Visualisation.Rules.TransformBoneRule(t) }).BoneTransforms[bone].WorldTransform;
+                    var after = AnimationSampler.Sample(0.5f, skeleton, clip, new List<GameWorld.Core.Animation.AnimationChange.IAnimationChangeRule> { new Editors.SuperView.Visualisation.Rules.TransformBoneRule(t) }).BoneTransforms[bone].WorldTransform;
                     before.Decompose(out _, out var rb, out var tb); after.Decompose(out _, out var ra, out var ta);
                     var angle = MathHelper.ToDegrees(2 * MathF.Acos(Math.Min(1f, Math.Abs(Quaternion.Dot(rb, ra)))));
                     var want = MathHelper.ToDegrees(2 * MathF.Acos(Math.Min(1f, Math.Abs(new Quaternion(t.Orientation).W))));

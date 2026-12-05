@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Editors.Ipc;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.PackFiles;
@@ -51,14 +51,15 @@ namespace Test.Ipc
             Assert.That(Editors(), Is.Empty);
         }
 
-        [TestCase("SuperView", EditorEnums.SuperView_Editor)]
-        [TestCase("superview_editor", EditorEnums.SuperView_Editor)]
-        [TestCase("VariantMesh", EditorEnums.VariantMesh_Editor)]
-        [TestCase("XML_VariantMesh_Editor", EditorEnums.XML_VariantMesh_Editor)]
-        [TestCase("Kitbash", EditorEnums.Kitbash_Editor)]
-        public void EditorNames_ReadWithOrWithoutTheEditorSuffix(string name, EditorEnums expected)
+        [TestCase("SuperView", "SuperView_Editor")]
+        [TestCase("superview_editor", "SuperView_Editor")]
+        [TestCase("VariantMesh", "VariantMesh_Editor")]
+        [TestCase("XML_VariantMesh_Editor", "XML_VariantMesh_Editor")]
+        [TestCase("Kitbash", "Kitbash_Editor")]
+        public void EditorNames_ReadWithOrWithoutTheEditorSuffix(string name, string expected)
         {
-            Assert.That(IpcRequestHandler.ParseEditor(name), Is.EqualTo(expected));
+            var editors = _runner.ServiceProvider.GetRequiredService<IEditorDatabase>().GetEditorInfos().Select(x => x.Id);
+            Assert.That(IpcRequestHandler.ParseEditor(name, editors)?.Value, Is.EqualTo(expected));
         }
 
         [Test]

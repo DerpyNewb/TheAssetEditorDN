@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.IO;
-using Editors.AnimationMeta.SuperView;
+using Editors.SuperView;
 using Editors.Audio.SoundTriggers;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;

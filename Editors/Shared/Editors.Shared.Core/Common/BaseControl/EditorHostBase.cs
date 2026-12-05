@@ -31,7 +31,7 @@ namespace Editors.Shared.Core.Common.BaseControl
         public abstract Type EditorViewModelType { get; }
 
         /// <summary>The editor type its dock layout is kept under.</summary>
-        public abstract EditorEnums LayoutKey { get; }
+        public abstract EditorId LayoutKey { get; }
 
         /// <summary>Panes of the editor's own, tabbed where the single editor panel is; none keeps that panel.</summary>
         public virtual IReadOnlyList<EditorPane> EditorPanes => [];

@@ -42,6 +42,8 @@ namespace Editors.AnimationMeta.Presentation
             set
             {
                 _changedBeforeRebuild = value;
+                if (!value)
+                    _saved = Snapshot();
                 foreach (var tag in Tags)
                 {
                     foreach (var variable in tag.Variables)
@@ -155,6 +157,7 @@ namespace Editors.AnimationMeta.Presentation
         readonly Stack<byte[]> _redo = new();
         readonly EditCoalescer _edits = new();
         byte[]? _current;
+        byte[]? _saved;
         bool _restoring;
 
         byte[]? Snapshot()
@@ -225,6 +228,8 @@ namespace Editors.AnimationMeta.Presentation
             }
             _current = bytes;
             _edits.Break();
+            if (_saved != null && bytes.AsSpan().SequenceEqual(_saved))
+                HasUnsavedChanges = false;
             NotifyUndoRedo();
         }
 

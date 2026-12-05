@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Xna.Framework;
 using Shared.ByteParsing;
 using Shared.ByteParsing.Parsers;
-using Editors.AnimationMeta.SuperView.Visualisation;
+using Editors.AnimationMeta.MetaEditor;
 using Shared.Core.Events;
 using Shared.GameFormats.AnimationMeta.Parsing;
 

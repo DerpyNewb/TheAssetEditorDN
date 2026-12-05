@@ -1,0 +1,8 @@
+{
+  "AudioExplorer.PlayAudio": "播放音频",
+
+  "WaveformVisualiser.Play": "播放",
+  "WaveformVisualiser.Pause": "暂停",
+  "MenuBar.Reports.DialogueEventsStateGroups": "带状态组的对话事件",
+  "MenuBar.Reports.DialogueEventNames": "对话事件和事件名称"
+}

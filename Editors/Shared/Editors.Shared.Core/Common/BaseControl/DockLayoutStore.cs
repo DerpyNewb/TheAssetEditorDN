@@ -18,11 +18,11 @@ namespace Editors.Shared.Core.Common.BaseControl
 
         public static string DefaultFolder => Path.Combine(Path.GetDirectoryName(ApplicationSettingsService.SettingsFile)!, "layouts");
 
-        public string PathFor(EditorEnums key) => Path.Combine(folder, $"{key}.xml");
+        public string PathFor(EditorId key) => Path.Combine(folder, $"{key}.xml");
 
         /// <summary>Never throws: it runs inside an editor's Close and on app exit. A save that cannot land is logged and the
         /// layout saved before it stays.</summary>
-        public void Save(DockingManager dock, EditorEnums key)
+        public void Save(DockingManager dock, EditorId key)
         {
             var path = PathFor(key);
             var temp = path + ".tmp";
@@ -40,7 +40,7 @@ namespace Editors.Shared.Core.Common.BaseControl
             }
         }
 
-        public bool TryLoad(DockingManager dock, EditorEnums key)
+        public bool TryLoad(DockingManager dock, EditorId key)
         {
             var path = PathFor(key);
             if (File.Exists(path) == false)
@@ -81,7 +81,7 @@ namespace Editors.Shared.Core.Common.BaseControl
             }
         }
 
-        public void Delete(EditorEnums key) => File.Delete(PathFor(key));
+        public void Delete(EditorId key) => File.Delete(PathFor(key));
 
         /// <summary>The dock's layout as the XML a saved file holds.</summary>
         public static string Serialize(DockingManager dock)

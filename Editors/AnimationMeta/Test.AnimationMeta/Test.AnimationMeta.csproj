@@ -25,6 +25,8 @@
     <ItemGroup>
         <ProjectReference Include="..\..\..\Testing\Shared\Test.TestingUtility.csproj" />
         <ProjectReference Include="..\..\MetaDataEditor\AnimationMeta\Editors.AnimationMeta.csproj" />
+        <ProjectReference Include="..\..\MetaDataEditor\SuperView\Editors.SuperView.csproj" />
+        <ProjectReference Include="..\..\AnimationFragmentEditor\Editor.AnimationFragmentEditor\Editors.AnimationFragmentEditor.csproj" />
     </ItemGroup>
 
     <ItemGroup>

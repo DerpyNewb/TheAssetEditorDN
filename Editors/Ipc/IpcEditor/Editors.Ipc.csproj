@@ -4,12 +4,17 @@
         <TargetFramework>net10.0-windows</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <PluginId>ipc</PluginId>
+        <PluginDescription>Lets other programs open files in AssetEditor, through a named pipe that runs while AssetEditor is open.</PluginDescription>
+        <PluginName>Open files sent from other programs</PluginName>
     </PropertyGroup>
+    <Import Project="..\..\Plugin.props" />
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Shared\SharedCore\Shared.Core\Shared.Core.csproj" />
+    <ProjectReference Include="..\..\..\Shared\SharedUI\Shared.Ui\Shared.Ui.csproj" />
     <ProjectReference Include="..\..\Kitbashing\KitbasherEditor\Editors.KitbasherEditor.csproj" />
-    <ProjectReference Include="..\..\AnimationEditor\Editors.AnimationVisualEditors.csproj" />
+    <ProjectReference Include="..\..\KeyframeEditor\Editors.KeyframeEditor.csproj" />
   </ItemGroup>
 
   <ItemGroup>

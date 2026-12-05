@@ -1,4 +1,4 @@
-using Editors.AnimationVisualEditors.AnimationKeyframeEditor;
+using Editors.KeyframeEditor;
 using Editors.Shared.Core.Common;
 using GameWorld.Core.Commands.Bone;
 using GameWorld.Core.Components.Selection;
@@ -20,7 +20,7 @@ namespace Editors.Ipc
                 return IpcResponse.Failure("open needs \"path\", the mesh, and \"animation\", the clip, both in a loaded pack");
             try
             {
-                var editor = (AnimationKeyframeEditorViewModel)_editorManager.Create(EditorEnums.AnimationKeyFrame_Editor);
+                var editor = (AnimationKeyframeEditorViewModel)_editorManager.Create(KeyframeEditorPlugin.KeyframeEditor);
                 var mesh = Get<IPackFileService>(editor).FindFile(request.Path);
                 if (mesh == null)
                     return IpcResponse.Failure($"No file \"{request.Path}\" in the loaded packs");

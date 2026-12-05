@@ -4,7 +4,11 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PluginId>unit-simulator</PluginId>
+    <PluginName>Unit Simulator</PluginName>
+    <PluginDescription>Plays a rider and its mount as the game pairs them, on one clock, with both animation tables, both metas and a Pairing tab that shows each slot's status.</PluginDescription>
   </PropertyGroup>
+  <Import Project="..\..\Plugin.props" />
 
   <ItemGroup>
     <InternalsVisibleTo Include="Test.UnitSimulator" />
@@ -17,6 +21,7 @@
     <ProjectReference Include="..\..\..\Shared\SharedUI\Shared.Ui\Shared.Ui.csproj" />
     <ProjectReference Include="..\..\Shared\Editors.Shared.Core\Editors.Shared.Core.csproj" />
     <ProjectReference Include="..\..\MetaDataEditor\AnimationMeta\Editors.AnimationMeta.csproj" />
-    <ProjectReference Include="..\..\AnimationEditor\Editors.AnimationVisualEditors.csproj" />
+    <ProjectReference Include="..\..\MetaDataEditor\SuperView\Editors.SuperView.csproj" />
+    <ProjectReference Include="..\..\KeyframeEditor\Editors.KeyframeEditor.csproj" />
   </ItemGroup>
 </Project>

@@ -32,6 +32,9 @@ namespace Test.E2EVerification
 
         static string SettingsFile(string name) => Path.Combine(Root(), "AssetEditor", "Views", "Settings", name);
         static XDocument View() => XDocument.Load(SettingsFile("SettingsView.xaml"));
+        static bool IsPluginsTab(XElement tab) => ((string?)tab.Attribute("Header"))?.Contains("SettingsWindow.Plugins") == true;
+        // Upstream's Plugins tab binds to its own view model, and upstream's tests cover it
+        static List<XElement> SettingsTabs(XDocument view) => view.Descendants(Wpf + "TabItem").Where(t => !IsPluginsTab(t)).ToList();
         static Type ViewModel(string name) => typeof(AssetEditor.ViewModels.MainViewModel).Assembly.GetType("AssetEditor.ViewModels." + name)!;
 
         internal static IEnumerable<(XElement Element, string Path)> Bindings(XContainer scope) =>
@@ -57,7 +60,7 @@ namespace Test.E2EVerification
         public void EveryBinding_NamesAPropertyItsItemHas()
         {
             var settings = ViewModel("SettingsViewModel");
-            var bindings = Bindings(View()).ToList();
+            var bindings = SettingsTabs(View()).SelectMany(Bindings).ToList();
 
             var missing = bindings.Where(b => (InTemplate(b.Element) ? ItemOf(b.Element) : settings).GetProperty(b.Path) == null)
                 .Select(b => b.Path).ToList();
@@ -70,7 +73,8 @@ namespace Test.E2EVerification
         public void TheView_IsFiveTabs_AndEverySettingSitsInOneOfThem_UnderAGroupTitle()
         {
             var view = View();
-            var tabs = view.Descendants(Wpf + "TabItem").ToList();
+            var tabs = SettingsTabs(view);
+            Assert.That(view.Descendants(Wpf + "TabItem").Count(IsPluginsTab), Is.EqualTo(1), "the Plugins tab");
             // A setting is a field CommunityToolkit makes a property of; the generated name drops the underscore and capitalises.
             var settings = ViewModel("SettingsViewModel").GetFields(BindingFlags.NonPublic | BindingFlags.Instance)
                 .Where(f => f.GetCustomAttribute<ObservablePropertyAttribute>() != null)
@@ -102,7 +106,7 @@ namespace Test.E2EVerification
             var loc = runner.ServiceProvider.GetRequiredService<LocalizationManager>();
             loc.LoadLanguage("en");
             var hotkeys = runner.ServiceProvider.GetRequiredService<HotkeyService>();
-            var settings = Activator.CreateInstance(ViewModel("SettingsViewModel"), runner.ServiceProvider.GetRequiredService<ApplicationSettingsService>(), loc, hotkeys)!;
+            var settings = Activator.CreateInstance(ViewModel("SettingsViewModel"), runner.ServiceProvider.GetRequiredService<ApplicationSettingsService>(), loc, hotkeys, null)!;
             var groups = (List<HotkeyGroup>)settings.GetType().GetProperty("HotkeyGroups")!.GetValue(settings)!;
             var play = groups.SelectMany(x => x.Rows).Single(x => x.Definition.Id == EditorHostBase.PlayPauseHotkey);
             Assert.That(play.Name, Is.EqualTo("Play or pause the animation"));
@@ -150,10 +154,20 @@ namespace Test.E2EVerification
         internal static List<string> LocKeys(params string[] files) =>
             files.SelectMany(f => LocKey.Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value)).Distinct().ToList();
 
+        // The host's strings and every plugin's, which sit beside each plugin's csproj
         internal static List<string> MissingInALanguage(List<string> keys) => new[] { "En", "Fr", "Cn" }.SelectMany(lang =>
         {
-            using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root(), "AssetEditor", $"Language_{lang}.json")));
-            return keys.Where(k => json.RootElement.TryGetProperty(k, out _) == false).Select(k => $"{lang}: {k}").ToList();
+            var files = new[] { Path.Combine(Root(), "AssetEditor", $"Language_{lang}.json") }
+                .Concat(Directory.EnumerateFiles(Path.Combine(Root(), "Editors"), $"Language_{lang}.json", SearchOption.AllDirectories)
+                    .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")));
+            var defined = new HashSet<string>();
+            foreach (var file in files)
+            {
+                using var json = JsonDocument.Parse(File.ReadAllText(file));
+                foreach (var property in json.RootElement.EnumerateObject())
+                    defined.Add(property.Name);
+            }
+            return keys.Where(k => !defined.Contains(k)).Select(k => $"{lang}: {k}").ToList();
         }).ToList();
     }
 }

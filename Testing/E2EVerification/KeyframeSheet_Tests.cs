@@ -1,4 +1,4 @@
-using Editors.AnimationVisualEditors.AnimationKeyframeEditor;
+using Editors.KeyframeEditor;
 using GameWorld.Core.Components.Selection;
 using Microsoft.Xna.Framework;
 using static Test.E2EVerification.KeyframeEditor_Tests;

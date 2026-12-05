@@ -1,5 +1,5 @@
 using System.Reflection;
-using Editors.AnimationMeta.SuperView.Visualisation;
+using Editors.SuperView.Visualisation;
 using Editors.Shared.Core.Common;
 using GameWorld.Core.Animation;
 using GameWorld.Core.Rendering.RenderItems;
