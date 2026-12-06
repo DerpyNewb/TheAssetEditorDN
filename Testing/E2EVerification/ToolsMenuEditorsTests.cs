@@ -5,6 +5,7 @@ using Editors.AnimationFragmentEditor;
 using Editors.AnimationMeta;
 using Editors.AnimationMeta.Presentation;
 using Editors.KitbasherEditor;
+using Editors.PortraitSettingsEditor;
 using Editors.Shared.Core;
 using Editors.Twui;
 using Editors.VfxEditor;
@@ -44,7 +45,7 @@ namespace E2EVerification
             using var runner = new AssetEditorTestRunner();
             var infos = runner.ServiceProvider.GetRequiredService<IEditorDatabase>().GetEditorInfos();
             // File-type views that need a specific file, and the debug-only Twui editor
-            var notInMenu = new EditorId[] { AnimationFragmentEditorPlugin.AnimTextEditor, AnimationFragmentEditorPlugin.InvBoneTextEditor, SharedEditorsPlugin.VariantMeshTextEditor, TwuiPlugin.TwuiEditor, VfxEditorPlugin.VariantMeshEditor };
+            var notInMenu = new EditorId[] { AnimationFragmentEditorPlugin.AnimTextEditor, AnimationFragmentEditorPlugin.InvBoneTextEditor, SharedEditorsPlugin.VariantMeshTextEditor, TwuiPlugin.TwuiEditor, VfxEditorPlugin.VariantMeshEditor, PortraitSettingsEditorPlugin.PortraitSettingsEditor };
             var missing = infos.Where(x => !x.ShowInToolsMenu && !notInMenu.Contains(x.Id)).Select(x => x.Id).ToList();
             Assert.That(missing, Is.Empty);
         }

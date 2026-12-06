@@ -1,0 +1,11 @@
+<UserControl x:Class="Editors.PortraitSettingsEditor.PortraitSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Shared.Ui.Common;assembly=Shared.Ui">
+    <StackPanel Margin="5">
+        <TextBlock Text="{loc:Loc PortraitSettings.Filter}" Margin="0,0,0,2"/>
+        <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"/>
+        <TextBlock Text="{loc:Loc PortraitSettings.Entries}" Margin="0,8,0,2"/>
+        <ListBox ItemsSource="{Binding FilteredEntries}" SelectedItem="{Binding SelectedEntry}" DisplayMemberPath="ArtSetId" MaxHeight="420"/>
+    </StackPanel>
+</UserControl>

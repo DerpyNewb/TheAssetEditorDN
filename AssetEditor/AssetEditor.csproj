@@ -46,6 +46,7 @@
         <PluginReference Include="..\Editors\BmdEditor\Editors.BmdEditor.csproj" />
         <PluginReference Include="..\Editors\CscEditor\Editors.CscEditor\Editors.CscEditor.csproj" />
         <PluginReference Include="..\Editors\VfxEditor\Editors.VfxEditor\Editors.VfxEditor.csproj" />
+        <PluginReference Include="..\Editors\PortraitSettingsEditor\Editors.PortraitSettingsEditor\Editors.PortraitSettingsEditor.csproj" />
         <PluginReference Include="..\Editors\CampaignAnimationSetEditor\Editors.CampaignAnimationSetEditor\Editors.CampaignAnimationSetEditor.csproj" />
         <PluginReference Include="..\Editors\MusicDatEditor\Editors.MusicDatEditor.csproj" />
         <PluginReference Include="..\Editors\MusicProjectEditor\Editors.MusicProjectEditor.csproj" />
