@@ -15,6 +15,9 @@ namespace Test.Ipc
         const string WsModel = @"variantmeshes\derpy\derpy_test.wsmodel";
 
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         IIpcRequestHandler _handler = null!;
 
         [SetUp]

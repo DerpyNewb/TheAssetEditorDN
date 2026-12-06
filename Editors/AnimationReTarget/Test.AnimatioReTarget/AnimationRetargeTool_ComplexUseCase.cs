@@ -21,7 +21,7 @@ namespace Test.AnimatioReTarget
             // Target (The one that gets the animation)  = celestialgeneral
             // Source (The one we take animation from)   = Karl
 
-            var runner = new AssetEditorTestRunner([new AnimationRetargetPlugin()]);
+            using var runner = new AssetEditorTestRunner([new AnimationRetargetPlugin()]);
             runner.CreateCaContainer();
             var outputPackFile = runner.LoadPackFile(_inputPackFileKarl, true);
 
@@ -112,10 +112,19 @@ namespace Test.AnimatioReTarget
 
         private void Step4_GenerateAnimation(AssetEditorTestRunner runner, AnimationRetargetEditor editor)
         {
+            var source = editor.GetSceneObjectFromId(AnimationRetargetIds.Source).Data;
+            var generated = editor.GetSceneObjectFromId(AnimationRetargetIds.Generated).Data;
+            // The editor regenerates live, so applying the mapping in step 3 already made a clip
+            var live = generated.AnimationClip;
+            Assert.That(live, Is.Not.Null, "precondition: the mapping generated a clip");
+
             editor.UpdateAnimation();
 
-            // Check anim click
-            // Check player
+            // The source's animation, remapped onto the target's (humanoid01e) skeleton
+            var clip = generated.AnimationClip;
+            Assert.That(clip, Is.Not.Null.And.Not.SameAs(live), "Update generated a new clip");
+            Assert.That(clip.DynamicFrames, Has.Count.EqualTo(source.AnimationClip.DynamicFrames.Count));
+            Assert.That(clip.DynamicFrames[0].Position, Has.Count.EqualTo(generated.Skeleton.BoneCount));
         }
 
         private void Step5_UpdateAnimationSettingsAndGenerateAnimation(AssetEditorTestRunner runner, AnimationRetargetEditor editor, IPackFileContainer outputPackFile)

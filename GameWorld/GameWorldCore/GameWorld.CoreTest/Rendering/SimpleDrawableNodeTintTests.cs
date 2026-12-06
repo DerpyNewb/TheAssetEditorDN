@@ -30,7 +30,11 @@ namespace GameWorld.Core.Test.Rendering
         }
 
         [TearDown]
-        public void TearDown() => _scope.Dispose();
+        public void TearDown()
+        {
+            _scope.Dispose();
+            _runner.Dispose();
+        }
 
         // The lines the engine was handed this frame, cleared after reading.
         List<Color> LineColours()

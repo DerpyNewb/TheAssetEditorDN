@@ -133,7 +133,11 @@ namespace Test.KitbashEditor.BonePicking
         }
 
         [TearDown]
-        public void RestoreViewport() => _device.Viewport = _viewport;
+        public void RestoreViewport()
+        {
+            _device.Viewport = _viewport;
+            _runner.Dispose();
+        }
 
         T Service<T>() where T : notnull => _runner.GetRequiredServiceInCurrentEditorScope<T>();
         GameWorld.Core.Animation.GameSkeleton Skeleton => _karl.SkeletonNode.Skeleton!;

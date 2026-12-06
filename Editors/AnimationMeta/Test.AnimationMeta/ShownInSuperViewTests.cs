@@ -35,6 +35,9 @@ namespace Test.AnimationMeta
         ];
 
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         SuperViewViewModel _superView = null!;
 
         [SetUp]

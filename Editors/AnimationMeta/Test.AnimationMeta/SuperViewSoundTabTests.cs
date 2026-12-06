@@ -28,6 +28,9 @@ namespace Test.AnimationMeta
         const string SndMeta = "animations/derpy/throt_attack_5.snd.meta";
 
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         SuperViewViewModel _superView = null!;
 
         [SetUp]

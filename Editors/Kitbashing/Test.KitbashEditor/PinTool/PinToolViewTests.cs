@@ -16,6 +16,9 @@ namespace Test.KitbashEditor.PinTool
     {
         AssetEditorTestRunner _runner = null!;
 
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
+
         [SetUp]
         public void OpenKarl()
         {

@@ -40,7 +40,11 @@ namespace Test.KitbashEditor.PinTool
         }
 
         [TearDown]
-        public void Close() => _tool.Dispose();
+        public void Close()
+        {
+            _tool.Dispose();
+            _runner.Dispose();
+        }
 
         T Service<T>() where T : notnull => _runner.GetRequiredServiceInCurrentEditorScope<T>();
         SelectionManager Selection => Service<SelectionManager>();

@@ -19,6 +19,9 @@ namespace Test.AnimationMeta
         static readonly string[] s_placeholderDescriptions = ["Missing", "missing", "TODO"];
 
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         SuperViewViewModel _superView = null!;
         MetaDataFileParser _parser = null!;
 

@@ -19,6 +19,9 @@ namespace Test.KitbashEditor.UiCommands
     public class BmiToolTests
     {
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         Rmv2MeshNode _mesh = null!;
         VertexPositionNormalTextureCustom[] _vertices = null!;
 

@@ -24,19 +24,14 @@ namespace E2EVerification
 {
     // Every editor in the Tools menu opens with no file, as the menu opens it, and the ones added to the menu can then
     // pick a file with Open.
-    [Apartment(ApartmentState.STA)]
     public class ToolsMenuEditorsTests
     {
-        static IEnumerable<EditorId> ToolsMenuEditors()
-        {
-            var runner = new AssetEditorTestRunner();
-            return runner.ServiceProvider.GetRequiredService<IEditorDatabase>().GetEditorInfos().Where(x => x.ShowInToolsMenu).Select(x => x.Id).ToList();
-        }
+        static IEnumerable<EditorId> ToolsMenuEditors() => BuiltInEditors.ToolsMenu();
 
         [TestCaseSource(nameof(ToolsMenuEditors))]
         public void Opens_with_no_file(EditorId editor)
         {
-            var runner = new AssetEditorTestRunner();
+            using var runner = new AssetEditorTestRunner();
             runner.CreateCaContainer();
             var opened = runner.CommandFactory.Create<OpenEditorCommand>().Execute(editor);
             Assert.That(opened, Is.Not.Null);
@@ -46,7 +41,8 @@ namespace E2EVerification
         [Test]
         public void Every_editor_is_in_the_tools_menu()
         {
-            var infos = new AssetEditorTestRunner().ServiceProvider.GetRequiredService<IEditorDatabase>().GetEditorInfos();
+            using var runner = new AssetEditorTestRunner();
+            var infos = runner.ServiceProvider.GetRequiredService<IEditorDatabase>().GetEditorInfos();
             // File-type views that need a specific file, and the debug-only Twui editor
             var notInMenu = new EditorId[] { AnimationFragmentEditorPlugin.AnimTextEditor, AnimationFragmentEditorPlugin.InvBoneTextEditor, SharedEditorsPlugin.VariantMeshTextEditor, TwuiPlugin.TwuiEditor, VfxEditorPlugin.VariantMeshEditor };
             var missing = infos.Where(x => !x.ShowInToolsMenu && !notInMenu.Contains(x.Id)).Select(x => x.Id).ToList();
@@ -61,7 +57,7 @@ namespace E2EVerification
         [TestCase("fr")]
         public void Every_editor_has_a_name_in_the_language_files(string language)
         {
-            var runner = new AssetEditorTestRunner();
+            using var runner = new AssetEditorTestRunner();
             var localization = runner.ServiceProvider.GetRequiredService<LocalizationManager>();
             localization.LoadLanguage(language);
             var declared = BuiltInPlugins.Load()
@@ -69,7 +65,7 @@ namespace E2EVerification
                 .Where(x => x.FieldType == typeof(EditorId))
                 .Select(x => (EditorId)x.GetValue(null)!)
                 .ToList();
-            Assert.That(declared, Has.Count.GreaterThan(20));
+            Assert.That(declared, Has.Count.GreaterThan(20), "the built-in plugins' editors were found");
 
             var unnamed = declared.Select(EditorNames.LanguageKey).Where(key => localization.Get(key) == key).ToList();
             Assert.That(unnamed, Is.Empty);
@@ -89,19 +85,19 @@ namespace E2EVerification
         public void Meta_editor_opens_a_file()
         {
             const string path = @"animations/battle/humanoid17/throt_whip_catcher/attacks/hu17_whip_catcher_attack_05.anm.meta";
-            var runner = RunnerPicking(path);
+            using var runner = RunnerPicking(path);
             var editor = (MetaDataEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(MetaEditorPlugin.MetaEditor);
 
             editor.OpenActionCommand.Execute(null);
 
-            Assert.That(editor.Tags, Has.Count.EqualTo(7));
+            Assert.That(editor.Tags, Has.Count.EqualTo(7), "the tags in that file in Throt.pack");
             Assert.That(editor.DisplayName, Is.EqualTo("hu17_whip_catcher_attack_05.anm.meta"));
         }
 
         [Test]
         public void Kitbash_loads_the_first_model_and_opens_the_next_in_a_new_tab()
         {
-            var runner = new AssetEditorTestRunner();
+            using var runner = new AssetEditorTestRunner();
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), false);
             var models = runner.PackFileService.FindAllWithExtention(".rigid_model_v2").Take(2).ToList();
@@ -125,7 +121,7 @@ namespace E2EVerification
         [Test]
         public void Text_editor_opens_a_file()
         {
-            var runner = new AssetEditorTestRunner();
+            using var runner = new AssetEditorTestRunner();
             var pack = runner.CreateOutputPack();
             runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry("db", PackFile.CreateFromASCII("notes.xml", "<a/>"))]);
             runner.Dialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>()))
@@ -142,7 +138,7 @@ namespace E2EVerification
         [Test]
         public void Animation_pack_editor_opens_a_file()
         {
-            var runner = new AssetEditorTestRunner();
+            using var runner = new AssetEditorTestRunner();
             var pack = runner.CreateOutputPack();
             var animPack = new AnimationPackFileDatabase(@"animations\database\battle\bin\test.animpack");
             runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"animations\database\battle\bin", PackFile.CreateFromBytes("test.animpack", AnimationPackSerializer.ConvertToBytes(animPack)))]);

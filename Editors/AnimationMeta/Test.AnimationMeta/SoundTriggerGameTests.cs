@@ -27,6 +27,9 @@ namespace Test.AnimationMeta
         const string AttackFolder = "humanoid01/sword_and_shield/attacks/";
 
         AssetEditorTestRunner _runner = null!;
+
+        [OneTimeTearDown]
+        public void DisposeRunner() => _runner.Dispose();
         SoundTriggerResolver _resolver = null!;
         AudioMetadataTags _tags = null!;
         TimeSpan _loadTime;

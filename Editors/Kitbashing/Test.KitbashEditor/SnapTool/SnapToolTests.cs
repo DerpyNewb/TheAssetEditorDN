@@ -54,7 +54,11 @@ namespace Test.KitbashEditor.SnapTool
         }
 
         [TearDown]
-        public void Close() => _snap.Dispose();
+        public void Close()
+        {
+            _snap.Dispose();
+            _runner.Dispose();
+        }
 
         T Service<T>() where T : notnull => _runner.GetRequiredServiceInCurrentEditorScope<T>();
         SelectionManager Selection => Service<SelectionManager>();

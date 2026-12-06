@@ -28,6 +28,9 @@ namespace Test.KitbashEditor.SaveDialog
     public class SaveCheckTests
     {
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         IPackFileContainer _output = null!;
         MainEditableNode _karl = null!;
         Rmv2MeshNode _mesh = null!;

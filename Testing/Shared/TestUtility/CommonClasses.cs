@@ -41,7 +41,10 @@ namespace Test.TestingUtility.TestUtility
     }
 
 
-    public class SimpleSystemFolderContainerFactory : ISystemFolderContainerFactory
+    // Stands in for the folder-project factory. Not a SystemFolderContainer: a PackFileContainer holding a snapshot of the folder's files (paths lower-cased), with no
+    // watcher. Tests that load test data folders through it can edit the container without writing into the repo.
+    // Tests of folder-project behaviour (writing through, watching) must build a SystemFolderContainer themselves.
+    public class FolderSnapshotContainerFactory : ISystemFolderContainerFactory
     {
         public IPackFileContainer Create(string packFileSystemPath)
         {

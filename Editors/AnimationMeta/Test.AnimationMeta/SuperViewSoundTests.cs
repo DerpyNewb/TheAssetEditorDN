@@ -113,7 +113,11 @@ namespace Test.AnimationMeta
         }
 
         [TearDown]
-        public void RestoreTheContext() => SynchronizationContext.SetSynchronizationContext(_before);
+        public void RestoreTheContext()
+        {
+            SynchronizationContext.SetSynchronizationContext(_before);
+            _runner.Dispose();
+        }
 
         void Settle() => _ui.Settle(_superView);
 

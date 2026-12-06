@@ -34,6 +34,9 @@ namespace Test.AnimationMeta
     public class SuperViewTagTimesTests
     {
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         SuperViewViewModel _superView = null!;
 
         [SetUp]

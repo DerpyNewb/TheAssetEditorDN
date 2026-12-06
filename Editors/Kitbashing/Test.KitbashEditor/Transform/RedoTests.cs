@@ -21,6 +21,9 @@ namespace Test.KitbashEditor.Transform
     public class RedoTests
     {
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         CommandManager _commands = null!;
         Rmv2MeshNode _mesh = null!;
         MainEditableNode _root = null!;

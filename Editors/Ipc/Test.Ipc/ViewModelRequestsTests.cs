@@ -17,6 +17,9 @@ namespace Test.Ipc
         const string MetaPath = @"animations/battle/humanoid17/throt_whip_catcher/attacks/hu17_whip_catcher_attack_05.anm.meta";
 
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         IIpcRequestHandler _handler = null!;
         MetaDataEditorViewModel _editor = null!;
 

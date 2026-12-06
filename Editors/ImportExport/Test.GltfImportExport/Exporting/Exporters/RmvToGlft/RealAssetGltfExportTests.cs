@@ -38,7 +38,6 @@ public class RealAssetGltfExportTests
         @"animations\battle\humanoid17\throt_whip_catcher\attacks\hu17_whip_catcher_attack_05.anim";
 
     [Test]
-    [CancelAfter(180_000)]
     public void RealKarlWsModelExportsReloadableGlbWithCorrectBaseColourAndMaskCleanup()
     {
         var packFileService = PackFileSerivceTestHelper.CreateFromPackFile(
@@ -145,7 +144,6 @@ public class RealAssetGltfExportTests
     }
 
     [Test]
-    [CancelAfter(240_000)]
     public void RealThrotVariantMeshExportsOneAnimatedSharedSkeletonWithAttachmentHierarchy()
     {
         var packFileService = PackFileSerivceTestHelper.CreateFromPackFile(
@@ -179,7 +177,7 @@ public class RealAssetGltfExportTests
         var outputPath = Path.Combine(outputDirectory, "skv_throt.glb");
         var dialogs = new Mock<IStandardDialogs>();
         var eventHub = new Mock<IGlobalEventHub>();
-        var skeletonLookup = new SkeletonAnimationLookUpHelper(packFileService, eventHub.Object);
+        using var skeletonLookup = new SkeletonAnimationLookUpHelper(packFileService, eventHub.Object);
         var exporter = CreateProductionExporter(packFileService, dialogs.Object, skeletonLookup, modelResolver);
 
         try

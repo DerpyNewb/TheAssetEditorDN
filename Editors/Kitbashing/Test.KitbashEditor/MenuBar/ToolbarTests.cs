@@ -22,6 +22,9 @@ namespace Test.KitbashEditor.MenuBar
     public class ToolbarTests
     {
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         MainEditableNode _karl = null!;
 
         [SetUp]

@@ -39,7 +39,11 @@ namespace Test.AnimationMeta
         }
 
         [TearDown]
-        public void TearDown() => _builder.Dispose();
+        public void TearDown()
+        {
+            _builder.Dispose();
+            _runner.Dispose();
+        }
 
         static AnimationClip.KeyFrame Frame() => new() { Position = [Vector3.Zero], Rotation = [Quaternion.Identity], Scale = [Vector3.One] };
 

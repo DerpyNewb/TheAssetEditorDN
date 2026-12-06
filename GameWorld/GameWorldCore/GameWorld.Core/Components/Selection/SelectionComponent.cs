@@ -185,7 +185,7 @@ namespace GameWorld.Core.Components.Selection
             }
         }
 
-        void SelectFromPoint(Vector2 mousePosition, bool isSelectionModification, bool removeSelection)
+        internal void SelectFromPoint(Vector2 mousePosition, bool isSelectionModification, bool removeSelection)
         {
             if (ClickHandler?.Invoke(mousePosition) == true)
                 return;

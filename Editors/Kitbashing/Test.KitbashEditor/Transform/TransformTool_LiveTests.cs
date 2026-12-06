@@ -19,6 +19,9 @@ namespace Test.KitbashEditor.Transform
     public class TransformTool_LiveTests
     {
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         TransformToolViewModel _tool = null!;
         CommandManager _commands = null!;
         Rmv2MeshNode _mesh = null!;

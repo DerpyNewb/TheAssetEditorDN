@@ -1,4 +1,5 @@
-﻿using Moq;
+﻿using Shared.TestUtility;
+using Moq;
 using Shared.Core.Events;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Events;
@@ -14,8 +15,7 @@ namespace Shared.CoreTest.PackFiles
         private static PackFileService CreateService(Mock<IGlobalEventHub>? eventHub = null)
         {
             eventHub ??= new Mock<IGlobalEventHub>();
-            var pfs = new PackFileService(eventHub.Object);
-            pfs.MessageBoxProvider = new Mock<ISimpleMessageBox>().Object;
+            var pfs = TestPackFileService.Create(eventHub.Object);
             return pfs;
         }
 
@@ -31,7 +31,7 @@ namespace Shared.CoreTest.PackFiles
         public void AddContainer_CaPackFile()
         {
             var eventHub = new Mock<IGlobalEventHub>();
-            var pfs = new PackFileService(eventHub.Object);
+            var pfs = TestPackFileService.Create(eventHub.Object);
             var container = PackFileContainer.CreateCaPackFile("MyTest", "SystemPath");
             pfs.AddContainer(container);
 
@@ -73,7 +73,7 @@ namespace Shared.CoreTest.PackFiles
         {
             var eventHub = new Mock<IGlobalEventHub>();
             var dialogProvider = new Mock<ISimpleMessageBox>();
-            var pfs = new PackFileService(eventHub.Object);
+            var pfs = TestPackFileService.Create(eventHub.Object);
             pfs.MessageBoxProvider = dialogProvider.Object;
             var container = PackFileContainer.CreatePackFile("MyTest", "SystemPath");
             pfs.AddContainer(container);
@@ -89,7 +89,7 @@ namespace Shared.CoreTest.PackFiles
         public void AddContainer_CaPackFileSet()
         {
             var eventHub = new Mock<IGlobalEventHub>();
-            var pfs = new PackFileService(eventHub.Object);
+            var pfs = TestPackFileService.Create(eventHub.Object);
             var caContainer = PackFileContainer.CreateCaPackFile("MyTest", "SystemPath");
             var customContainer = PackFileContainer.CreatePackFile("MyTest", "SystemPath2");
 
@@ -109,7 +109,7 @@ namespace Shared.CoreTest.PackFiles
         {
             var eventHub = new Mock<IGlobalEventHub>();
             var dialogProvider = new Mock<ISimpleMessageBox>();
-            var pfs = new PackFileService(eventHub.Object);
+            var pfs = TestPackFileService.Create(eventHub.Object);
             pfs.MessageBoxProvider = dialogProvider.Object;
             var caContainer = PackFileContainer.CreateCaPackFile("MyTest", "Systempath");
             var customContainer = PackFileContainer.CreatePackFile("MyTest", "SystemPath2");
@@ -159,7 +159,7 @@ namespace Shared.CoreTest.PackFiles
         public void CreateNewPackFileContainer()
         {
             var eventHub = new Mock<IGlobalEventHub>();
-            var pfs = new PackFileService(eventHub.Object);
+            var pfs = TestPackFileService.Create(eventHub.Object);
             var container = PackFileContainer.CreateCaPackFile("MyTest", "SystemPath");
             pfs.AddContainer(container);
 
@@ -183,7 +183,7 @@ namespace Shared.CoreTest.PackFiles
         [Test]
         public void SaveFile_NoEditablePack_ThrowsDescriptiveException()
         {
-            var pfs = new PackFileService(null);
+            var pfs = TestPackFileService.Create(null);
             pfs.AddContainer(PackFileContainer.CreateCaPackFile("Ca", "SystemPath"));
             var file = new PackFile("file.txt", new MemorySource([1, 2, 3]));
 
@@ -195,7 +195,7 @@ namespace Shared.CoreTest.PackFiles
         public void AddContainer_TwoContainersWithNullSystemFilePath_BothAdded()
         {
             var dialogProvider = new Mock<ISimpleMessageBox>();
-            var pfs = new PackFileService(null);
+            var pfs = TestPackFileService.Create(null);
             pfs.MessageBoxProvider = dialogProvider.Object;
             var ca = PackFileContainer.CreateCaPackFile("Ca", "SystemPath");
             pfs.AddContainer(ca);

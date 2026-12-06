@@ -36,7 +36,7 @@ namespace Shared.CoreTest.PackFiles.Utility
         {
             var dialogs = new Mock<IStandardDialogs>();
             dialogs.Setup(d => d.ShowWaitCursor()).Returns(new Mock<IWaitCursor>().Object);
-            var loader = new PackFileContainerLoader(new ApplicationSettingsService(GameTypeEnum.Warhammer3), dialogs.Object, new LocalizationManager(), new InMemoryPackFileContainerCacheHelper(), new SimpleSystemFolderContainerFactory());
+            var loader = new PackFileContainerLoader(new ApplicationSettingsService(GameTypeEnum.Warhammer3), dialogs.Object, new LocalizationManager(), new InMemoryPackFileContainerCacheHelper(), new FolderSnapshotContainerFactory());
             return (PackFileContainer)loader.CreateFromPackFile(PackFileContainerType.Normal, path, false);
         }
 

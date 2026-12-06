@@ -26,6 +26,9 @@ namespace Test.Ipc
         const string KarlRmv = @"variantmeshes\wh_variantmodels\hu1\emp\emp_karl_franz\emp_karl_franz.rigid_model_v2";
 
         AssetEditorTestRunner _runner = null!;
+
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
         IIpcRequestHandler _handler = null!;
         Rmv2MeshNode _mesh = null!;
 

@@ -25,6 +25,9 @@ namespace Test.AnimationMeta
 
         AssetEditorTestRunner _runner = null!;
 
+        [TearDown]
+        public void DisposeRunner() => _runner.Dispose();
+
         [SetUp]
         public void Setup()
         {
