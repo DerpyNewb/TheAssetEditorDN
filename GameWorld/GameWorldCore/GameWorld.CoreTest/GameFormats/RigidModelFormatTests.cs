@@ -93,6 +93,22 @@ public class RigidModelFormatTests
         Assert.That((float)encoded.W, Is.InRange(1.0f, 2.0f));
     }
 
+    [TestCase(float.NaN)]
+    [TestCase(-1e6f)]
+    [TestCase(70000f)]
+    public void V8Position_NoHalfCanHold_Throws(float x)
+    {
+        Assert.Throws<Exception>(() => VertexLoadHelper.CreatePositionForVersion(new Vector4(x, 0, 0, 1), RmvVersionEnum.RMV2_V8, false));
+    }
+
+    [Test]
+    public void V8Position_ExactW_IsKept()
+    {
+        var encoded = VertexLoadHelper.CreatePositionForVersion(new Vector4(-70000, 0, 0, 1), RmvVersionEnum.RMV2_V8, false);
+
+        Assert.That((float)encoded.X * (float)encoded.W, Is.EqualTo(-70000f));
+    }
+
     [Test]
     public void VertexColour_IsUnormBytes()
     {

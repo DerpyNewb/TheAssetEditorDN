@@ -179,12 +179,12 @@ namespace Shared.GameFormats.RigidModel.Vertex
             float bestValueForW = 0;
             float currentSmallestError = float.MaxValue;
 
+            if (!IsWithingFloat16Range(vertexOriginal))
+                throw new Exception("Input vertex cannot be converted to float16");
+
             // Brute force, checking all 1024 half-float mantissa values for "w"
             for (ushort iMantissaCounter = 0; iMantissaCounter < halfMantissaMax; iMantissaCounter++)
             {
-                if (!IsWithingFloat16Range(vertexOriginal))
-                    throw new Exception("Input vertex cannot be converted to float16");
-
                 // fill the mantissa bits with value from 1.0 to 2.0
                 float testW = (float)(1.0 + ((float)iMantissaCounter / 1024.0f));
                 
@@ -224,8 +224,15 @@ namespace Shared.GameFormats.RigidModel.Vertex
                 {
                     currentSmallestError = error;
                     bestValueForW = testW;
+                    // The comparison is strict, so no later w can replace an exact one
+                    if (error == 0)
+                        break;
                 }
             }
+
+            // No finite error at any w: NaN, or a negative coordinate past what half can hold
+            if (bestValueForW == 0)
+                throw new Exception("Input vertex cannot be converted to float16");
 
             // Normalize the original values by dividing by the BEST w
             var normalizedFinal = new Vector3()
