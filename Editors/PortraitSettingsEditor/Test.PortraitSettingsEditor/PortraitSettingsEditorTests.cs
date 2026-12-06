@@ -1,11 +1,13 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Editors.PortraitSettingsEditor;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Shared.Core.Commands;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.Services;
 using Shared.Core.ToolCreation;
 using Test.TestingUtility.Shared;
 
@@ -13,14 +15,77 @@ namespace Test.PortraitSettingsEditor
 {
     public class PortraitSettingsEditorTests
     {
+        const string FilePath = @"ui\portraits\portholes\portrait_settings_x.bin";
+        const string Karl = "wh_main_art_set_emp_karl_franz_01";
+        const string Volkmar = "wh_main_art_set_emp_volkmar_01";
+
         static AssetEditorTestRunner Boot() => new([new PortraitSettingsEditorPlugin()]);
 
-        static PackFile TwoEntryFile()
+        static PortraitVariant Variant(string stem) => new()
+        {
+            Name = stem,
+            Png = $"ui/portraits/portholes/{stem}.png",
+            Mask1 = $"ui/portraits/portholes/{stem}_mask1.png",
+            Mask2 = $"ui/portraits/portholes/{stem}_mask2.png",
+            Mask3 = $"ui/portraits/portholes/{stem}_mask3.png",
+        };
+
+        static PortraitCamera Camera(float first, string bone) => new()
+        {
+            Value1 = first,
+            Value2 = first + 1,
+            Value3 = first + 2,
+            Value4 = first + 3,
+            Value5 = first + 4,
+            Bone = bone,
+        };
+
+        static PortraitSettingsFile TwoEntryDocument()
         {
             var document = new PortraitSettingsFile();
-            document.Entries.Add(new PortraitEntry { ArtSetId = "wh_main_art_set_emp_karl_franz_01" });
-            document.Entries.Add(new PortraitEntry { ArtSetId = "wh_main_art_set_emp_volkmar_01" });
-            return PackFile.CreateFromBytes("portrait_settings_x.bin", document.ToBytes());
+
+            var karl = new PortraitEntry { ArtSetId = Karl, Body = Camera(1, "head") };
+            karl.Variants.Add(Variant("karl_a"));
+            karl.Variants.Add(Variant("karl_b"));
+            document.Entries.Add(karl);
+
+            var volkmar = new PortraitEntry { ArtSetId = Volkmar, Body = Camera(6, "neck"), Head = Camera(11, "head") };
+            volkmar.Variants.Add(Variant("volkmar_a"));
+            document.Entries.Add(volkmar);
+            return document;
+        }
+
+        static PackFile TwoEntryFile() => PackFile.CreateFromBytes("portrait_settings_x.bin", TwoEntryDocument().ToBytes());
+
+        static PortraitSettingsViewModel OpenInPack(AssetEditorTestRunner runner, PortraitSettingsFile? document = null)
+        {
+            var pack = runner.CreateOutputPack();
+            var file = document == null ? TwoEntryFile() : PackFile.CreateFromBytes("portrait_settings_x.bin", document.ToBytes());
+            runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"ui\portraits\portholes", file)]);
+            return runner.CommandFactory.Create<OpenEditorCommand>().Execute<PortraitSettingsViewModel>(runner.PackFileService.FindFile(FilePath)!);
+        }
+
+        static byte[] BytesInPack(AssetEditorTestRunner runner) => runner.PackFileService.FindFile(FilePath)!.DataSource.ReadData();
+
+        static PortraitSettingsFile SavedDocument(AssetEditorTestRunner runner) => PortraitSettingsFile.Parse(BytesInPack(runner));
+
+        static List<string> CaptureMessages(AssetEditorTestRunner runner)
+        {
+            var said = new List<string>();
+            runner.Dialogs.Setup(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((message, _) => said.Add(message));
+            return said;
+        }
+
+        static string Describe(PortraitCamera? camera) => camera == null ? "none" : $"{camera.Value1},{camera.Value2},{camera.Value3},{camera.Value4},{camera.Value5},{camera.Bone}";
+
+        static string Describe(PortraitEntry entry) =>
+            $"{Describe(entry.Body)}|{Describe(entry.Head)}|{string.Join(";", entry.Variants.Select(x => $"{x.Name},{x.Png},{x.Mask1},{x.Mask2},{x.Mask3}"))}";
+
+        static void AssertSetsUnsaved(PortraitSettingsViewModel editor, Action edit)
+        {
+            editor.HasUnsavedChanges = false;
+            edit();
+            Assert.That(editor.HasUnsavedChanges, Is.True);
         }
 
         [Test]
@@ -58,7 +123,27 @@ namespace Test.PortraitSettingsEditor
 
             editor.Filter = "karl";
 
-            Assert.That(editor.FilteredEntries.Select(x => x.ArtSetId), Is.EqualTo(new[] { "wh_main_art_set_emp_karl_franz_01" }));
+            Assert.That(editor.FilteredEntries.Select(x => x.ArtSetId), Is.EqualTo(new[] { Karl }));
+        }
+
+        [Test]
+        public void Filter_KeepsTheSelectedEntryAndVariantWhenTheyMatch_AndDropsThemWhenTheyDoNot()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            var karl = editor.Document!.Entries[0];
+            editor.SelectedEntry = karl;
+            editor.SelectedVariant = karl.Variants[1];
+
+            editor.Filter = "karl";
+
+            Assert.That(editor.SelectedEntry, Is.SameAs(karl));
+            Assert.That(editor.SelectedVariant, Is.SameAs(karl.Variants[1]));
+
+            editor.Filter = "volkmar";
+
+            Assert.That(editor.SelectedEntry, Is.Null);
+            Assert.That(editor.SelectedVariant, Is.Null);
         }
 
         [Test, Apartment(ApartmentState.STA)]
@@ -71,14 +156,146 @@ namespace Test.PortraitSettingsEditor
             view.Measure(new Size(400, 600));
             view.Arrange(new Rect(0, 0, 400, 600));
             view.UpdateLayout();
-            var panel = (StackPanel)view.Content;
-            var list = panel.Children.OfType<ListBox>().Single();
+            var list = view.EntryList;
 
             Assert.That(list.Items, Has.Count.EqualTo(2));
 
-            panel.Children.OfType<TextBox>().Single().Text = "volkmar";
+            view.FilterBox.Text = "volkmar";
 
-            Assert.That(list.Items.Cast<PortraitEntry>().Select(x => x.ArtSetId), Is.EqualTo(new[] { "wh_main_art_set_emp_volkmar_01" }));
+            Assert.That(list.Items.Cast<PortraitEntry>().Select(x => x.ArtSetId), Is.EqualTo(new[] { Volkmar }));
+        }
+
+        [Test, Apartment(ApartmentState.STA)]
+        public void View_FilteringKeepsTheVariantTheUserPicked()
+        {
+            using var runner = Boot();
+            var editor = (PortraitSettingsViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(PortraitSettingsEditorPlugin.PortraitSettingsEditor);
+            editor.LoadFile(TwoEntryFile());
+            var view = new PortraitSettingsView { DataContext = editor };
+            view.Measure(new Size(400, 600));
+            view.Arrange(new Rect(0, 0, 400, 600));
+            view.UpdateLayout();
+            var list = view.EntryList;
+            var filter = view.FilterBox;
+            var karl = editor.FilteredEntries[0];
+            list.SelectedItem = karl;
+            editor.SelectedVariant = karl.Variants[1];
+
+            filter.Text = "emp";
+
+            Assert.That(editor.SelectedEntry, Is.SameAs(karl));
+            Assert.That(editor.SelectedVariant, Is.SameAs(karl.Variants[1]));
+
+            filter.Text = "karl";
+
+            Assert.That(editor.SelectedEntry, Is.SameAs(karl));
+            Assert.That(editor.SelectedVariant, Is.SameAs(karl.Variants[1]));
+
+            filter.Text = "volkmar";
+
+            Assert.That(editor.SelectedEntry, Is.Null);
+        }
+
+        [Test, Apartment(ApartmentState.STA)]
+        public void View_PickingAnEntryShowsItsFirstVariantSelectedInTheGrid()
+        {
+            using var runner = Boot();
+            var editor = (PortraitSettingsViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(PortraitSettingsEditorPlugin.PortraitSettingsEditor);
+            editor.LoadFile(TwoEntryFile());
+            var view = new PortraitSettingsView { DataContext = editor };
+            var window = new Window { Width = 800, Height = 700, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Content = view };
+            try
+            {
+                window.Show();
+                Pump();
+
+                view.EntryList.SelectedItem = editor.FilteredEntries[0];
+                Pump();
+
+                Assert.That(editor.SelectedVariant, Is.SameAs(editor.SelectedEntry!.Variants[0]));
+                Assert.That(view.VariantGrid.SelectedItem, Is.SameAs(editor.SelectedVariant));
+
+                view.EntryList.SelectedItem = editor.FilteredEntries[1];
+                Pump();
+
+                Assert.That(editor.SelectedVariant, Is.SameAs(editor.SelectedEntry!.Variants[0]));
+                Assert.That(view.VariantGrid.SelectedItem, Is.SameAs(editor.SelectedVariant));
+                Assert.That(view.VariantGrid.Items, Has.Count.EqualTo(1));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        [Test, Apartment(ApartmentState.STA)]
+        public void View_EntryListGrowsAndShrinksWithThePanel()
+        {
+            using var runner = Boot();
+            var document = TwoEntryDocument();
+            for (var i = 0; i < 200; i++)
+                document.Entries.Add(new PortraitEntry { ArtSetId = $"wh_main_art_set_emp_filler_{i:000}" });
+            var editor = (PortraitSettingsViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(PortraitSettingsEditorPlugin.PortraitSettingsEditor);
+            editor.LoadFile(PackFile.CreateFromBytes("portrait_settings_x.bin", document.ToBytes()));
+
+            double ListHeightIn(double panelHeight)
+            {
+                var view = new PortraitSettingsView { DataContext = editor };
+                var host = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = view };
+                for (var pass = 0; pass < 3; pass++)
+                {
+                    host.Measure(new Size(400, panelHeight));
+                    host.Arrange(new Rect(0, 0, 400, panelHeight));
+                    host.UpdateLayout();
+                }
+                return view.EntryList.ActualHeight;
+            }
+
+            var small = ListHeightIn(500);
+            var large = ListHeightIn(900);
+
+            Assert.That(small, Is.GreaterThan(60));
+            Assert.That(large, Is.GreaterThan(small + 100));
+        }
+
+        [Test, Apartment(ApartmentState.STA)]
+        public void View_VariantCellEditReachesTheVariantBeforeTheCellIsLeft()
+        {
+            using var runner = Boot();
+            var editor = (PortraitSettingsViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(PortraitSettingsEditorPlugin.PortraitSettingsEditor);
+            editor.LoadFile(TwoEntryFile());
+            var view = new PortraitSettingsView { DataContext = editor };
+            var window = new Window { Width = 800, Height = 700, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Content = view };
+            try
+            {
+                window.Show();
+                editor.SelectedEntry = editor.FilteredEntries[0];
+                Pump();
+                var grid = view.VariantGrid;
+                var pngColumn = grid.Columns[1];
+                grid.SelectedItem = grid.Items[0];
+                grid.CurrentCell = new DataGridCellInfo(grid.Items[0], pngColumn);
+                Assert.That(grid.BeginEdit(), Is.True);
+                Pump();
+                var box = (TextBox)pngColumn.GetCellContent(grid.Items[0]);
+                editor.HasUnsavedChanges = false;
+
+                box.Text = "ui/portraits/portholes/typed.png";
+
+                Assert.That(editor.SelectedEntry!.Variants[0].Png, Is.EqualTo("ui/portraits/portholes/typed.png"));
+                Assert.That(editor.HasUnsavedChanges, Is.True);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        static void Pump()
+        {
+            var frame = new DispatcherFrame();
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, () => frame.Continue = false);
+            Dispatcher.PushFrame(frame);
         }
 
         [Test]
@@ -98,16 +315,318 @@ namespace Test.PortraitSettingsEditor
         public void Save_WritesTheDocumentBackToTheFilesPath()
         {
             using var runner = Boot();
-            var pack = runner.CreateOutputPack();
-            const string path = @"ui\portraits\portholes\portrait_settings_x.bin";
-            runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"ui\portraits\portholes", TwoEntryFile())]);
-            var editor = runner.CommandFactory.Create<OpenEditorCommand>().Execute<PortraitSettingsViewModel>(runner.PackFileService.FindFile(path)!);
+            var editor = OpenInPack(runner);
 
             editor.Document!.Entries[0].ArtSetId = "wh_main_art_set_emp_renamed_01";
 
             Assert.That(editor.Save(), Is.True);
-            var saved = PortraitSettingsFile.Parse(runner.PackFileService.FindFile(path)!.DataSource.ReadData());
-            Assert.That(saved.Entries.Select(x => x.ArtSetId), Is.EqualTo(new[] { "wh_main_art_set_emp_renamed_01", "wh_main_art_set_emp_volkmar_01" }));
+            Assert.That(SavedDocument(runner).Entries.Select(x => x.ArtSetId), Is.EqualTo(new[] { "wh_main_art_set_emp_renamed_01", Volkmar }));
+        }
+
+        [Test]
+        public void EditVariantPng_ThenSave_WritesTheChange()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            Assert.That(editor.HasUnsavedChanges, Is.False);
+
+            editor.Document!.Entries[0].Variants[0].Png = "ui/portraits/portholes/changed.png";
+
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(editor.HasUnsavedChanges, Is.False);
+            Assert.That(SavedDocument(runner).Entries[0].Variants[0].Png, Is.EqualTo("ui/portraits/portholes/changed.png"));
+        }
+
+        static IEnumerable<TestCaseData> Edits()
+        {
+            static TestCaseData Edit(string name, Action<PortraitSettingsViewModel> edit) => new TestCaseData(edit).SetName($"Edit_{name}_SetsUnsavedChanges");
+
+            yield return Edit("EntryId", e => e.Document!.Entries[0].ArtSetId = "changed");
+            yield return Edit("BodyValue", e => e.Document!.Entries[0].Body.Value3 = 99);
+            yield return Edit("BodyBone", e => e.Document!.Entries[0].Body.Bone = "changed");
+            yield return Edit("HeadValue", e => e.Document!.Entries[1].Head!.Value5 = 99);
+            yield return Edit("HeadBone", e => e.Document!.Entries[1].Head!.Bone = "changed");
+            yield return Edit("VariantName", e => e.Document!.Entries[0].Variants[0].Name = "changed");
+            yield return Edit("VariantMask3", e => e.Document!.Entries[0].Variants[0].Mask3 = "changed");
+            yield return Edit("EntryAddedToTheList", e => e.Document!.Entries.Add(new PortraitEntry { ArtSetId = "added" }));
+            yield return Edit("EntryRemovedFromTheList", e => e.Document!.Entries.RemoveAt(0));
+            yield return Edit("VariantAddedToTheList", e => e.Document!.Entries[0].Variants.Add(new PortraitVariant()));
+            yield return Edit("VariantRemovedFromTheList", e => e.Document!.Entries[0].Variants.RemoveAt(0));
+            yield return Edit("HeadCameraSwitchedOn", e => { e.SelectedEntry = e.Document!.Entries[0]; e.HasHeadCamera = true; });
+            yield return Edit("HeadCameraSwitchedOff", e => { e.SelectedEntry = e.Document!.Entries[1]; e.HasHeadCamera = false; });
+            yield return Edit("CloneEntry", e => { e.SelectedEntry = e.Document!.Entries[0]; e.CloneEntry("cloned"); });
+            yield return Edit("DeleteEntry", e => { e.SelectedEntry = e.Document!.Entries[0]; e.DeleteEntry(); });
+            yield return Edit("AddVariant", e => { e.SelectedEntry = e.Document!.Entries[0]; e.AddVariant(); });
+            yield return Edit("RemoveVariant", e => { e.SelectedEntry = e.Document!.Entries[0]; e.SelectedVariant = e.SelectedEntry.Variants[0]; e.RemoveVariant(); });
+        }
+
+        [TestCaseSource(nameof(Edits))]
+        public void Edit_SetsUnsavedChanges(Action<PortraitSettingsViewModel> edit)
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            Assert.That(editor.HasUnsavedChanges, Is.False);
+
+            edit(editor);
+
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+        }
+
+        [Test]
+        public void ItemsAddedAfterLoading_AreWatchedToo()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            var entries = editor.Document!.Entries;
+
+            var variant = new PortraitVariant();
+            entries[0].Variants.Add(variant);
+            AssertSetsUnsaved(editor, () => variant.Png = "changed");
+
+            var added = new PortraitEntry { ArtSetId = "added" };
+            entries.Add(added);
+            AssertSetsUnsaved(editor, () => added.Body.Value1 = 5);
+            AssertSetsUnsaved(editor, () => added.ArtSetId = "renamed");
+
+            editor.SelectedEntry = entries[0];
+            editor.CloneEntry("cloned");
+            AssertSetsUnsaved(editor, () => editor.SelectedEntry!.Variants[0].Png = "changed");
+
+            editor.HasHeadCamera = true;
+            AssertSetsUnsaved(editor, () => editor.SelectedEntry!.Head!.Value2 = 5);
+
+            editor.AddVariant();
+            AssertSetsUnsaved(editor, () => editor.SelectedVariant!.Mask1 = "changed");
+        }
+
+        [Test]
+        public void CloneEntry_CopiesEverythingUnderTheNewId()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            var original = editor.Document!.Entries[1];
+            editor.SelectedEntry = original;
+            var before = Describe(original);
+
+            var cloned = editor.CloneEntry("wh_main_art_set_emp_volkmar_02");
+
+            Assert.That(cloned, Is.True);
+            Assert.That(editor.Document.Entries, Has.Count.EqualTo(3));
+            var copy = editor.Document.Entries[2];
+            Assert.That(copy.ArtSetId, Is.EqualTo("wh_main_art_set_emp_volkmar_02"));
+            Assert.That(editor.SelectedEntry, Is.SameAs(copy));
+            Assert.That(Describe(copy), Is.EqualTo(before));
+
+            copy.Variants[0].Png = "ui/portraits/portholes/changed.png";
+            copy.Body.Value1 = 99;
+            copy.Head!.Bone = "changed";
+
+            Assert.That(Describe(original), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void CloneEntry_InsertsTheCopyAfterItsSource_AndSavesThatWay()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            editor.SelectedEntry = editor.Document!.Entries[0];
+
+            Assert.That(editor.CloneEntry("wh_main_art_set_emp_karl_franz_02"), Is.True);
+
+            Assert.That(editor.FilteredEntries.Select(x => x.ArtSetId), Is.EqualTo(new[] { Karl, "wh_main_art_set_emp_karl_franz_02", Volkmar }));
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(SavedDocument(runner).Entries.Select(x => x.ArtSetId), Is.EqualTo(new[] { Karl, "wh_main_art_set_emp_karl_franz_02", Volkmar }));
+        }
+
+        [Test]
+        public void CloneEntry_UnderAFilterThatHidesIt_ClearsTheFilterSoTheCopyIsShown()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            editor.Filter = "karl";
+            editor.SelectedEntry = editor.FilteredEntries[0];
+
+            Assert.That(editor.CloneEntry("wh_main_art_set_emp_other_01"), Is.True);
+
+            Assert.That(editor.FilteredEntries.Select(x => x.ArtSetId), Does.Contain("wh_main_art_set_emp_other_01"));
+            Assert.That(editor.SelectedEntry!.ArtSetId, Is.EqualTo("wh_main_art_set_emp_other_01"));
+        }
+
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase(Volkmar)]
+        public void CloneEntry_EmptyOrExistingId_IsRefused(string newId)
+        {
+            using var runner = Boot();
+            var said = CaptureMessages(runner);
+            var editor = OpenInPack(runner);
+            editor.SelectedEntry = editor.Document!.Entries[0];
+
+            var cloned = editor.CloneEntry(newId);
+
+            Assert.That(cloned, Is.False);
+            Assert.That(editor.Document.Entries, Has.Count.EqualTo(2));
+            Assert.That(editor.SelectedEntry, Is.SameAs(editor.Document.Entries[0]));
+            Assert.That(editor.HasUnsavedChanges, Is.False);
+            Assert.That(said, Has.Count.EqualTo(1));
+            if (newId == Volkmar)
+                Assert.That(said[0], Does.Contain(Volkmar));
+        }
+
+        [Test]
+        public void CloneCommand_AsksForTheIdAndClonesUnderIt_AndDoesNothingWhenCancelled()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            editor.SelectedEntry = editor.Document!.Entries[0];
+            runner.Dialogs.Setup(x => x.ShowTextInputDialog(It.IsAny<string>(), Karl)).Returns(new TextInputDialogResult(false, "ignored"));
+
+            editor.CloneCommand.Execute(null);
+
+            Assert.That(editor.Document.Entries, Has.Count.EqualTo(2));
+
+            runner.Dialogs.Setup(x => x.ShowTextInputDialog(It.IsAny<string>(), Karl)).Returns(new TextInputDialogResult(true, "wh_main_art_set_emp_karl_franz_02"));
+
+            editor.CloneCommand.Execute(null);
+
+            Assert.That(editor.Document.Entries.Select(x => x.ArtSetId), Is.EqualTo(new[] { Karl, "wh_main_art_set_emp_karl_franz_02", Volkmar }));
+        }
+
+        [Test]
+        public void DeleteEntry_RemovesTheSelectedEntry_AndSavesWithoutIt()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            editor.SelectedEntry = editor.Document!.Entries[0];
+
+            editor.DeleteEntry();
+
+            Assert.That(editor.Document.Entries.Select(x => x.ArtSetId), Is.EqualTo(new[] { Volkmar }));
+            Assert.That(editor.FilteredEntries.Select(x => x.ArtSetId), Is.EqualTo(new[] { Volkmar }));
+            Assert.That(editor.SelectedEntry, Is.Null);
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(SavedDocument(runner).Entries.Select(x => x.ArtSetId), Is.EqualTo(new[] { Volkmar }));
+        }
+
+        [Test]
+        public void AddVariant_AddsAnEmptyOneAndSelectsIt_AndRemoveVariantTakesTheSelectedOneOut()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            var karl = editor.Document!.Entries[0];
+            editor.SelectedEntry = karl;
+
+            editor.AddVariant();
+
+            Assert.That(karl.Variants, Has.Count.EqualTo(3));
+            Assert.That(editor.SelectedVariant, Is.SameAs(karl.Variants[2]));
+            var added = karl.Variants[2];
+            Assert.That(new[] { added.Name, added.Png, added.Mask1, added.Mask2, added.Mask3 }, Is.All.EqualTo(""));
+
+            editor.SelectedVariant = karl.Variants[0];
+            editor.RemoveVariant();
+
+            Assert.That(karl.Variants.Select(x => x.Name), Is.EqualTo(new[] { "karl_b", "" }));
+            Assert.That(editor.SelectedVariant, Is.Not.Null);
+            Assert.That(karl.Variants, Does.Contain(editor.SelectedVariant));
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(SavedDocument(runner).Entries[0].Variants.Select(x => x.Name), Is.EqualTo(new[] { "karl_b", "" }));
+        }
+
+        [Test]
+        public void HeadCameraToggle_AddsAndRemovesTheHeadCamera()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            var karl = editor.Document!.Entries[0];
+            editor.SelectedEntry = karl;
+            Assert.That(editor.HasHeadCamera, Is.False);
+
+            editor.HasHeadCamera = true;
+
+            Assert.That(editor.HasHeadCamera, Is.True);
+            Assert.That(karl.Head, Is.Not.Null);
+            Assert.That(karl.Head, Is.Not.SameAs(karl.Body));
+            Assert.That(Describe(karl.Head), Is.EqualTo(Describe(karl.Body)));
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(SavedDocument(runner).Entries[0].Head, Is.Not.Null);
+            Assert.That(Describe(SavedDocument(runner).Entries[0].Head), Is.EqualTo("1,2,3,4,5,head"));
+
+            editor.HasHeadCamera = false;
+
+            Assert.That(editor.HasHeadCamera, Is.False);
+            Assert.That(karl.Head, Is.Null);
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(SavedDocument(runner).Entries[0].Head, Is.Null);
+        }
+
+        [Test]
+        public void HeadCameraToggle_FollowsTheSelectedEntry()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            var seen = new List<string?>();
+            editor.PropertyChanged += (_, e) => seen.Add(e.PropertyName);
+
+            editor.SelectedEntry = editor.Document!.Entries[1];
+
+            Assert.That(editor.HasHeadCamera, Is.True);
+            Assert.That(seen, Does.Contain(nameof(PortraitSettingsViewModel.HasHeadCamera)));
+
+            seen.Clear();
+            editor.Document.Entries[1].Head = null;
+
+            Assert.That(editor.HasHeadCamera, Is.False);
+            Assert.That(seen, Does.Contain(nameof(PortraitSettingsViewModel.HasHeadCamera)));
+        }
+
+        [Test]
+        public void Save_NonAsciiField_RefusesAndKeepsUnsaved()
+        {
+            using var runner = Boot();
+            var said = CaptureMessages(runner);
+            var editor = OpenInPack(runner);
+            var before = BytesInPack(runner);
+
+            editor.Document!.Entries[1].Variants[0].Png = "ui/portraits/portholes/volkm\u00e4r.png";
+
+            Assert.That(editor.Save(), Is.False);
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+            Assert.That(BytesInPack(runner), Is.EqualTo(before));
+            Assert.That(said, Has.Count.EqualTo(1));
+            Assert.That(said[0], Does.Contain(Volkmar));
+        }
+
+        [Test]
+        public void Save_DuplicateOrEmptyId_Refuses()
+        {
+            using var runner = Boot();
+            var said = CaptureMessages(runner);
+            var editor = OpenInPack(runner);
+            var before = BytesInPack(runner);
+            var entries = editor.Document!.Entries;
+
+            entries[0].ArtSetId = Volkmar;
+
+            Assert.That(editor.Save(), Is.False);
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+            Assert.That(BytesInPack(runner), Is.EqualTo(before));
+            Assert.That(said, Has.Count.EqualTo(1));
+            Assert.That(said[0], Does.Contain(Volkmar));
+
+            entries[0].ArtSetId = Karl;
+            entries[1].ArtSetId = "";
+
+            Assert.That(editor.Save(), Is.False);
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+            Assert.That(BytesInPack(runner), Is.EqualTo(before));
+            Assert.That(said, Has.Count.EqualTo(2));
+            Assert.That(said[1], Does.Contain("Entry 2"));
+
+            entries[1].ArtSetId = Volkmar;
+
+            Assert.That(editor.Save(), Is.True);
         }
     }
 }

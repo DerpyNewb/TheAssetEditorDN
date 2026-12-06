@@ -1,5 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Editors.Shared.Core.Common.BaseControl;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
@@ -14,6 +18,7 @@ namespace Editors.PortraitSettingsEditor
         readonly IPackFileService _packFileService;
         readonly IFileSaveService _fileSaveService;
         readonly IStandardDialogs _dialogs;
+        readonly LocalizationManager _localization;
 
         [ObservableProperty] PortraitSettingsFile? _document;
         [ObservableProperty] string _filter = "";
@@ -23,6 +28,17 @@ namespace Editors.PortraitSettingsEditor
         public ObservableCollection<PortraitEntry> FilteredEntries { get; } = [];
         public PackFile? CurrentFile { get; private set; }
         public bool HasUnsavedChanges { get; set; }
+
+        public bool HasHeadCamera
+        {
+            get => SelectedEntry?.Head != null;
+            set
+            {
+                if (SelectedEntry == null || value == HasHeadCamera)
+                    return;
+                SelectedEntry.Head = value ? SelectedEntry.Body.Clone() : null;
+            }
+        }
 
         public override Type EditorViewModelType => typeof(PortraitSettingsView);
         public override EditorId LayoutKey => PortraitSettingsEditorPlugin.PortraitSettingsEditor;
@@ -37,14 +53,16 @@ namespace Editors.PortraitSettingsEditor
             _packFileService = packFileService;
             _fileSaveService = fileSaveService;
             _dialogs = dialogs;
+            _localization = localization;
             DisplayName = localization.Get(EditorNames.LanguageKey(PortraitSettingsEditorPlugin.PortraitSettingsEditor));
         }
 
         public void LoadFile(PackFile file)
         {
+            PortraitSettingsFile document;
             try
             {
-                Document = PortraitSettingsFile.Parse(file.DataSource.ReadData());
+                document = PortraitSettingsFile.Parse(file.DataSource.ReadData());
             }
             catch (Exception e)
             {
@@ -52,10 +70,69 @@ namespace Editors.PortraitSettingsEditor
                 return;
             }
 
+            Document = document;
+            Watch(document);
             CurrentFile = file;
             DisplayName = file.Name;
             HasUnsavedChanges = false;
             RefreshEntries();
+        }
+
+        public bool CloneEntry(string newArtSetId)
+        {
+            if (Document == null || SelectedEntry == null)
+                return false;
+
+            var id = newArtSetId.Trim();
+            if (id.Length == 0)
+            {
+                _dialogs.ShowDialogBox("The copy needs an art set id, and the one given is empty.", "Clone art set");
+                return false;
+            }
+
+            if (Document.Entries.Any(x => x.ArtSetId == id))
+            {
+                _dialogs.ShowDialogBox($"An art set with the id '{id}' already exists.", "Clone art set");
+                return false;
+            }
+
+            var copy = SelectedEntry.Clone(id);
+            Document.Entries.Insert(Document.Entries.IndexOf(SelectedEntry) + 1, copy);
+            if (!FilteredEntries.Contains(copy))
+                Filter = "";
+            SelectedEntry = copy;
+            return true;
+        }
+
+        [RelayCommand]
+        public void DeleteEntry()
+        {
+            if (Document == null || SelectedEntry == null)
+                return;
+
+            Document.Entries.Remove(SelectedEntry);
+        }
+
+        [RelayCommand]
+        public void AddVariant()
+        {
+            if (SelectedEntry == null)
+                return;
+
+            var variant = new PortraitVariant();
+            SelectedEntry.Variants.Add(variant);
+            SelectedVariant = variant;
+        }
+
+        [RelayCommand]
+        public void RemoveVariant()
+        {
+            if (SelectedEntry == null || SelectedVariant == null)
+                return;
+
+            var index = SelectedEntry.Variants.IndexOf(SelectedVariant);
+            SelectedEntry.Variants.RemoveAt(index);
+            SelectedVariant = SelectedEntry.Variants.Count == 0 ? null : SelectedEntry.Variants[Math.Min(index, SelectedEntry.Variants.Count - 1)];
         }
 
         public bool Save()
@@ -63,9 +140,27 @@ namespace Editors.PortraitSettingsEditor
             if (Document == null || CurrentFile == null)
                 return false;
 
+            var problem = FindIdProblem(Document);
+            if (problem != null)
+            {
+                _dialogs.ShowDialogBox(problem, "Cannot save");
+                return false;
+            }
+
+            byte[] bytes;
             try
             {
-                var saved = _fileSaveService.Save(_packFileService.GetFullPath(CurrentFile), Document.ToBytes(), false);
+                bytes = Document.ToBytes();
+            }
+            catch (InvalidDataException e)
+            {
+                _dialogs.ShowDialogBox(e.Message, "Cannot save");
+                return false;
+            }
+
+            try
+            {
+                var saved = _fileSaveService.Save(_packFileService.GetFullPath(CurrentFile), bytes, prompOnConflict: false);
                 if (saved == null)
                     return false;
 
@@ -80,23 +175,117 @@ namespace Editors.PortraitSettingsEditor
             }
         }
 
+        [RelayCommand]
+        void Clone()
+        {
+            if (SelectedEntry == null)
+                return;
+
+            var answer = _dialogs.ShowTextInputDialog(_localization.Get("PortraitSettings.CloneTitle"), SelectedEntry.ArtSetId);
+            if (answer != null && answer.Result)
+                CloneEntry(answer.Text);
+        }
+
+        static string? FindIdProblem(PortraitSettingsFile document)
+        {
+            var seen = new HashSet<string>();
+            for (var i = 0; i < document.Entries.Count; i++)
+            {
+                var id = document.Entries[i].ArtSetId;
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    var after = i == 0 ? "the first one" : $"the one after '{document.Entries[i - 1].ArtSetId}'";
+                    return $"Entry {i + 1} ({after}) has an empty art set id, so nothing was saved.";
+                }
+
+                if (!seen.Add(id))
+                    return $"More than one entry has the art set id '{id}', so nothing was saved.";
+            }
+
+            return null;
+        }
+
         partial void OnFilterChanged(string value) => RefreshEntries();
 
-        partial void OnSelectedEntryChanged(PortraitEntry? value) => SelectedVariant = value?.Variants.FirstOrDefault();
+        partial void OnSelectedEntryChanged(PortraitEntry? value)
+        {
+            SelectedVariant = value?.Variants.FirstOrDefault();
+            OnPropertyChanged(nameof(HasHeadCamera));
+        }
 
         void RefreshEntries()
         {
-            var selected = SelectedEntry;
             var filter = Filter.Trim();
+            var wanted = (Document?.Entries ?? Enumerable.Empty<PortraitEntry>())
+                .Where(x => filter.Length == 0 || x.ArtSetId.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var kept = wanted.ToHashSet();
 
-            FilteredEntries.Clear();
-            foreach (var entry in Document?.Entries ?? Enumerable.Empty<PortraitEntry>())
+            for (var i = FilteredEntries.Count - 1; i >= 0; i--)
             {
-                if (filter.Length == 0 || entry.ArtSetId.Contains(filter, StringComparison.OrdinalIgnoreCase))
-                    FilteredEntries.Add(entry);
+                if (!kept.Contains(FilteredEntries[i]))
+                    FilteredEntries.RemoveAt(i);
             }
 
-            SelectedEntry = selected != null && FilteredEntries.Contains(selected) ? selected : null;
+            for (var i = 0; i < wanted.Count; i++)
+            {
+                if (i >= FilteredEntries.Count || !ReferenceEquals(FilteredEntries[i], wanted[i]))
+                    FilteredEntries.Insert(i, wanted[i]);
+            }
+
+            if (SelectedEntry != null && !FilteredEntries.Contains(SelectedEntry))
+                SelectedEntry = null;
+        }
+
+        void Watch(PortraitSettingsFile document)
+        {
+            document.Entries.CollectionChanged += OnEntriesChanged;
+            foreach (var entry in document.Entries)
+                Watch(entry);
+        }
+
+        void Watch(PortraitEntry entry)
+        {
+            entry.PropertyChanged += OnEntryChanged;
+            entry.Variants.CollectionChanged += OnVariantsChanged;
+            entry.Body.PropertyChanged += OnEdited;
+            if (entry.Head != null)
+                entry.Head.PropertyChanged += OnEdited;
+            foreach (var variant in entry.Variants)
+                variant.PropertyChanged += OnEdited;
+        }
+
+        void OnEdited(object? sender, PropertyChangedEventArgs e) => HasUnsavedChanges = true;
+
+        void OnEntryChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            var entry = (PortraitEntry)sender!;
+            if (e.PropertyName == nameof(PortraitEntry.Body))
+                entry.Body.PropertyChanged += OnEdited;
+            else if (e.PropertyName == nameof(PortraitEntry.Head))
+            {
+                if (entry.Head != null)
+                    entry.Head.PropertyChanged += OnEdited;
+                if (entry == SelectedEntry)
+                    OnPropertyChanged(nameof(HasHeadCamera));
+            }
+
+            HasUnsavedChanges = true;
+        }
+
+        void OnVariantsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            foreach (var variant in e.NewItems?.Cast<PortraitVariant>() ?? [])
+                variant.PropertyChanged += OnEdited;
+            HasUnsavedChanges = true;
+        }
+
+        void OnEntriesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            foreach (var entry in e.NewItems?.Cast<PortraitEntry>() ?? [])
+                Watch(entry);
+            HasUnsavedChanges = true;
+            RefreshEntries();
         }
     }
 }

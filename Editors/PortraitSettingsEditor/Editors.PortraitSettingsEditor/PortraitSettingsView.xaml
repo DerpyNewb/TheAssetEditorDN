@@ -1,11 +1,96 @@
 <UserControl x:Class="Editors.PortraitSettingsEditor.PortraitSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:loc="clr-namespace:Shared.Ui.Common;assembly=Shared.Ui">
-    <StackPanel Margin="5">
-        <TextBlock Text="{loc:Loc PortraitSettings.Filter}" Margin="0,0,0,2"/>
-        <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"/>
-        <TextBlock Text="{loc:Loc PortraitSettings.Entries}" Margin="0,8,0,2"/>
-        <ListBox ItemsSource="{Binding FilteredEntries}" SelectedItem="{Binding SelectedEntry}" DisplayMemberPath="ArtSetId" MaxHeight="420"/>
-    </StackPanel>
+             xmlns:loc="clr-namespace:Shared.Ui.Common;assembly=Shared.Ui"
+             xmlns:converters="clr-namespace:Shared.Ui.Common.ValueConverters;assembly=Shared.Ui">
+    <UserControl.Resources>
+        <converters:NullVisibilityConverter x:Key="NullVisibility"/>
+
+        <DataTemplate x:Key="CameraTemplate">
+            <StackPanel>
+                <UniformGrid Columns="5">
+                    <StackPanel Margin="0,0,3,0">
+                        <TextBlock Text="1" HorizontalAlignment="Center"/>
+                        <TextBox Text="{Binding Value1, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,3,0">
+                        <TextBlock Text="2" HorizontalAlignment="Center"/>
+                        <TextBox Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,3,0">
+                        <TextBlock Text="3" HorizontalAlignment="Center"/>
+                        <TextBox Text="{Binding Value3, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,3,0">
+                        <TextBlock Text="4" HorizontalAlignment="Center"/>
+                        <TextBox Text="{Binding Value4, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="5" HorizontalAlignment="Center"/>
+                        <TextBox Text="{Binding Value5, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                </UniformGrid>
+                <DockPanel Margin="0,4,0,0">
+                    <TextBlock DockPanel.Dock="Left" Text="{loc:Loc PortraitSettings.Bone}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBox Text="{Binding Bone, UpdateSourceTrigger=PropertyChanged}"/>
+                </DockPanel>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border Padding="5" MinHeight="420" Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*" MinHeight="70"/>
+                <RowDefinition Height="2*"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0">
+                <TextBlock Text="{loc:Loc PortraitSettings.Filter}" Margin="0,0,0,2"/>
+                <TextBox x:Name="FilterBox" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}"/>
+            </StackPanel>
+
+            <TextBlock Grid.Row="1" Text="{loc:Loc PortraitSettings.Entries}" Margin="0,8,0,2"/>
+            <ListBox x:Name="EntryList" Grid.Row="2" ItemsSource="{Binding FilteredEntries}" SelectedItem="{Binding SelectedEntry}" DisplayMemberPath="ArtSetId"/>
+
+            <ScrollViewer Grid.Row="3" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Visibility="{Binding SelectedEntry, Converter={StaticResource NullVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="{loc:Loc PortraitSettings.ArtSetId}" Margin="0,0,0,2"/>
+                    <TextBox Text="{Binding SelectedEntry.ArtSetId, UpdateSourceTrigger=PropertyChanged}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <Button Content="{loc:Loc PortraitSettings.Clone}" Command="{Binding CloneCommand}" Padding="10,2" Margin="0,0,5,0"/>
+                        <Button Content="{loc:Loc PortraitSettings.Delete}" Command="{Binding DeleteEntryCommand}" Padding="10,2"/>
+                    </StackPanel>
+
+                    <TextBlock Text="{loc:Loc PortraitSettings.BodyCamera}" FontWeight="Bold" Margin="0,10,0,2"/>
+                    <ContentControl Content="{Binding SelectedEntry.Body}" ContentTemplate="{StaticResource CameraTemplate}"/>
+
+                    <CheckBox Content="{loc:Loc PortraitSettings.HeadCamera}" IsChecked="{Binding HasHeadCamera}" FontWeight="Bold" Margin="0,10,0,2"/>
+                    <ContentControl Content="{Binding SelectedEntry.Head}" ContentTemplate="{StaticResource CameraTemplate}"
+                                    Visibility="{Binding SelectedEntry.Head, Converter={StaticResource NullVisibility}}"/>
+
+                    <TextBlock Text="{loc:Loc PortraitSettings.Variants}" FontWeight="Bold" Margin="0,10,0,2"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Button Content="{loc:Loc PortraitSettings.AddVariant}" Command="{Binding AddVariantCommand}" Padding="10,2" Margin="0,0,5,0"/>
+                        <Button Content="{loc:Loc PortraitSettings.RemoveVariant}" Command="{Binding RemoveVariantCommand}" Padding="10,2"/>
+                    </StackPanel>
+                    <DataGrid x:Name="VariantGrid" ItemsSource="{Binding SelectedEntry.Variants}" SelectedItem="{Binding SelectedVariant}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False"
+                              SelectionMode="Single" GridLinesVisibility="None" HeadersVisibility="Column"
+                              ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{loc:Loc PortraitSettings.Column.Name}" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="170"/>
+                            <DataGridTextColumn Header="{loc:Loc PortraitSettings.Column.Png}" Binding="{Binding Png, UpdateSourceTrigger=PropertyChanged}" Width="260"/>
+                            <DataGridTextColumn Header="{loc:Loc PortraitSettings.Column.Mask1}" Binding="{Binding Mask1, UpdateSourceTrigger=PropertyChanged}" Width="260"/>
+                            <DataGridTextColumn Header="{loc:Loc PortraitSettings.Column.Mask2}" Binding="{Binding Mask2, UpdateSourceTrigger=PropertyChanged}" Width="260"/>
+                            <DataGridTextColumn Header="{loc:Loc PortraitSettings.Column.Mask3}" Binding="{Binding Mask3, UpdateSourceTrigger=PropertyChanged}" Width="260"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
 </UserControl>

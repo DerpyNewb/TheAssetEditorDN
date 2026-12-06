@@ -2,5 +2,20 @@
   "MenuBar.Tools.PortraitSettings_Editor": "Portrait Settings Editor",
 
   "PortraitSettings.Filter": "Filter",
-  "PortraitSettings.Entries": "Art sets"
+  "PortraitSettings.Entries": "Art sets",
+  "PortraitSettings.ArtSetId": "Art set id",
+  "PortraitSettings.Clone": "Clone",
+  "PortraitSettings.CloneTitle": "Art set id for the copy",
+  "PortraitSettings.Delete": "Delete",
+  "PortraitSettings.BodyCamera": "Body camera",
+  "PortraitSettings.HeadCamera": "Head camera",
+  "PortraitSettings.Bone": "Bone",
+  "PortraitSettings.Variants": "Variants",
+  "PortraitSettings.AddVariant": "Add variant",
+  "PortraitSettings.RemoveVariant": "Remove variant",
+  "PortraitSettings.Column.Name": "Name",
+  "PortraitSettings.Column.Png": "PNG",
+  "PortraitSettings.Column.Mask1": "Mask 1",
+  "PortraitSettings.Column.Mask2": "Mask 2",
+  "PortraitSettings.Column.Mask3": "Mask 3"
 }
