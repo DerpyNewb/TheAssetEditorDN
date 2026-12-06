@@ -179,9 +179,6 @@ namespace Shared.GameFormats.RigidModel.Vertex
             float bestValueForW = 0;
             float currentSmallestError = float.MaxValue;
 
-            if (!IsWithingFloat16Range(vertexOriginal))
-                throw new Exception("Input vertex cannot be converted to float16");
-
             // Brute force, checking all 1024 half-float mantissa values for "w"
             for (ushort iMantissaCounter = 0; iMantissaCounter < halfMantissaMax; iMantissaCounter++)
             {
@@ -252,27 +249,22 @@ namespace Shared.GameFormats.RigidModel.Vertex
             return (outHalfVertex.X, outHalfVertex.Y, outHalfVertex.Z, outHalfVertex.W);
         }
 
-        private static bool IsResultValid(Vector3 input)
+        private static bool IsResultValid(Vector3 input) => float.IsFinite(input.X) && float.IsFinite(input.Y) && float.IsFinite(input.Z);
+
+        /// <summary>
+        /// Bone weights as bytes, rounded. Weights that sum to 1 are kept summing to 255 by moving the rounding
+        /// difference onto the largest; any other sum, as some vanilla vertices have, is written as it is.
+        /// </summary>
+        public static byte[] CreateWeightBytes(float[] weights)
         {
-            if (
-                (Math.Abs(input.X) == float.NaN || Math.Abs(input.X) == float.PositiveInfinity) ||
-                (Math.Abs(input.Y) == float.NaN || Math.Abs(input.Y) == float.PositiveInfinity) ||
-                (Math.Abs(input.Z) == float.NaN || Math.Abs(input.Z) == float.PositiveInfinity))
+            var bytes = weights.Select(w => (byte)Math.Clamp(Math.Round(w * 255.0f), 0, 255)).ToArray();
+            var total = bytes.Sum(b => b);
+            if (Math.Abs(weights.Sum() - 1) < 1e-3f && total != 255)
             {
-                return false;
+                var largest = Array.IndexOf(bytes, bytes.Max());
+                bytes[largest] = (byte)Math.Clamp(bytes[largest] + 255 - total, 0, 255);
             }
-
-            return true;
-        }
-
-        private static bool IsWithingFloat16Range(Vector4 vertexOriginal)
-        {
-            if (vertexOriginal.X >= Half.MaxValue || vertexOriginal.Y >= Half.MaxValue || vertexOriginal.Z >= Half.MaxValue)
-            {
-                return false;
-            }
-
-            return true;
+            return bytes;
         }
 
         static public byte[] CreatePositionVector4(Microsoft.Xna.Framework.Vector4 vector)

@@ -86,6 +86,7 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
 
             public static RmvWeighted4ColourVertex ToRmv(RmvVersionEnum version, CommonVertex vertex)
             {
+                var weights = VertexLoadHelper.CreateWeightBytes(vertex.BoneWeight);
                 return new RmvWeighted4ColourVertex()
                 {
                     Position = VertexLoadHelper.CreatePositionForVersion(vertex.Position, version, isSkinned: true),
@@ -98,10 +99,10 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
                     },
                     BoneWeight = new ByteVector4()
                     {
-                        X = (byte)(vertex.BoneWeight[0] * 255),
-                        Y = (byte)(vertex.BoneWeight[1] * 255),
-                        Z = (byte)(vertex.BoneWeight[2] * 255),
-                        W = (byte)(vertex.BoneWeight[3] * 255)
+                        X = weights[0],
+                        Y = weights[1],
+                        Z = weights[2],
+                        W = weights[3]
                     },
 
                     Normal = VertexLoadHelper.CreateNormalVector3_v2(vertex.Normal),
@@ -149,6 +150,7 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
 
             public static RmvWeighted4Vertex ToRmv(RmvVersionEnum version, CommonVertex vertex)
             {
+                var weights = VertexLoadHelper.CreateWeightBytes(vertex.BoneWeight);
                 return new RmvWeighted4Vertex()
                 {
                     Position = VertexLoadHelper.CreatePositionForVersion(vertex.Position, version, isSkinned: true),
@@ -162,10 +164,10 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
 
                     BoneWeight = new ByteVector4()
                     {
-                        X = (byte)(vertex.BoneWeight[0] * 255),
-                        Y = (byte)(vertex.BoneWeight[1] * 255),
-                        Z = (byte)(vertex.BoneWeight[2] * 255),
-                        W = (byte)(vertex.BoneWeight[3] * 255)
+                        X = weights[0],
+                        Y = weights[1],
+                        Z = weights[2],
+                        W = weights[3]
                     },
 
                     Normal = VertexLoadHelper.CreateNormalVector3_v2(vertex.Normal),

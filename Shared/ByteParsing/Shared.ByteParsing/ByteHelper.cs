@@ -8,12 +8,11 @@ namespace Shared.ByteParsing
     {
         public static T ByteArrayToStructure<T>(byte[] bytes, int offset) where T : struct
         {
-            var handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-
             var objectSize = GetSize<T>();
-            if (offset + objectSize > bytes.Length)
+            if (offset < 0 || offset > bytes.Length - objectSize)
                 throw new Exception($"Object {typeof(T)} does not fit into the remaining buffer [offset{offset} + Size{objectSize} => byteBuffer{bytes.Length}]");
 
+            var handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
             try
             {
                 var p = handle.AddrOfPinnedObject() + offset;
@@ -42,9 +41,16 @@ namespace Shared.ByteParsing
             var arr = new byte[size];
 
             var ptr = Marshal.AllocHGlobal(size);
-            Marshal.StructureToPtr(data, ptr, true);
-            Marshal.Copy(ptr, arr, 0, size);
-            Marshal.FreeHGlobal(ptr);
+            try
+            {
+                // The block is fresh, so there is no old structure in it to free
+                Marshal.StructureToPtr(data, ptr, false);
+                Marshal.Copy(ptr, arr, 0, size);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(ptr);
+            }
             return arr;
         }
 
@@ -52,8 +58,10 @@ namespace Shared.ByteParsing
         {
             var output = new byte[maxLength];
             var byteValues = Encoding.UTF8.GetBytes(str);
-            for (var i = 0; i < byteValues.Length && i < maxLength; i++)
-                output[i] = byteValues[i];
+            var length = Math.Min(byteValues.Length, maxLength);
+            while (length > 0 && length < byteValues.Length && (byteValues[length] & 0xC0) == 0x80)
+                length--;
+            Array.Copy(byteValues, output, length);
             return output;
         }
 

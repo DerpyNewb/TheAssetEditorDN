@@ -318,6 +318,8 @@ namespace Shared.GameFormats.Animation
 
                 var range_map_translation_length = chunk.ReadUInt32();
                 var range_map_quaterion_length = chunk.ReadUInt32();
+                if (range_map_translation_length * 24L + range_map_quaterion_length * 32L > chunk.BytesLeft)
+                    throw new Exception($"Part {animationPartIndex}: {range_map_translation_length} translation and {range_map_quaterion_length} rotation ranges do not fit in the {chunk.BytesLeft} bytes left");
                 optimizationData.Range_map_translations = new (RmvVector3 Min, RmvVector3 Max)[range_map_translation_length];
                 optimizationData.Range_map_quaternion = new (RmvVector4 Min, RmvVector4 Max)[range_map_quaterion_length];
 
@@ -337,11 +339,22 @@ namespace Shared.GameFormats.Animation
                 var const_track_tranlations_count = chunk.ReadUInt32();
                 var const_track_quaternions_count = chunk.ReadUInt32();
                 if (const_track_tranlations_count != 0 || const_track_quaternions_count != 0)
+                {
+                    CheckTrackCounts(animationPartIndex, "constant", const_track_tranlations_count, const_track_quaternions_count, optimizationData, r => r < 0);
                     animationPart.StaticFrame = ReadFrameV8(chunk, const_track_tranlations_count, const_track_quaternions_count, false, optimizationData);
+                }
 
                 var frame_tracks_tranlations_count = chunk.ReadUInt32();
                 var frame_tracks_quaternions_count = chunk.ReadUInt32();
                 var frame_count = chunk.ReadUInt32();
+                if (frame_tracks_tranlations_count != 0 || frame_tracks_quaternions_count != 0)
+                {
+                    CheckTrackCounts(animationPartIndex, "frame", frame_tracks_tranlations_count, frame_tracks_quaternions_count, optimizationData, r => r > 0);
+                    // A dynamic track's bit rate is its size in bytes
+                    var frameBytes = optimizationData.TranslationBitRate.Concat(optimizationData.RotationBitRate).Sum(r => Math.Max((int)r, 0));
+                    if (frame_count * (long)frameBytes > chunk.BytesLeft)
+                        throw new Exception($"Part {animationPartIndex}: {frame_count} frames of {frameBytes} bytes do not fit in the {chunk.BytesLeft} bytes left");
+                }
 
                 animationPart.V8Packing = optimizationData;
                 if (frame_tracks_tranlations_count == 0 && frame_tracks_quaternions_count == 0)
@@ -361,6 +374,14 @@ namespace Shared.GameFormats.Animation
             return output;
         }
 
+
+        static void CheckTrackCounts(int partIndex, string kind, uint translations, uint rotations, AnimationV8OptimizationData data, Func<sbyte, bool> isTrack)
+        {
+            var expectedTranslations = data.TranslationBitRate.Count(isTrack);
+            var expectedRotations = data.RotationBitRate.Count(isTrack);
+            if (translations != expectedTranslations || rotations != expectedRotations)
+                throw new Exception($"Part {partIndex}: declares {translations} {kind} translations and {rotations} rotations, its bit rates give {expectedTranslations} and {expectedRotations}");
+        }
 
         static Frame ReadFrameV8(ByteChunk chunk, uint positions, uint rotations, bool isDynamic, AnimationV8OptimizationData optimizationData)
         {

@@ -85,6 +85,7 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
 
             public static RmvWeighted2ColourVertex ToRmv(RmvVersionEnum version, CommonVertex vertex)
             {
+                var weights = VertexLoadHelper.CreateWeightBytes(vertex.BoneWeight);
                 return new RmvWeighted2ColourVertex()
                 {
                     Position = VertexLoadHelper.CreatePositionForVersion(vertex.Position, version, isSkinned: true),
@@ -95,8 +96,8 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
                     },
                     BoneWeight = new ByteVector2()
                     {
-                        X = (byte)(vertex.BoneWeight[0] * 255),
-                        Y = (byte)(vertex.BoneWeight[1] * 255),
+                        X = weights[0],
+                        Y = weights[1],
 
                     },
 
@@ -145,6 +146,7 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
 
             public static RmvWeighted2Vertex ToRmv(RmvVersionEnum version, CommonVertex vertex)
             {
+                var weights = VertexLoadHelper.CreateWeightBytes(vertex.BoneWeight);
                 return new RmvWeighted2Vertex()
                 {
                     Position = VertexLoadHelper.CreatePositionForVersion(vertex.Position, version, isSkinned: true),
@@ -155,8 +157,8 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
                     },
                     BoneWeight = new ByteVector2()
                     {
-                        X = (byte)(vertex.BoneWeight[0] * 255),
-                        Y = (byte)(vertex.BoneWeight[1] * 255),
+                        X = weights[0],
+                        Y = weights[1],
 
                     },
 

@@ -97,7 +97,10 @@ namespace Shared.GameFormats.RigidModel
 
             // An indices-first section's size stops at its vertices, which run to the end of the file (it is always the last mesh)
             var vertexStart = (int)(commonHeader.VertexOffset + modelStartOffset);
-            var vertexBlockSize = indicesFirst ? dataArray.Length - vertexStart : (int)(commonHeader.IndexOffset - commonHeader.VertexOffset);
+            var blockSize = indicesFirst ? dataArray.Length - vertexStart : (long)commonHeader.IndexOffset - commonHeader.VertexOffset;
+            if (blockSize <= 0 || vertexStart < 0 || vertexStart + blockSize > dataArray.Length)
+                throw new Exception($"Vertex block of {commonHeader.ModelTypeFlag} runs from {commonHeader.VertexOffset} to {commonHeader.IndexOffset}, outside its {dataArray.Length - modelStartOffset} bytes");
+            var vertexBlockSize = (int)blockSize;
             if (vertexBlockSize % commonHeader.VertexCount != 0)
                 throw new Exception($"Vertex block of {vertexBlockSize} bytes does not divide into {commonHeader.VertexCount} vertices for {commonHeader.ModelTypeFlag}");
             var stride = (uint)(vertexBlockSize / commonHeader.VertexCount);
@@ -205,7 +208,11 @@ namespace Shared.GameFormats.RigidModel
                 throw new Exception("Unexpected VertexOffset");
 
             if (model.Mesh.RawVertexData != null)
+            {
+                if (model.Mesh.VertexList.Length != 0)
+                    throw new Exception($"{model.Material.ModelName} has both raw vertex bytes and decoded vertices; only one can be saved");
                 writer.Write(model.Mesh.RawVertexData);
+            }
 
             var vertexFactory = VertexFactory.Create();
             foreach (var vertex in model.Mesh.VertexList)

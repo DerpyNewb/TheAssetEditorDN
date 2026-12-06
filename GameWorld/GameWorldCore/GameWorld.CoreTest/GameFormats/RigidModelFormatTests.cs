@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Shared.ByteParsing;
 using Shared.GameFormats.RigidModel;
 using Shared.GameFormats.RigidModel.MaterialHeaders;
 using Shared.GameFormats.RigidModel.Vertex;
@@ -94,19 +95,84 @@ public class RigidModelFormatTests
     }
 
     [TestCase(float.NaN)]
+    [TestCase(float.PositiveInfinity)]
     [TestCase(-1e6f)]
-    [TestCase(70000f)]
+    [TestCase(1e6f)]
     public void V8Position_NoHalfCanHold_Throws(float x)
     {
         Assert.Throws<Exception>(() => VertexLoadHelper.CreatePositionForVersion(new Vector4(x, 0, 0, 1), RmvVersionEnum.RMV2_V8, false));
     }
 
-    [Test]
-    public void V8Position_ExactW_IsKept()
+    // Past half's 65504, W carries the rest, on either side of zero
+    [TestCase(-70000f)]
+    [TestCase(70000f)]
+    public void V8Position_PastHalfRange_IsKeptByW(float x)
     {
-        var encoded = VertexLoadHelper.CreatePositionForVersion(new Vector4(-70000, 0, 0, 1), RmvVersionEnum.RMV2_V8, false);
+        var encoded = VertexLoadHelper.CreatePositionForVersion(new Vector4(x, 0, 0, 1), RmvVersionEnum.RMV2_V8, false);
 
-        Assert.That((float)encoded.X * (float)encoded.W, Is.EqualTo(-70000f));
+        Assert.That((float)encoded.X * (float)encoded.W, Is.EqualTo(x));
+    }
+
+    [Test]
+    public void Weights_ThatSumToOne_StillSumTo255()
+    {
+        Assert.That(VertexLoadHelper.CreateWeightBytes([0.5f, 0.5f]).Sum(b => b), Is.EqualTo(255));
+        Assert.That(VertexLoadHelper.CreateWeightBytes([0.7f, 0.1f, 0.1f, 0.1f]).Sum(b => b), Is.EqualTo(255));
+        Assert.That(VertexLoadHelper.CreateWeightBytes([0.2f, 0.2f]), Is.EqualTo(new byte[] { 51, 51 }), "a sum other than one is written as it is");
+    }
+
+    [Test]
+    public void Weights_ReadFromBytes_SaveBackUnchanged()
+    {
+        for (var b = 0; b < 256; b++)
+        {
+            Assert.That(VertexLoadHelper.CreateWeightBytes([b / 255.0f, (255 - b) / 255.0f]), Is.EqualTo(new[] { (byte)b, (byte)(255 - b) }));
+            Assert.That(VertexLoadHelper.CreateWeightBytes([b / 255.0f, 0, 0, 0]), Is.EqualTo(new[] { (byte)b, (byte)0, (byte)0, (byte)0 }));
+        }
+    }
+
+    [Test]
+    public void FixLengthString_CutsAtACharacter()
+    {
+        var bytes = ByteHelper.CreateFixLengthString("abé", 3);
+
+        Assert.That(bytes, Is.EqualTo(new byte[] { (byte)'a', (byte)'b', 0 }));
+    }
+
+    [TestCase(-1)]
+    [TestCase(int.MaxValue)]
+    [TestCase(1)]
+    public void ByteArrayToStructure_OutsideTheBuffer_Throws(int offset)
+    {
+        var e = Assert.Throws<Exception>(() => ByteHelper.ByteArrayToStructure<uint>(new byte[4], offset));
+        Assert.That(e!.Message, Does.Contain("does not fit"));
+    }
+
+    [Test]
+    public void Save_WithRawAndDecodedVertices_Throws()
+    {
+        var file = ModelFactory.Create().Load(File.ReadAllBytes(Path.Combine(s_dataFolder, V8Models.First())));
+        var mesh = file.ModelList[0][0].Mesh;
+        Assert.That(mesh.VertexList, Is.Not.Empty, "precondition: decoded vertices");
+        mesh.RawVertexData = new byte[16];
+
+        var e = Assert.Throws<Exception>(() => ModelFactory.Create().Save(file));
+        Assert.That(e!.Message, Does.Contain("both raw vertex bytes and decoded vertices"));
+    }
+
+    [Test]
+    public void Load_VertexBlockEndingBeforeItStarts_Throws()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(s_dataFolder, V8Models.First()));
+        var file = ModelFactory.Create().Load(bytes);
+        var header = file.ModelList[0][0].CommonHeader;
+        Assert.That(header.VertexOffset, Is.GreaterThan(header.VertexCount), "precondition: room to move the index offset back");
+        // A negative block of exactly one byte per vertex divides evenly, which the old size check let through
+        header.IndexOffset = header.VertexOffset - header.VertexCount;
+        ByteHelper.GetBytes(header).CopyTo(bytes, (int)file.LodHeaders[0].FirstMeshOffset);
+
+        var e = Assert.Throws<Exception>(() => ModelFactory.Create().Load(bytes));
+        Assert.That(e!.Message, Does.Contain("outside"));
     }
 
     [Test]

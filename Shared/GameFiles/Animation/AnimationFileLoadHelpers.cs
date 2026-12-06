@@ -23,6 +23,8 @@ namespace Shared.GameFormats.Animation
         // The inverse of Decode. The byte the value was read from wins while it still decodes to the value.
         public static sbyte Encode(float value, float scale, float centre, sbyte? original)
         {
+            if (float.IsNaN(value))
+                throw new ArgumentException("A NaN cannot be range-encoded; the animation has a broken bone value");
             if (scale == 0)
                 return 0;   // the channel can only say its centre (a refit of a constant channel)
             if (original.HasValue && Decode(original.Value, scale, centre) == value)

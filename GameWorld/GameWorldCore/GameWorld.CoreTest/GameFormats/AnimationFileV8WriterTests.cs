@@ -118,6 +118,54 @@ namespace GameWorld.Core.Test.GameFormats
         }
 
         [Test]
+        public void RangedNaN_Throws_InsteadOfSavingZero()
+        {
+            var source = CreateAnimation();
+            var part = source.AnimationParts.Single();
+            part.V8Packing = new AnimationFile.AnimationV8OptimizationData(2)
+            {
+                TranslationBitRate = [-12, 3],
+                RotationBitRate = [4, -8],
+                Range_map_translations = [(new RmvVector3(0, 0, 0), new RmvVector3(0, 0, 0)), (new RmvVector3(10, 10, 10), new RmvVector3(0, 0, 0))],
+                Range_map_quaternion = [(new RmvVector4(1, 1, 1, 1), new RmvVector4(0, 0, 0, 0))],
+            };
+            part.DynamicFrames[1].Transforms[0] = new RmvVector3(float.NaN, 8, 9);
+
+            Assert.Throws<ArgumentException>(() => AnimationFile.ConvertToBytes(source));
+        }
+
+        // The part starts after the header; CreateAnimation's part is two bones, no ranges, one constant and one
+        // dynamic track of each kind, so its fields sit at fixed offsets from there
+        static (byte[] Bytes, int Part) SavedWithPartOffset()
+        {
+            var empty = CreateAnimation();
+            empty.AnimationParts.Clear();
+            var part = AnimationFile.ConvertToBytes(empty).Length - 4;
+            var bytes = AnimationFile.ConvertToBytes(CreateAnimation());
+            Assert.Multiple(() =>
+            {
+                Assert.That(BitConverter.ToUInt32(bytes, part), Is.EqualTo(1), "precondition: one part");
+                Assert.That(BitConverter.ToUInt32(bytes, part + 8), Is.EqualTo(0), "precondition: no translation ranges");
+                Assert.That(BitConverter.ToUInt32(bytes, part + 16), Is.EqualTo(1), "precondition: one constant translation");
+                Assert.That(BitConverter.ToUInt32(bytes, part + 52), Is.EqualTo(2), "precondition: two frames");
+            });
+            return (bytes, part);
+        }
+
+        [TestCase(8, 0x10000000u, "do not fit")]
+        [TestCase(16, 2u, "declares")]
+        [TestCase(44, 2u, "declares")]
+        [TestCase(52, 0x7FFFFFFFu, "do not fit")]
+        public void CorruptPartCounts_ThrowBeforeAllocating(int field, uint value, string message)
+        {
+            var (bytes, part) = SavedWithPartOffset();
+            BitConverter.GetBytes(value).CopyTo(bytes, part + field);
+
+            var e = Assert.Throws<Exception>(() => AnimationFile.Create(new ByteChunk(bytes)));
+            Assert.That(e!.Message, Does.Contain(message));
+        }
+
+        [Test]
         public void PartWithNoDynamicFrames_KeepsItsDeclaredFrameCount()
         {
             var source = CreateAnimation();
