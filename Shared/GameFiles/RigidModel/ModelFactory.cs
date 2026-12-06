@@ -230,7 +230,6 @@ namespace Shared.GameFormats.RigidModel
 
         byte[] SaveModel(RmvVersionEnum rmvVersion, RmvModel model)
         {
-            var vertexFactory = VertexFactory.Create();
             using var modelStream = new MemoryStream();
             using var binaryWriter = new BinaryWriter(modelStream);
 

@@ -49,8 +49,7 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
             if (vertex.WeightCount != 0 || vertex.BoneIndex.Length != 0 || vertex.BoneWeight.Length != 0)
                 throw new Exception($"Unexpected vertex weights for {Type}");
 
-            var half = VertexLoadHelper.CreatePositionForVersion(vertex.Position, rmvVersion, isSkinned: false);
-            var position = VertexLoadHelper.CreatePositionVector4(new Vector4(half.X, half.Y, half.Z, half.W));
+            var position = VertexLoadHelper.CreateHalfBytes(VertexLoadHelper.CreatePositionForVersion(vertex.Position, rmvVersion, isSkinned: false));
 
             var typedVert = new Data()
             {

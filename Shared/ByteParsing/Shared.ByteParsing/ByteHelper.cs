@@ -58,7 +58,8 @@ namespace Shared.ByteParsing
         {
             var output = new byte[maxLength];
             var byteValues = Encoding.UTF8.GetBytes(str);
-            var length = Math.Min(byteValues.Length, maxLength);
+            // The last byte stays zero: no vanilla model fills a name field to the end without one
+            var length = Math.Min(byteValues.Length, maxLength - 1);
             while (length > 0 && length < byteValues.Length && (byteValues[length] & 0xC0) == 0x80)
                 length--;
             Array.Copy(byteValues, output, length);

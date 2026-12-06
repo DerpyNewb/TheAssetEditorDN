@@ -85,6 +85,14 @@ public class RigidModelFormatTests
         Assert.That((float)encoded.Y, Is.EqualTo((float)new SharpDX.Half(position.Y)));
     }
 
+    [TestCase(RmvVersionEnum.RMV2_V6, 70000f)]
+    [TestCase(RmvVersionEnum.RMV2_V7, -70000f)]
+    [TestCase(RmvVersionEnum.RMV2_V7, float.NaN)]
+    public void PreV8Position_OutsideHalf_Throws(RmvVersionEnum version, float x)
+    {
+        Assert.Throws<Exception>(() => VertexLoadHelper.CreatePositionForVersion(new Vector4(x, 0, 0, 1), version, false));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void V8Position_UsesTheWScaleTrick(bool isSkinned)
@@ -134,9 +142,16 @@ public class RigidModelFormatTests
     [Test]
     public void FixLengthString_CutsAtACharacter()
     {
-        var bytes = ByteHelper.CreateFixLengthString("abé", 3);
+        var bytes = ByteHelper.CreateFixLengthString("aé", 3);
 
-        Assert.That(bytes, Is.EqualTo(new byte[] { (byte)'a', (byte)'b', 0 }));
+        Assert.That(bytes, Is.EqualTo(new byte[] { (byte)'a', 0, 0 }));
+    }
+
+    [Test]
+    public void FixLengthString_KeepsItsTerminator()
+    {
+        Assert.That(ByteHelper.CreateFixLengthString("abc", 3), Is.EqualTo(new byte[] { (byte)'a', (byte)'b', 0 }));
+        Assert.That(ByteHelper.CreateFixLengthString("ab", 3), Is.EqualTo(new byte[] { (byte)'a', (byte)'b', 0 }));
     }
 
     [TestCase(-1)]

@@ -117,32 +117,6 @@ namespace Shared.GameFormats.RigidModel.Vertex
             return v;
         }
 
-        static public Vector4 CreatVector4_FromByte(ByteVector4 vector)
-        {
-  
-            var v = new Vector4()
-            {
-                X = ByteToNormal(vector.X),
-                Y = ByteToNormal(vector.Y),
-                Z = ByteToNormal(vector.Z),
-                W = ByteToNormal(vector.W)
-
-            };
-
-            if (v.W > 0.0f)
-            {
-                v.X *= v.W;
-                v.Y *= v.W;
-                v.Z *= v.W;
-            }
-
-            return v;
-        }
-
-
-
-
-
         static public RmvVector2 CreatVector2HalfFloat(byte[] data)
         {
             ByteParsers.Float16.TryDecodeValue(data, 0, out var x, out _, out _);
@@ -257,46 +231,23 @@ namespace Shared.GameFormats.RigidModel.Vertex
         /// </summary>
         public static byte[] CreateWeightBytes(float[] weights)
         {
-            var bytes = weights.Select(w => (byte)Math.Clamp(Math.Round(w * 255.0f), 0, 255)).ToArray();
-            var total = bytes.Sum(b => b);
-            if (Math.Abs(weights.Sum() - 1) < 1e-3f && total != 255)
+            var bytes = new byte[weights.Length];
+            var (total, sum, largest) = (0, 0f, 0);
+            for (var i = 0; i < weights.Length; i++)
             {
-                var largest = Array.IndexOf(bytes, bytes.Max());
-                bytes[largest] = (byte)Math.Clamp(bytes[largest] + 255 - total, 0, 255);
+                bytes[i] = (byte)Math.Clamp(Math.Round(weights[i] * 255.0f), 0, 255);
+                total += bytes[i];
+                sum += weights[i];
+                if (bytes[i] > bytes[largest])
+                    largest = i;
             }
+            if (Math.Abs(sum - 1) < 1e-3f && total != 255)
+                bytes[largest] = (byte)Math.Clamp(bytes[largest] + 255 - total, 0, 255);
             return bytes;
         }
 
-        static public byte[] CreatePositionVector4(Microsoft.Xna.Framework.Vector4 vector)
-        {
-            var output = new byte[8];
-            ushort[] halfs = { new Half(vector.X).RawValue, new Half(vector.Y).RawValue, new Half(vector.Z).RawValue, new Half(vector.W).RawValue };
-            for (var i = 0; i < 4; i++)
-            {
-                var bytes = BitConverter.GetBytes(halfs[i]);
-                output[i * 2] = bytes[0];
-                output[i * 2 + 1] = bytes[1];
-            }
-
-            return output;
-        }
-
-        static public byte[] CreatePositionVector4ExtraPrecision(Microsoft.Xna.Framework.Vector4 vector)
-        {
-            var output = new byte[8];
-
-            var v = ConvertertVertexToHalfExtraPrecision(vector);            
-            ushort[] halfs = { v.X.RawValue, v.Y.RawValue, v.Z.RawValue, v.W.RawValue };
-
-            for (var i = 0; i < 4; i++)
-            {
-                var bytes = BitConverter.GetBytes(halfs[i]);
-                output[i * 2] = bytes[0];
-                output[i * 2 + 1] = bytes[1];
-            }
-
-            return output;
-        }
+        static public byte[] CreateHalfBytes(HalfVector4 v) =>
+            [.. BitConverter.GetBytes(v.X.RawValue), .. BitConverter.GetBytes(v.Y.RawValue), .. BitConverter.GetBytes(v.Z.RawValue), .. BitConverter.GetBytes(v.W.RawValue)];
 
         static public HalfVector4 CreatePositionVector4ExtraPrecision_v2(Microsoft.Xna.Framework.Vector4 vector)
         {
@@ -320,13 +271,16 @@ namespace Shared.GameFormats.RigidModel.Vertex
             if (rmvVersion == RmvVersionEnum.RMV2_V8)
                 return CreatePositionVector4ExtraPrecision_v2(position);
 
-            return new HalfVector4()
+            var half = new HalfVector4()
             {
                 X = new Half(position.X),
                 Y = new Half(position.Y),
                 Z = new Half(position.Z),
                 W = new Half(isSkinned ? 0 : 1),
             };
+            if (!float.IsFinite(half.X) || !float.IsFinite(half.Y) || !float.IsFinite(half.Z))
+                throw new Exception($"Position {position} is outside what a version {rmvVersion} model can hold");
+            return half;
         }
 
         /// <summary>Vertex colour is four unorm bytes (byte / 255), not packed like a normal.</summary>
@@ -356,12 +310,8 @@ namespace Shared.GameFormats.RigidModel.Vertex
 
         static public byte[] CreateNormalVector3(Microsoft.Xna.Framework.Vector3 vector)
         {
-            var output = new byte[4];
-            output[0] = NormalToByte(vector.X);
-            output[1] = NormalToByte(vector.Y);
-            output[2] = NormalToByte(vector.Z);
-            output[3] = NormalToByte(-1);
-            return output;
+            var v = CreateNormalVector3_v2(vector);
+            return [v.X, v.Y, v.Z, v.W];
         }
 
         static public ByteVector4 CreateNormalVector3_v2(Microsoft.Xna.Framework.Vector3 vector)
@@ -376,25 +326,5 @@ namespace Shared.GameFormats.RigidModel.Vertex
         }
 
 
-        static public byte[] Create4BytesFromVector4(Microsoft.Xna.Framework.Vector4 vector)
-        {
-            var output = new byte[4];
-            output[0] = NormalToByte(vector.X);
-            output[1] = NormalToByte(vector.Y);
-            output[2] = NormalToByte(vector.Z);
-            output[3] = NormalToByte(vector.W);
-            return output;            
-        }
-
-        static public ByteVector4 Create4BytesFromVector4_v2(Microsoft.Xna.Framework.Vector4 vector)
-        {
-            return new ByteVector4()
-            {
-                X = NormalToByte(vector.X),
-                Y = NormalToByte(vector.Y),
-                Z = NormalToByte(vector.Z),
-                W = NormalToByte(vector.W),
-            };
-        }
     }
 }
