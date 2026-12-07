@@ -23,6 +23,9 @@ In the Tools menu. Opens `vfx/*.xml` and edits it in place: quality tiers, curve
 ### Unit Simulator
 In the Tools menu. Plays a rider on its mount the way the game pairs them, edits both battle tables and saves them back into their animpack, and adds `battle_personalities` riders on the mount's attach bones, with TSV export for RPFM. It can also bake a rider's battle table onto another mount.
 
+### Portrait Settings Editor
+Opens the `portrait_settings_*.bin` files that point each character art set at its porthole and card pictures. It lists the art sets, edits, clones and deletes them, draws the selected variant's model and pictures, and checks which files the loaded packs lack. Its guide is [docs/Documentation/PortraitSettingsEditor.html](docs/Documentation/PortraitSettingsEditor.html), which the upstream documentation site does not have.
+
 ### Particle preview
 Flipbooks, trails, decals, HDR glow at the game's bloom threshold, light particles lighting the ground and models, distortion and heat haze, rigid-model particles, terrain spawning, vector fields, wind and particle warm-up. A chain with no Ultra block draws nothing at Ultra, as in the game.
 

@@ -39,6 +39,7 @@ const documentationPages = [
         children: [
             { title: 'BMD Editor', fileName: 'BmdEditor.html' },
             { title: 'CSC Editor', fileName: 'CscEditor.html' },
+            { title: 'Portrait Settings Editor', fileName: 'PortraitSettingsEditor.html' },
             { title: 'VFX Editor', fileName: 'VfxEditor.html' }
         ]
     },
