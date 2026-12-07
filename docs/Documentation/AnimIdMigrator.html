@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anim ID Migrator</title>
+    <link rel="stylesheet" href="DocumentationShared.css">
+    <script src="DocumentationShared.js" defer></script>
+</head>
+<body>
+
+    <h1>Anim ID Migrator</h1>
+
+    <p>
+        Every row in a Warhammer III battle animation table has a slot id, a number that says which slot the row's animations play in.
+        When a patch inserts new slots, the ids above the insertion move, and the numbers in your tables still point at the old places.
+        Your custom animations then play in the wrong slot: cavalry fall out of the saddle, engine crews stand idle.
+        The Anim ID Migrator fixes the numbers. It reads each row's slot name from the slot table your pack was built on, and writes the id that name has in the current table.
+    </p>
+
+    <p>
+        It works on the editable pack only, and it never touches CA's packs.
+        Open it from the <b>Tools</b> menu, under <b>Animation</b>.
+    </p>
+
+    <h2 id="why">Why the ids move</h2>
+
+    <p>
+        A slot id is a position in CA's list of slot names. Insert a name in the middle and every name after it moves up.
+        CA inserts slots in some patches, so a table that worked before the patch can break after it.
+    </p>
+
+    <ul>
+        <li>Patch 7.0 inserted <code>TELEPORT_ARRIVAL</code> and <code>TELEPORT_DEPARTURE</code> at id 1183. Every id from 1183 up moved by 2.</li>
+        <li>
+            Patch 9.0 added two slots after each of 19 families of engine-crew slots, the ones whose names contain <code>ENGINE_CREW</code> or <code>PUSH_ENGINE</code>.
+            Each engine slot moved by 2 for every family before it. The first family, <code>ENGINE_CREW_LOADING_IDLE_1</code> to <code>_3</code>, stayed where it was (a shift of 0),
+            the next family moved by 2, the one after by 4, and so on up to 36 for the last one. Every slot above the last family moved by 38. For example, <code>ENGINE_CREW_LOADING_1</code> went from 1603 to 1605.
+        </li>
+    </ul>
+
+    <p>
+        RPFM's Update Anim Ids adds one offset above one starting id, so it can't describe the second case.
+        The migrator matches slots by name. It looks up each row's slot name in the old table and the id of that name in the current table, so the size of the shift doesn't matter.
+    </p>
+
+    <h2 id="old-table">Choosing the old table</h2>
+
+    <p>
+        The migrator can't tell which table your rows were built on, so you pick it. The <b>Old slot table</b> box starts empty, and <b>Scan</b> asks you to pick one first.
+        Choose the table of the patch your pack was last made or fixed for.
+    </p>
+
+    <table>
+        <tr><th>Your pack was built for</th><th>Pick</th><th>Slots in it</th></tr>
+        <tr><td>9.0 or later</td><td>Nothing. The ids are already current.</td><td>2,292</td></tr>
+        <tr><td>7.0 up to 9.0</td><td>7.0 table (RPFM)</td><td>2,254</td></tr>
+        <tr><td>4.0 up to 7.0</td><td>4.0 table</td><td>2,252</td></tr>
+        <tr><td>Before 4.0, on AssetEditor's dlc23 slot list</td><td>dlc23 list (AssetEditor)</td><td>2,239</td></tr>
+        <tr><td>Before 4.0, on AssetEditor's launch slot list</td><td>Launch list (AssetEditor)</td><td>2,057</td></tr>
+        <tr><td>Some other table</td><td>From file...</td><td>whatever the file holds</td></tr>
+    </table>
+
+    <p>
+        RPFM only has slot tables for 4.0, 7.0 and 9.0. Its table wasn't updated between 4.0 and 7.0 or between 7.0 and 9.0,
+        so the migrator assumes the patches in between added no slots. If one did, neither RPFM nor this tool will show it.
+    </p>
+
+    <p>
+        <b>From file...</b> reads an RPFM <code>anim_ids_warhammer_3.csv</code> or an AssetEditor slot <code>.txt</code>.
+        A <code>.csv</code> has the id in its first column and the name in its last. A <code>.txt</code> has one name per line, and the line number is the id.
+        The table you load is added to the box as <code>&lt;file name&gt; (from file)</code> and picked for you.
+        A file the migrator can't use is refused, and the line under the list says <code>&lt;path&gt; was not loaded</code> and gives the reason. If a line isn't a slot name, the reason names the line and quotes it. If a slot name or an id appears twice, the reason names the line. A file with no slots, including an empty one, gets "holds no slots" and no line number. A file that can't be read gets the system's own message.
+    </p>
+
+    <div class="warning">
+        A wrong old table gives wrong ids, and nothing in the pack says so. Only a row whose id isn't in the old table, or whose slot name isn't in the current one, is reported.
+        Keep a copy of your pack before you apply.
+    </div>
+
+    <h2 id="using">Using it</h2>
+
+    <ol>
+        <li>Make sure your pack is the editable pack. The migrator only looks at that one.</li>
+        <li>Open <b>Tools &rarr; Anim ID Migrator</b> (the <b>Animation</b> section).</li>
+        <li>Pick the old slot table.</li>
+        <li>
+            Press <b>Scan</b>. The migrator reads every battle animation table in the editable pack, both loose files under <code>animations/database/battle/bin/</code>
+            and the tables inside any <code>.animpack</code> that holds them, and lists every row that would change.
+            Each line shows the table's path, the old id, the new id and the slot name.
+        </li>
+        <li>Read the list. Changing the old table clears it, so scan again after picking another table.</li>
+        <li>Press <b>Apply</b>, then save the pack.</li>
+    </ol>
+
+    <p>
+        The line under the list says what happened. After a scan it reads, for example, <code>49 rows move in 3 files.</code>
+        If every id is the same in both tables it says nothing moves, and <b>Apply</b> stays off.
+        If the editable pack has no battle tables, or there is no editable pack, it says that instead of doing nothing.
+    </p>
+
+    <h3 id="problems">Problems</h3>
+
+    <p>
+        A table that can't be moved is listed under <b>Problems</b> with its name, for one of these reasons.
+    </p>
+
+    <ul>
+        <li>A row's slot id has no name in the old table, or its name isn't in the current one. The message gives the id.</li>
+        <li>A file doesn't read as a battle animation table, or isn't a Warhammer III one.</li>
+        <li>A table wouldn't write back exactly as it was read, so it can't be changed safely.</li>
+        <li>An animpack holds the same battle table twice, so it isn't clear which copy to move.</li>
+    </ul>
+
+    <p>
+        If even one problem is listed, <b>Apply</b> stays off for every file, not only the one with the problem.
+        Fix it, or pick the table that matches your pack, and scan again. A file with a problem adds no moves to the list.
+    </p>
+
+    <h2 id="apply">What Apply does</h2>
+
+    <ul>
+        <li>
+            <b>All or nothing.</b> Before it writes anything, Apply reads every file again and computes every new table.
+            It refuses, and writes nothing, if a table has a problem now, if the rows that would move aren't the ones you saw in the list,
+            or if the editable pack isn't the one you scanned. In each case it tells you to scan again.
+        </li>
+        <li>
+            <b>Only the moved ids change.</b> A table keeps every other value. An animpack keeps every other file in it byte for byte,
+            and a table with no row to move isn't rewritten.
+        </li>
+        <li>
+            <b>It saves into the open pack, not to disk.</b> Apply puts the new files into the editable pack in memory, like any other edit.
+            They reach the disk when you save the pack. If you close the pack without saving, the Apply is undone.
+        </li>
+    </ul>
+
+    <div class="warning">
+        <b>Run it once.</b> After a table is migrated, the migrator can't tell its new ids from old ones, so a second run moves them again.
+        After one Apply the tab refuses another. <b>Apply</b> stays off, and <b>Scan</b> lists nothing and says why in the line under the list, because it would show the migrated ids as new moves.
+        To start another run, close the tab and open it again. Only do this to migrate files that are still on the old table.
+    </div>
+
+    <p>
+        If a save fails partway through, the line under the list names the files already written, the file that failed and the files not yet written,
+        and says not to run the migrator again on the ones already written. Close the pack without saving to go back to where you started.
+    </p>
+
+    <h2 id="troubleshooting">When something goes wrong</h2>
+
+    <table>
+        <tr><th>What you see</th><th>What's probably going on</th></tr>
+        <tr><td>"Choose the old slot table first."</td><td>the box is empty. Pick a table, then scan</td></tr>
+        <tr><td>"There is no editable pack. Create or open one, then scan again."</td><td>no pack is set as editable. The migrator never reads CA's packs</td></tr>
+        <tr><td>"No battle animation tables in the editable pack."</td><td>your tables are in another pack. Copy them into the editable pack, or open that pack as the editable one</td></tr>
+        <tr><td>"Nothing moves"</td><td>none of your rows uses a slot that moved between the old table and the current one. That's right for a pack that only uses low slot ids. If you expected moves, check that you picked the right old table</td></tr>
+        <tr><td>Apply is off and there are problems listed</td><td>see <a href="#problems">Problems</a></td></tr>
+        <tr><td>"Apply has already run in this tab, so the files it wrote are already on the current slot ids. Do not run the migrator on them again."</td><td>you pressed Scan after an Apply. Scan lists nothing, because the files Apply wrote are already migrated. Open the tab again only to migrate files that are still on the old table</td></tr>
+        <tr><td>"The tables in the pack changed since the scan, so nothing was written."</td><td>something else edited a table after the scan. Scan again</td></tr>
+        <tr><td>"The editable pack is not the one that was scanned, so nothing was written."</td><td>a different pack became the editable one after the scan. Scan again</td></tr>
+        <tr><td>"Saving stopped partway, so the pack is only partly migrated."</td><td>a save failed. Close the pack without saving, reopen it and start again</td></tr>
+        <tr><td>animations play in the wrong slot after a migration</td><td>the old table you picked wasn't the one the pack was built on. Restore your copy and try another</td></tr>
+        <tr><td>a table you loaded from a file "was not loaded"</td><td>the reason follows in the same line: a line that isn't a slot name (slot names are capital letters, digits and underscores), a name or id that appears twice, a file that holds no slots, or a file that couldn't be read</td></tr>
+    </table>
+
+</body>
+</html>

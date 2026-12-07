@@ -1,0 +1,13 @@
+{
+  "MenuBar.Tools.AnimIdMigrator_Editor": "Anim ID Migrator",
+  "AnimIdMigrator.OldTable": "Old slot table:",
+  "AnimIdMigrator.FromFile": "From file...",
+  "AnimIdMigrator.Scan": "Scan",
+  "AnimIdMigrator.Apply": "Apply",
+  "AnimIdMigrator.Warning": "Run this once, on tables still on the old slot ids. Running it again moves them again.",
+  "AnimIdMigrator.Column.Entry": "Entry",
+  "AnimIdMigrator.Column.OldId": "Old id",
+  "AnimIdMigrator.Column.NewId": "New id",
+  "AnimIdMigrator.Column.SlotName": "Slot name",
+  "AnimIdMigrator.Errors": "Problems:"
+}

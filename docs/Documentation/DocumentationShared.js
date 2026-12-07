@@ -20,6 +20,7 @@ const documentationPages = [
             { title: 'SuperView and Meta Editing', fileName: 'SuperView_MetaEditing.html' },
             { title: 'Animation Pack Editor', fileName: 'AnimationPackEditor.html' },
             { title: 'Campaign Animation Set Editor', fileName: 'CampaignAnimationSetEditor.html' },
+            { title: 'Anim ID Migrator', fileName: 'AnimIdMigrator.html' },
             { title: 'Skeleton Tool', fileName: 'SkeletonTool.html' },
             { title: 'Animation ReTarget Tool', fileName: 'AnimationRetargetTool.html' },
             { title: 'Keyframe Editor', fileName: 'KeyframeEditor.html' },

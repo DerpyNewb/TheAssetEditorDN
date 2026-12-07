@@ -51,6 +51,7 @@
         <PluginReference Include="..\Editors\MusicDatEditor\Editors.MusicDatEditor.csproj" />
         <PluginReference Include="..\Editors\MusicProjectEditor\Editors.MusicProjectEditor.csproj" />
         <PluginReference Include="..\Editors\UnitSimulator\Editors.UnitSimulator\Editors.UnitSimulator.csproj" />
+        <PluginReference Include="..\Editors\AnimIdMigrator\Editors.AnimIdMigrator\Editors.AnimIdMigrator.csproj" />
     </ItemGroup>
     <ItemDefinitionGroup>
         <PluginReference>

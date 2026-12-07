@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PluginId>anim-id-migrator</PluginId>
+    <PluginDescription>Moves the animation slot ids in your pack's battle animation tables to the current slot table, by slot name, after a patch that inserts slots.</PluginDescription>
+    <PluginHelpPage>..\..\docs\Documentation\AnimIdMigrator.html</PluginHelpPage>
+    <PluginName>Anim ID Migrator</PluginName>
+  </PropertyGroup>
+  <Import Project="..\..\Plugin.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\Editors.Shared.Core\Editors.Shared.Core.csproj" />
+    <ProjectReference Include="..\..\..\Shared\SharedCore\Shared.Core\Shared.Core.csproj" />
+    <ProjectReference Include="..\..\..\Shared\GameFiles\Shared.GameFormats.csproj" />
+    <ProjectReference Include="..\..\..\Shared\SharedUI\Shared.Ui\Shared.Ui.csproj" />
+  </ItemGroup>
+</Project>

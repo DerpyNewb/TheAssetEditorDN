@@ -1,0 +1,13 @@
+{
+  "MenuBar.Tools.AnimIdMigrator_Editor": "Migrateur d'ID d'animation",
+  "AnimIdMigrator.OldTable": "Ancienne table des emplacements :",
+  "AnimIdMigrator.FromFile": "Depuis un fichier...",
+  "AnimIdMigrator.Scan": "Analyser",
+  "AnimIdMigrator.Apply": "Appliquer",
+  "AnimIdMigrator.Warning": "Lancez-le une seule fois, sur des tables encore sur les anciens ID d'emplacement. Le relancer les déplace une seconde fois.",
+  "AnimIdMigrator.Column.Entry": "Entrée",
+  "AnimIdMigrator.Column.OldId": "Ancien ID",
+  "AnimIdMigrator.Column.NewId": "Nouvel ID",
+  "AnimIdMigrator.Column.SlotName": "Nom de l'emplacement",
+  "AnimIdMigrator.Errors": "Problèmes :"
+}

@@ -56,6 +56,7 @@
     <ProjectReference Include="..\..\Editors\MusicDatEditor\Editors.MusicDatEditor.csproj" />
     <ProjectReference Include="..\..\Editors\MusicProjectEditor\Editors.MusicProjectEditor.csproj" />
     <ProjectReference Include="..\..\Editors\UnitSimulator\Editors.UnitSimulator\Editors.UnitSimulator.csproj" />
+    <ProjectReference Include="..\..\Editors\AnimIdMigrator\Editors.AnimIdMigrator\Editors.AnimIdMigrator.csproj" />
   </ItemGroup>
 
   <ItemGroup>
