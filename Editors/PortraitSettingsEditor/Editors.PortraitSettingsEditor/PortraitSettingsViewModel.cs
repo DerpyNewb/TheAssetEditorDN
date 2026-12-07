@@ -2,14 +2,21 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Editors.Shared.Core.Common.BaseControl;
+using Editors.Shared.Core.Common.ReferenceModel;
+using GameWorld.Core.Components.Selection;
+using GameWorld.Core.SceneNodes;
+using Serilog;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.Core.ToolCreation;
+using Shared.CoreLog;
 
 namespace Editors.PortraitSettingsEditor
 {
@@ -19,11 +26,22 @@ namespace Editors.PortraitSettingsEditor
         readonly IFileSaveService _fileSaveService;
         readonly IStandardDialogs _dialogs;
         readonly LocalizationManager _localization;
+        readonly ILogger _logger = Logging.Create<PortraitSettingsViewModel>();
+        readonly SceneObjectViewModel _preview;
+        bool _isUnitsFile;
 
         [ObservableProperty] PortraitSettingsFile? _document;
         [ObservableProperty] string _filter = "";
         [ObservableProperty] PortraitEntry? _selectedEntry;
         [ObservableProperty] PortraitVariant? _selectedVariant;
+        [ObservableProperty] ImageSource? _portraitImage;
+        [ObservableProperty] ImageSource? _mask1Image;
+        [ObservableProperty] ImageSource? _mask2Image;
+        [ObservableProperty] ImageSource? _mask3Image;
+        [ObservableProperty] string _previewStatus = "";
+        [ObservableProperty] string _checkFilesResult = "";
+
+        public ObservableCollection<string> Problems { get; } = [];
 
         public ObservableCollection<PortraitEntry> FilteredEntries { get; } = [];
         public PackFile? CurrentFile { get; private set; }
@@ -55,6 +73,9 @@ namespace Editors.PortraitSettingsEditor
             _dialogs = dialogs;
             _localization = localization;
             DisplayName = localization.Get(EditorNames.LanguageKey(PortraitSettingsEditorPlugin.PortraitSettingsEditor));
+
+            _preview = _sceneObjectViewModelBuilder.CreateAsset("PortraitPreview", true, "Model", Microsoft.Xna.Framework.Color.Black, null);
+            SceneObjects.Add(_preview);
         }
 
         public void LoadFile(PackFile file)
@@ -73,6 +94,9 @@ namespace Editors.PortraitSettingsEditor
             Document = document;
             Watch(document);
             CurrentFile = file;
+            _isUnitsFile = IsUnitsFile(file);
+            Problems.Clear();
+            CheckFilesResult = "";
             DisplayName = file.Name;
             HasUnsavedChanges = false;
             RefreshEntries();
@@ -186,6 +210,120 @@ namespace Editors.PortraitSettingsEditor
                 CloneEntry(answer.Text);
         }
 
+        [RelayCommand]
+        public void CheckFiles()
+        {
+            Problems.Clear();
+            foreach (var entry in Document?.Entries ?? [])
+            {
+                foreach (var variant in entry.Variants)
+                {
+                    foreach (var path in MissingFiles(variant))
+                        Problems.Add($"{entry.ArtSetId} / {variant.Name}: {path} not found");
+                }
+            }
+
+            CheckFilesResult = Problems.Count == 0 ? "Every model and picture was found." : Problems.Count == 1 ? "1 file was not found." : $"{Problems.Count} files were not found.";
+        }
+
+        static string ModelPath(PortraitVariant variant) => $"variantmeshes/variantmeshdefinitions/{variant.Name}.variantmeshdefinition";
+
+        string PicturePath(string path)
+        {
+            const string portholes = "ui/portraits/portholes/";
+            var forward = path.Replace('\\', '/');
+            return _isUnitsFile && forward.StartsWith(portholes, StringComparison.OrdinalIgnoreCase) ? "ui/portraits/units/" + forward[portholes.Length..] : forward;
+        }
+
+        IEnumerable<string> MissingFiles(PortraitVariant variant)
+        {
+            if (_packFileService.FindFile(ModelPath(variant)) == null)
+                yield return ModelPath(variant);
+            foreach (var path in new[] { variant.Png, variant.Mask1, variant.Mask2, variant.Mask3 })
+            {
+                if (path.Length > 0 && _packFileService.FindFile(PicturePath(path)) == null)
+                    yield return PicturePath(path);
+            }
+        }
+
+        bool IsUnitsFile(PackFile file)
+        {
+            try
+            {
+                return _packFileService.GetFullPath(file).Replace('\\', '/').StartsWith("ui/portraits/units/", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        void ShowPreview(PortraitVariant? variant)
+        {
+            PortraitImage = LoadPackImage(variant?.Png);
+            Mask1Image = LoadPackImage(variant?.Mask1);
+            Mask2Image = LoadPackImage(variant?.Mask2);
+            Mask3Image = LoadPackImage(variant?.Mask3);
+            SceneObjectEditor.RemoveMesh(_preview.Data);
+
+            if (variant == null)
+            {
+                PreviewStatus = "";
+                return;
+            }
+
+            var lines = MissingFiles(variant).Select(x => $"{x} not found").ToList();
+            var definition = _packFileService.FindFile(ModelPath(variant));
+            if (definition != null)
+            {
+                try
+                {
+                    SceneObjectEditor.SetMesh(_preview.Data, definition);
+                    var meshes = _preview.Data.ModelNode == null ? [] : SceneNodeHelper.GetChildrenOfType<Rmv2MeshNode>(_preview.Data.ModelNode);
+                    if (meshes.Count == 0)
+                        lines.Insert(0, $"{ModelPath(variant)} loaded, but no meshes were drawn. Its .wsmodel or .rigid_model_v2 files may be missing from the loaded packs.");
+                    else
+                        FocusService.FocusObjects(meshes.Cast<ISelectable>().ToList());
+                }
+                catch (Exception e)
+                {
+                    _logger.Warning(e, "Failed to load the portrait preview model {Path}", ModelPath(variant));
+                    SceneObjectEditor.RemoveMesh(_preview.Data);
+                    lines.Insert(0, $"{ModelPath(variant)} could not be loaded: {e.Message}");
+                }
+            }
+
+            PreviewStatus = string.Join(Environment.NewLine, lines);
+        }
+
+        ImageSource? LoadPackImage(string? path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return null;
+
+            path = PicturePath(path);
+            try
+            {
+                var file = _packFileService.FindFile(path);
+                if (file == null)
+                    return null;
+
+                using var stream = new MemoryStream(file.DataSource.ReadData());
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.StreamSource = stream;
+                image.EndInit();
+                image.Freeze();
+                return image;
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning(ex, "Failed to load portrait picture {Path}", path);
+                return null;
+            }
+        }
+
         static string? FindIdProblem(PortraitSettingsFile document)
         {
             var seen = new HashSet<string>();
@@ -206,6 +344,8 @@ namespace Editors.PortraitSettingsEditor
         }
 
         partial void OnFilterChanged(string value) => RefreshEntries();
+
+        partial void OnSelectedVariantChanged(PortraitVariant? value) => ShowPreview(value);
 
         partial void OnSelectedEntryChanged(PortraitEntry? value)
         {

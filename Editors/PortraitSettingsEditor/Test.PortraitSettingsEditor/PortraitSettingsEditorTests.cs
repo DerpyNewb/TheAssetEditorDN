@@ -628,5 +628,160 @@ namespace Test.PortraitSettingsEditor
 
             Assert.That(editor.Save(), Is.True);
         }
+
+        const string Overseer = "wh3_dlc23_art_set_chd_overseer_01";
+        const string VanillaPortholes = @"ui\portraits\portholes\portrait_settings__.bin";
+        const string VanillaUnits = @"ui\portraits\units\portrait_settings__.bin";
+        const string MissingModel = "variantmeshes/variantmeshdefinitions/no_such_model.variantmeshdefinition";
+
+        static AssetEditorTestRunner BootWithGame(params string[] packs)
+        {
+            _ = VanillaPacks.DataFolder;
+            var runner = Boot();
+            runner.CreateCaContainer();
+            VanillaPacks.AddTo(runner, packs.Length == 0 ? ["ui.pack", "variants.pack", "variants2.pack"] : packs);
+            return runner;
+        }
+
+        static PortraitSettingsViewModel OpenVanilla(AssetEditorTestRunner runner, string path) =>
+            runner.CommandFactory.Create<OpenEditorCommand>().Execute<PortraitSettingsViewModel>(runner.PackFileService.FindFile(path)!);
+
+        static void SelectOverseer(PortraitSettingsViewModel editor) => editor.SelectedEntry = editor.Document!.Entries.First(x => x.ArtSetId == Overseer);
+
+        static string OverseerModel(AssetEditorTestRunner runner) =>
+            PortraitSettingsFile.Parse(runner.PackFileService.FindFile(VanillaPortholes)!.DataSource.ReadData()).Entries.First(x => x.ArtSetId == Overseer).Variants[0].Name;
+
+        static PortraitSettingsFile ModelOnlyDocument(params string[] models)
+        {
+            var document = new PortraitSettingsFile();
+            for (var i = 0; i < models.Length; i++)
+            {
+                var entry = new PortraitEntry { ArtSetId = $"test_art_set_{i}" };
+                entry.Variants.Add(new PortraitVariant { Name = models[i] });
+                document.Entries.Add(entry);
+            }
+            return document;
+        }
+
+        static List<GameWorld.Core.SceneNodes.Rmv2MeshNode> PreviewMeshes(PortraitSettingsViewModel editor)
+        {
+            var model = editor.SceneObjects.Single().Data.ModelNode;
+            return model == null ? [] : GameWorld.Core.SceneNodes.SceneNodeHelper.GetChildrenOfType<GameWorld.Core.SceneNodes.Rmv2MeshNode>(model);
+        }
+
+        static System.Windows.Media.Imaging.BitmapSource Bitmap(System.Windows.Media.ImageSource? image) => (System.Windows.Media.Imaging.BitmapSource)image!;
+
+        [Test]
+        public void SelectOverseerVariant_LoadsModelAndPictures()
+        {
+            using var runner = BootWithGame();
+            var editor = OpenVanilla(runner, VanillaPortholes);
+
+            SelectOverseer(editor);
+
+            Assert.That(PreviewMeshes(editor), Is.Not.Empty);
+            Assert.That(editor.PortraitImage, Is.Not.Null);
+            Assert.That(editor.Mask1Image, Is.Not.Null);
+            Assert.That(editor.Mask2Image, Is.Not.Null);
+            Assert.That(Bitmap(editor.PortraitImage).PixelWidth, Is.EqualTo(300));
+            Assert.That(editor.PreviewStatus, Is.Empty);
+        }
+
+        [Test]
+        public void UnitsFile_PreviewsTheUnitsPicture()
+        {
+            using var runner = BootWithGame();
+            var editor = OpenVanilla(runner, VanillaUnits);
+
+            SelectOverseer(editor);
+
+            Assert.That((Bitmap(editor.PortraitImage).PixelWidth, Bitmap(editor.PortraitImage).PixelHeight), Is.EqualTo((60, 134)));
+            Assert.That(editor.PreviewStatus, Is.Empty);
+        }
+
+        [Test]
+        public void SelectVariantWithMissingMeshes_SaysNoMeshes()
+        {
+            using var runner = BootWithGame("ui.pack", "variants.pack");
+            var editor = OpenVanilla(runner, VanillaPortholes);
+
+            SelectOverseer(editor);
+
+            Assert.That(PreviewMeshes(editor), Is.Empty);
+            Assert.That(editor.PreviewStatus, Does.Contain("no meshes were drawn"));
+            Assert.That(editor.PreviewStatus, Does.Contain($"variantmeshes/variantmeshdefinitions/{editor.SelectedVariant!.Name}.variantmeshdefinition"));
+        }
+
+        [Test]
+        public void SelectVariantWithMissingModel_ClearsModelAndSaysSo()
+        {
+            using var runner = BootWithGame();
+            var editor = OpenInPack(runner, ModelOnlyDocument(OverseerModel(runner), "no_such_model"));
+            editor.SelectedEntry = editor.Document!.Entries[0];
+            Assert.That(PreviewMeshes(editor), Is.Not.Empty);
+
+            editor.SelectedEntry = editor.Document.Entries[1];
+
+            Assert.That(editor.SceneObjects.Single().Data.ModelNode, Is.Null);
+            Assert.That(editor.PreviewStatus, Does.Contain(MissingModel));
+        }
+
+        [Test]
+        public void CheckFiles_ReportsOnlyTheMissing()
+        {
+            using var runner = BootWithGame();
+            var editor = OpenInPack(runner, ModelOnlyDocument(OverseerModel(runner), "no_such_model"));
+
+            editor.CheckFiles();
+
+            Assert.That(editor.Problems, Has.Count.EqualTo(1));
+            Assert.That(editor.Problems[0], Does.Contain(MissingModel));
+            Assert.That(editor.Problems[0], Does.StartWith("test_art_set_1 / no_such_model: "));
+        }
+
+        [Test, Apartment(ApartmentState.STA)]
+        public void View_CheckFilesAndStatusStayOutsideTheScrollingDetails()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            editor.SelectedEntry = editor.Document!.Entries[0];
+            var view = new PortraitSettingsView { DataContext = editor };
+            view.Measure(new Size(400, 700));
+            view.Arrange(new Rect(0, 0, 400, 700));
+            view.UpdateLayout();
+
+            Assert.That(view.CheckFilesButton.IsDescendantOf(view.DetailsScroller), Is.False);
+            Assert.That(view.StatusText.IsDescendantOf(view.DetailsScroller), Is.False);
+            Assert.That(view.ProblemList.IsDescendantOf(view.DetailsScroller), Is.False);
+            Assert.That(view.CheckFilesButton.TranslatePoint(new Point(0, view.CheckFilesButton.ActualHeight), view).Y, Is.InRange(1, 700));
+        }
+
+        [Test, Apartment(ApartmentState.STA)]
+        public void View_WheelOverTheVariantGridScrollsTheDetails()
+        {
+            using var runner = Boot();
+            var document = TwoEntryDocument();
+            for (var i = 0; i < 40; i++)
+                document.Entries[0].Variants.Add(Variant($"karl_extra_{i}"));
+            var editor = OpenInPack(runner, document);
+            var view = new PortraitSettingsView { DataContext = editor };
+            var window = new Window { Width = 400, Height = 700, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Content = view };
+            try
+            {
+                window.Show();
+                editor.SelectedEntry = editor.Document!.Entries[0];
+                Pump();
+                Assert.That(view.DetailsScroller.ScrollableHeight, Is.GreaterThan(0));
+
+                view.VariantGrid.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+                Pump();
+
+                Assert.That(view.DetailsScroller.VerticalOffset, Is.GreaterThan(0));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
     }
 }

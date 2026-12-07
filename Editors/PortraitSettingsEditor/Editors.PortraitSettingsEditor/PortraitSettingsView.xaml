@@ -44,7 +44,8 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*" MinHeight="70"/>
-                <RowDefinition Height="2*"/>
+                <RowDefinition Height="2*" MinHeight="120"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0">
@@ -55,7 +56,7 @@
             <TextBlock Grid.Row="1" Text="{loc:Loc PortraitSettings.Entries}" Margin="0,8,0,2"/>
             <ListBox x:Name="EntryList" Grid.Row="2" ItemsSource="{Binding FilteredEntries}" SelectedItem="{Binding SelectedEntry}" DisplayMemberPath="ArtSetId"/>
 
-            <ScrollViewer Grid.Row="3" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+            <ScrollViewer x:Name="DetailsScroller" Grid.Row="3" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           Visibility="{Binding SelectedEntry, Converter={StaticResource NullVisibility}}">
                 <StackPanel>
                     <TextBlock Text="{loc:Loc PortraitSettings.ArtSetId}" Margin="0,0,0,2"/>
@@ -80,7 +81,7 @@
                     <DataGrid x:Name="VariantGrid" ItemsSource="{Binding SelectedEntry.Variants}" SelectedItem="{Binding SelectedVariant}"
                               AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False"
                               SelectionMode="Single" GridLinesVisibility="None" HeadersVisibility="Column"
-                              ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                              ScrollViewer.VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="OnVariantGridWheel">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="{loc:Loc PortraitSettings.Column.Name}" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="170"/>
                             <DataGridTextColumn Header="{loc:Loc PortraitSettings.Column.Png}" Binding="{Binding Png, UpdateSourceTrigger=PropertyChanged}" Width="260"/>
@@ -89,8 +90,48 @@
                             <DataGridTextColumn Header="{loc:Loc PortraitSettings.Column.Mask3}" Binding="{Binding Mask3, UpdateSourceTrigger=PropertyChanged}" Width="260"/>
                         </DataGrid.Columns>
                     </DataGrid>
+
+                    <WrapPanel Margin="0,6,0,0">
+                        <StackPanel Margin="0,4,8,0" Visibility="{Binding PortraitImage, Converter={StaticResource NullVisibility}}">
+                            <TextBlock Text="{loc:Loc PortraitSettings.Column.Png}" Margin="0,0,0,2"/>
+                            <Image Source="{Binding PortraitImage}" MaxWidth="300" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,4,8,0" Visibility="{Binding Mask1Image, Converter={StaticResource NullVisibility}}">
+                            <TextBlock Text="{loc:Loc PortraitSettings.Column.Mask1}" Margin="0,0,0,2"/>
+                            <Image Source="{Binding Mask1Image}" MaxWidth="300" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,4,8,0" Visibility="{Binding Mask2Image, Converter={StaticResource NullVisibility}}">
+                            <TextBlock Text="{loc:Loc PortraitSettings.Column.Mask2}" Margin="0,0,0,2"/>
+                            <Image Source="{Binding Mask2Image}" MaxWidth="300" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,4,8,0" Visibility="{Binding Mask3Image, Converter={StaticResource NullVisibility}}">
+                            <TextBlock Text="{loc:Loc PortraitSettings.Column.Mask3}" Margin="0,0,0,2"/>
+                            <Image Source="{Binding Mask3Image}" MaxWidth="300" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </WrapPanel>
                 </StackPanel>
             </ScrollViewer>
+
+            <StackPanel Grid.Row="4" Margin="0,8,0,0">
+                <TextBlock x:Name="StatusText" Text="{Binding PreviewStatus}" TextWrapping="Wrap"/>
+                <DockPanel Margin="0,4,0,0">
+                    <Button x:Name="CheckFilesButton" DockPanel.Dock="Left" Content="{loc:Loc PortraitSettings.CheckFiles}" Command="{Binding CheckFilesCommand}"
+                            ToolTip="{loc:Loc PortraitSettings.CheckFiles.ToolTip}" Padding="10,2" Margin="0,0,8,0"/>
+                    <TextBlock Text="{Binding CheckFilesResult}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+                <ListBox x:Name="ProblemList" ItemsSource="{Binding Problems}" MaxHeight="120" Margin="0,4,0,0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                    <ListBox.Style>
+                        <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                            <Style.Triggers>
+                                <Trigger Property="HasItems" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListBox.Style>
+                </ListBox>
+            </StackPanel>
         </Grid>
     </Border>
 </UserControl>

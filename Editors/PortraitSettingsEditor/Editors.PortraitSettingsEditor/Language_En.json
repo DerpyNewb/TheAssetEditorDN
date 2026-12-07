@@ -17,5 +17,7 @@
   "PortraitSettings.Column.Png": "PNG",
   "PortraitSettings.Column.Mask1": "Mask 1",
   "PortraitSettings.Column.Mask2": "Mask 2",
-  "PortraitSettings.Column.Mask3": "Mask 3"
+  "PortraitSettings.Column.Mask3": "Mask 3",
+  "PortraitSettings.CheckFiles": "Check files",
+  "PortraitSettings.CheckFiles.ToolTip": "Lists every variant whose model, picture or mask is not in the loaded packs."
 }
