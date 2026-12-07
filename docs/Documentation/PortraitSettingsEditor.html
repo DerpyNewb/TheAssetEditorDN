@@ -26,7 +26,7 @@
 
     <p>
         The files are <code>ui/portraits/portholes/portrait_settings_*.bin</code> and <code>ui/portraits/units/portrait_settings_*.bin</code>.
-        CA's own include <code>portrait_settings__.bin</code> and <code>portrait_settings__3.bin</code> in each folder, in CA's <code>ui</code> packs.
+        CA's own files include <code>portrait_settings__.bin</code> and <code>portrait_settings__3.bin</code> in each folder, inside CA's <code>ui</code> packs.
         A file is a list of entries, and each entry is keyed by an <code>art_set_id</code>, the same key as in the <code>campaign_character_art_sets</code> table.
         An entry holds:
     </p>
@@ -39,8 +39,8 @@
     </ul>
 
     <p>
-        The folder the file sits in decides which picture the game draws, whatever the paths inside say. CA ships the same bytes in both folders, and the paths inside
-        always start with <code>UI/Portraits/Portholes/</code>. The editor follows the folder: when the open file is in <code>ui/portraits/units/</code>,
+        The folder the file sits in decides which picture the game draws, whatever the paths inside say. CA's <code>portrait_settings__.bin</code> and <code>portrait_settings__3.bin</code> are byte for byte the same
+        in both folders, and the paths inside always start with <code>UI/Portraits/Portholes/</code>. The editor follows the folder: when the open file is in <code>ui/portraits/units/</code>,
         it looks for its pictures under <code>ui/portraits/units/</code> instead of <code>ui/portraits/portholes/</code>.
     </p>
 
@@ -55,7 +55,7 @@
     <h2 id="opening">Opening a file</h2>
 
     <p>
-        Load the game's packs first, so the editor can find the models and pictures an entry names, and have an editable pack if you mean to save.
+        Load the game's packs first, so the editor can find the models and pictures an entry names, and have an active project if you mean to save.
         <a href="PackFileHandling.html">PackFile Handling</a> covers both.
     </p>
 
@@ -65,6 +65,13 @@
         right-click it in the pack explorer and pick "Copy to active project", rename the copy to something of your own such as <code>portrait_settings_mymod.bin</code>,
         and open the copy.
     </p>
+
+    <div class="warning">
+        The copy keeps every entry that CA's file holds, and CA's portholes file has 1,402 of them, so your new entry sits among all of those.
+        Nobody has measured how the game combines two portrait settings files that list the same art set id, so the editor can't tell you which file wins.
+        To sidestep the question, ship a file that holds only your own entries. After you copy and rename the file, delete the entries that aren't yours before you save.
+        Delete removes one entry at a time, and there is no bulk delete.
+    </div>
 
     <h2 id="layout">Finding your way round</h2>
 
@@ -98,6 +105,7 @@
     </p>
 
     <p>
+        A camera number is stored when you leave its box or save, so you can type a decimal such as 0.03 without the box rewriting it as you go.
         The Bone box is the bone the camera attaches to. It is empty on almost every entry in CA's files.
     </p>
 
@@ -106,12 +114,14 @@
     <p>
         Selecting an entry selects its first variant. Selecting a variant draws its model in the 3D view and its pictures in the panel.
         The editor takes the variant's Name as the name of a variant mesh definition and loads
-        <code>variantmeshes/variantmeshdefinitions/&lt;Name&gt;.variantmeshdefinition</code>. The preview refreshes when you select a variant, not while you type in a cell,
-        so after you edit a name or a path, select another row and then the one you edited.
+        <code>variantmeshes/variantmeshdefinitions/&lt;Name&gt;.variantmeshdefinition</code>.
+        The preview follows your edits to the selected variant as you type in its cells. Changing a PNG or mask path redraws the pictures and updates the status line,
+        and changing the Name loads the model for the new name. Editing a variant you haven't selected changes nothing on screen until you select it.
     </p>
 
     <p>
         A picture shows only if its path is filled in and the file is in the loaded packs, so Mask 3 appears only when the variant has one.
+        If a picture is in the loaded packs but can't be read as an image, the status line says it could not be decoded.
         If the status line says a definition "loaded, but no meshes were drawn", the definition is there but the models it lists are not in the loaded packs.
     </p>
 
@@ -129,34 +139,36 @@
     </p>
 
     <div class="note">
-        Even with every CA pack loaded, CA's own files report missing models and pictures. The units file reports over a hundred masks.
+        Even with every CA pack loaded, CA's own files report missing models and pictures. The units file reports over a hundred missing masks.
         So treat a report as a list to read, not as proof that something is broken. Look at the lines for the art sets you changed.
     </div>
 
     <h2 id="saving">Saving</h2>
 
     <p>
-        Press Ctrl+S (or whatever the Save hotkey is set to in Settings). The editor writes the file to its own path in your editable pack.
+        Press Ctrl+S (or whatever the Save hotkey is set to in Settings). The editor writes the file to its own path in your active project.
+        Save doesn't write the pack to disk. Edits stay in AssetEditor until you save the project itself, with File &rarr; Save active projects
+        (or Save active pack or project, if you edit <code>.pack</code> files directly). <a href="PackFileHandling.html">PackFile Handling</a> covers both.
         There is no Save As, so to write a file under a new name, copy and rename it in the pack explorer first, as described under <a href="#opening">Opening a file</a>.
         Closing the editor with unsaved changes asks first. There is no undo, so to go back to what is saved, close the editor without saving and open the file again.
     </p>
 
     <div class="warning">
-        If you opened one of CA's files and press Save, your pack gets a copy of CA's file at CA's path. The game then uses your copy and ignores CA's,
-        and so does every other mod that ships a file at that path, so only one of them wins.
-        Copy the file and rename it before you edit it, so that your pack adds a file of its own.
+        If you open one of CA's files and press Save, your project gets a copy of CA's file at CA's own path. Your copy replaces CA's file at that path,
+        and any other mod that ships a file at the same path conflicts with yours.
+        Copy the file and rename it before you edit it, so that your project adds a file of its own.
     </div>
 
     <p>
-        The editor refuses to save, and says why, when two entries have the same art set id, when an id is empty, or when any text in the file is not plain ASCII.
+        The editor refuses to save, and says why, when two entries have the same art set id, when an id is empty or starts or ends with a space, or when any text in the file is not plain ASCII.
         The game's files hold ASCII only. Nothing is written when it refuses.
     </p>
 
     <p>
         The editor writes back what it read, apart from your changes. CA's four <code>portrait_settings__</code> and <code>portrait_settings__3</code> files come out byte for byte the same
         when you open and save them without editing.
-        The editor works on one file at a time. CA keeps the same entries in the <code>portholes</code> and <code>units</code> folders, so if you change a file in one
-        and want the other to match, open the other file and make the same change there.
+        The editor works on one file at a time. CA's <code>portrait_settings__.bin</code> and <code>portrait_settings__3.bin</code> are identical in the <code>portholes</code>
+        and <code>units</code> folders, so if you change a file in one folder and want the other to match, open the other file and make the same change there.
     </p>
 
 </body>
