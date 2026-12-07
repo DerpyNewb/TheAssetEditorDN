@@ -783,5 +783,31 @@ namespace Test.PortraitSettingsEditor
                 window.Close();
             }
         }
+
+        [Test, Apartment(ApartmentState.STA)]
+        public void View_LongStatusIsCappedAndScrollsOnItsOwn_SoCheckFilesStaysInView()
+        {
+            using var runner = Boot();
+            var document = TwoEntryDocument();
+            document.Entries[0].Variants[0] = Variant("a_variant_whose_model_and_pictures_are_in_no_loaded_pack_at_all");
+            var editor = OpenInPack(runner, document);
+            var view = new PortraitSettingsView { DataContext = editor };
+            var window = new Window { Width = 400, Height = 700, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Content = view };
+            try
+            {
+                window.Show();
+                editor.SelectedEntry = editor.Document!.Entries[0];
+                Pump();
+                Assert.That(editor.PreviewStatus.Split(Environment.NewLine), Has.Length.EqualTo(5));
+
+                Assert.That(view.StatusScroller.ActualHeight, Is.LessThanOrEqualTo(96));
+                Assert.That(view.StatusScroller.ScrollableHeight, Is.GreaterThan(0));
+                Assert.That(view.CheckFilesButton.TranslatePoint(new Point(0, view.CheckFilesButton.ActualHeight), view).Y, Is.InRange(1, 700));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
     }
 }

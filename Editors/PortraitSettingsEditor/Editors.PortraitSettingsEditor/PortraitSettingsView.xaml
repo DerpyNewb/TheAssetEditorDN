@@ -113,7 +113,9 @@
             </ScrollViewer>
 
             <StackPanel Grid.Row="4" Margin="0,8,0,0">
-                <TextBlock x:Name="StatusText" Text="{Binding PreviewStatus}" TextWrapping="Wrap"/>
+                <ScrollViewer x:Name="StatusScroller" MaxHeight="96" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <TextBlock x:Name="StatusText" Text="{Binding PreviewStatus}" TextWrapping="Wrap"/>
+                </ScrollViewer>
                 <DockPanel Margin="0,4,0,0">
                     <Button x:Name="CheckFilesButton" DockPanel.Dock="Left" Content="{loc:Loc PortraitSettings.CheckFiles}" Command="{Binding CheckFilesCommand}"
                             ToolTip="{loc:Loc PortraitSettings.CheckFiles.ToolTip}" Padding="10,2" Margin="0,0,8,0"/>
