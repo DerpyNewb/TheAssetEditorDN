@@ -1,6 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using AssetEditor.Views;
 using Editors.PortraitSettingsEditor;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -75,6 +80,18 @@ namespace Test.PortraitSettingsEditor
             runner.Dialogs.Setup(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((message, _) => said.Add(message));
             return said;
         }
+
+        static byte[] PngBytes()
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(2, 2, 96, 96, PixelFormats.Bgra32, null, new byte[16], 8)));
+            using var stream = new MemoryStream();
+            encoder.Save(stream);
+            return stream.ToArray();
+        }
+
+        static void AddPicture(AssetEditorTestRunner runner, string name, byte[] bytes) =>
+            runner.PackFileService.AddFilesToPack(runner.PackFileService.GetEditablePack()!, [new NewPackFileEntry(@"ui\portraits\portholes", PackFile.CreateFromBytes(name, bytes))]);
 
         static string Describe(PortraitCamera? camera) => camera == null ? "none" : $"{camera.Value1},{camera.Value2},{camera.Value3},{camera.Value4},{camera.Value5},{camera.Bone}";
 
@@ -291,6 +308,90 @@ namespace Test.PortraitSettingsEditor
             }
         }
 
+        static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                yield return child;
+                foreach (var nested in Descendants(child))
+                    yield return nested;
+            }
+        }
+
+        static TextBox BoxBoundTo(PortraitSettingsView view, string path) =>
+            Descendants(view).OfType<TextBox>().First(x => BindingOperations.GetBindingExpression(x, TextBox.TextProperty)?.ParentBinding.Path.Path == path);
+
+        static void TypeInto(TextBox box, string text)
+        {
+            foreach (var character in text)
+                TextCompositionManager.StartComposition(new TextComposition(InputManager.Current, box, character.ToString()));
+        }
+
+        [TestCase("0.5", 0.5f)]
+        [TestCase("0.03", 0.03f)]
+        [TestCase("12.25", 12.25f)]
+        [Apartment(ApartmentState.STA)]
+        public void View_TypingADecimalIntoACameraBoxKeepsEveryKeystroke_AndLeavingTheBoxStoresIt(string typed, float expected)
+        {
+            using var runner = Boot();
+            var editor = (PortraitSettingsViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(PortraitSettingsEditorPlugin.PortraitSettingsEditor);
+            editor.LoadFile(TwoEntryFile());
+            var view = new PortraitSettingsView { DataContext = editor };
+            var window = new Window { Width = 800, Height = 700, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Content = view };
+            try
+            {
+                window.Show();
+                editor.SelectedEntry = editor.FilteredEntries[0];
+                Pump();
+                var box = BoxBoundTo(view, "Value1");
+                box.Focus();
+                box.SelectAll();
+
+                TypeInto(box, typed);
+
+                Assert.That(box.Text, Is.EqualTo(typed));
+
+                Keyboard.Focus(view.FilterBox);
+                Pump();
+
+                Assert.That(editor.SelectedEntry!.Body.Value1, Is.EqualTo(expected));
+                Assert.That(box.Text, Is.EqualTo(typed));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
+        [Test, Apartment(ApartmentState.STA)]
+        public void View_SavingByKeyWhileTheCursorIsInACameraBoxWritesWhatWasTyped()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            var view = new PortraitSettingsView { DataContext = editor };
+            var window = new Window { Width = 800, Height = 700, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Content = view };
+            try
+            {
+                window.Show();
+                editor.SelectedEntry = editor.FilteredEntries[0];
+                Pump();
+                var box = BoxBoundTo(view, "Value1");
+                box.Focus();
+                box.SelectAll();
+                TypeInto(box, "0.03");
+
+                MainWindow.CommitTypedText(box);
+
+                Assert.That(editor.Save(), Is.True);
+                Assert.That(SavedDocument(runner).Entries[0].Body.Value1, Is.EqualTo(0.03f));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
         static void Pump()
         {
             var frame = new DispatcherFrame();
@@ -371,6 +472,27 @@ namespace Test.PortraitSettingsEditor
             edit(editor);
 
             Assert.That(editor.HasUnsavedChanges, Is.True);
+        }
+
+        [Test]
+        public void HasUnsavedChanges_NotifiesWhenAnEditSetsIt_AndWhenSaveClearsIt()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            var seen = new List<bool>();
+            editor.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(PortraitSettingsViewModel.HasUnsavedChanges))
+                    seen.Add(editor.HasUnsavedChanges);
+            };
+
+            editor.Document!.Entries[0].Variants[0].Png = "ui/portraits/portholes/changed.png";
+
+            Assert.That(seen, Is.EqualTo(new[] { true }));
+
+            Assert.That(editor.Save(), Is.True);
+
+            Assert.That(seen, Is.EqualTo(new[] { true, false }));
         }
 
         [Test]
@@ -629,6 +751,92 @@ namespace Test.PortraitSettingsEditor
             Assert.That(editor.Save(), Is.True);
         }
 
+        [TestCase(" wh_main_art_set_emp_karl_franz_01")]
+        [TestCase("wh_main_art_set_emp_karl_franz_01 ")]
+        [TestCase("\twh_main_art_set_emp_karl_franz_01")]
+        public void Save_IdWithBlankCharactersAtAnEnd_RefusesAndNamesIt(string id)
+        {
+            using var runner = Boot();
+            var said = CaptureMessages(runner);
+            var editor = OpenInPack(runner);
+            var before = BytesInPack(runner);
+
+            editor.Document!.Entries[0].ArtSetId = id;
+
+            Assert.That(editor.Save(), Is.False);
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+            Assert.That(BytesInPack(runner), Is.EqualTo(before));
+            Assert.That(said, Has.Count.EqualTo(1));
+            Assert.That(said[0], Does.Contain($"'{id}'"));
+
+            editor.Document.Entries[0].ArtSetId = id.Trim();
+
+            Assert.That(editor.Save(), Is.True);
+        }
+
+        [Test]
+        public void EditingThePicturesOfTheSelectedVariant_RefreshesThePreview_ButEditingAnotherVariantDoesNot()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            AddPicture(runner, "fresh.png", PngBytes());
+            var karl = editor.Document!.Entries[0];
+            editor.SelectedEntry = karl;
+            Assert.That(editor.SelectedVariant, Is.SameAs(karl.Variants[0]));
+            Assert.That(editor.PortraitImage, Is.Null);
+            Assert.That(editor.Mask1Image, Is.Null);
+            Assert.That(editor.PreviewStatus, Does.Contain("ui/portraits/portholes/karl_a.png not found"));
+
+            karl.Variants[0].Png = "ui/portraits/portholes/fresh.png";
+
+            Assert.That(editor.PortraitImage, Is.Not.Null);
+            Assert.That(editor.PreviewStatus, Does.Not.Contain("karl_a.png"));
+            Assert.That(editor.PreviewStatus, Does.Contain("karl_a_mask1.png not found"));
+
+            karl.Variants[0].Mask1 = "ui/portraits/portholes/fresh.png";
+
+            Assert.That(editor.Mask1Image, Is.Not.Null);
+            Assert.That(editor.PreviewStatus, Does.Not.Contain("karl_a_mask1.png"));
+
+            karl.Variants[0].Name = "renamed_model";
+
+            Assert.That(editor.PreviewStatus, Does.Contain("variantmeshes/variantmeshdefinitions/renamed_model.variantmeshdefinition not found"));
+
+            var pictureChanges = new List<string?>();
+            editor.PropertyChanged += (_, e) => pictureChanges.Add(e.PropertyName);
+
+            karl.Variants[1].Png = "ui/portraits/portholes/fresh.png";
+            karl.Body.Value1 = 42;
+
+            Assert.That(pictureChanges, Does.Not.Contain(nameof(PortraitSettingsViewModel.PortraitImage)));
+            Assert.That(pictureChanges, Does.Not.Contain(nameof(PortraitSettingsViewModel.PreviewStatus)));
+        }
+
+        [Test]
+        public void SelectedVariantWhosePictureCannotBeDecoded_SaysSoInTheStatus()
+        {
+            using var runner = Boot();
+            var editor = OpenInPack(runner);
+            AddPicture(runner, "broken.png", [1, 2, 3, 4]);
+            AddPicture(runner, "fine.png", PngBytes());
+            var karl = editor.Document!.Entries[0];
+            karl.Variants[0].Png = "ui/portraits/portholes/broken.png";
+            karl.Variants[0].Mask1 = "ui/portraits/portholes/fine.png";
+
+            editor.SelectedEntry = karl;
+
+            Assert.That(editor.PortraitImage, Is.Null);
+            Assert.That(editor.Mask1Image, Is.Not.Null);
+            Assert.That(editor.PreviewStatus, Does.Contain("ui/portraits/portholes/broken.png could not be decoded as a picture"));
+            Assert.That(editor.PreviewStatus, Does.Not.Contain("fine.png"));
+            Assert.That(editor.PreviewStatus, Does.Not.Contain("broken.png not found"));
+
+            karl.Variants[0].Png = "ui/portraits/portholes/fine.png";
+
+            Assert.That(editor.PortraitImage, Is.Not.Null);
+            Assert.That(editor.PreviewStatus, Does.Not.Contain("decoded"));
+        }
+
         const string Overseer = "wh3_dlc23_art_set_chd_overseer_01";
         const string VanillaPortholes = @"ui\portraits\portholes\portrait_settings__.bin";
         const string VanillaUnits = @"ui\portraits\units\portrait_settings__.bin";
@@ -724,6 +932,48 @@ namespace Test.PortraitSettingsEditor
 
             Assert.That(editor.SceneObjects.Single().Data.ModelNode, Is.Null);
             Assert.That(editor.PreviewStatus, Does.Contain(MissingModel));
+        }
+
+        [Test]
+        public void EditingTheSelectedVariantsPicture_KeepsTheModelOnScreen_AndRenamingItReloadsIt()
+        {
+            using var runner = BootWithGame();
+            var editor = OpenInPack(runner, ModelOnlyDocument(OverseerModel(runner)));
+            editor.SelectedEntry = editor.Document!.Entries[0];
+            var model = editor.SceneObjects.Single().Data.ModelNode;
+            Assert.That(model, Is.Not.Null);
+            Assert.That(PreviewMeshes(editor), Is.Not.Empty);
+
+            editor.SelectedVariant!.Png = "ui/portraits/portholes/no_such_picture.png";
+
+            Assert.That(editor.SceneObjects.Single().Data.ModelNode, Is.SameAs(model));
+            Assert.That(PreviewMeshes(editor), Is.Not.Empty);
+            Assert.That(editor.PreviewStatus, Does.Contain("no_such_picture.png not found"));
+
+            editor.SelectedVariant.Name = "no_such_model";
+
+            Assert.That(editor.SceneObjects.Single().Data.ModelNode, Is.Null);
+            Assert.That(editor.PreviewStatus, Does.Contain(MissingModel));
+
+            editor.SelectedVariant.Name = OverseerModel(runner);
+
+            Assert.That(PreviewMeshes(editor), Is.Not.Empty);
+            Assert.That(editor.PreviewStatus, Does.Not.Contain(MissingModel));
+        }
+
+        [Test]
+        public void EditingAPicture_KeepsTheNoMeshesNoteForTheModelThatDrewNothing()
+        {
+            using var runner = BootWithGame("ui.pack", "variants.pack");
+            var editor = OpenVanilla(runner, VanillaPortholes);
+            SelectOverseer(editor);
+            Assert.That(editor.PreviewStatus, Does.Contain("no meshes were drawn"));
+            Assert.That(editor.Mask2Image, Is.Not.Null);
+
+            editor.SelectedVariant!.Mask2 = "";
+
+            Assert.That(editor.Mask2Image, Is.Null);
+            Assert.That(editor.PreviewStatus, Does.Contain("no meshes were drawn"));
         }
 
         [Test]

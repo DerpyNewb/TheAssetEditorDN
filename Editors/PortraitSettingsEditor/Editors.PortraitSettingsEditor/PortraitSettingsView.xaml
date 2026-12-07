@@ -11,23 +11,23 @@
                 <UniformGrid Columns="5">
                     <StackPanel Margin="0,0,3,0">
                         <TextBlock Text="1" HorizontalAlignment="Center"/>
-                        <TextBox Text="{Binding Value1, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Text="{Binding Value1}"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,3,0">
                         <TextBlock Text="2" HorizontalAlignment="Center"/>
-                        <TextBox Text="{Binding Value2, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Text="{Binding Value2}"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,3,0">
                         <TextBlock Text="3" HorizontalAlignment="Center"/>
-                        <TextBox Text="{Binding Value3, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Text="{Binding Value3}"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,3,0">
                         <TextBlock Text="4" HorizontalAlignment="Center"/>
-                        <TextBox Text="{Binding Value4, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Text="{Binding Value4}"/>
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Text="5" HorizontalAlignment="Center"/>
-                        <TextBox Text="{Binding Value5, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Text="{Binding Value5}"/>
                     </StackPanel>
                 </UniformGrid>
                 <DockPanel Margin="0,4,0,0">

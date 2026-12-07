@@ -143,6 +143,15 @@ namespace Test.PortraitSettingsEditor
         }
 
         [Test]
+        public void Parse_TruncatedInsideTheLastNonEmptyString_Throws()
+        {
+            var data = BareVariants();
+            Assert.That(Encoding.ASCII.GetString(data[^6..]), Is.EqualTo("m3.png"));
+
+            Assert.Throws<InvalidDataException>(() => PortraitSettingsFile.Parse(data[..^1]));
+        }
+
+        [Test]
         public void Parse_UnknownVersion_Throws()
         {
             var data = Build(5, Entry("a", Plain, "", null, ""));
@@ -205,6 +214,7 @@ namespace Test.PortraitSettingsEditor
             VanillaPacks.AddTo(runner, "ui.pack", "ui_3.pack");
 
             var counts = new Dictionary<string, int>();
+            var bytes = new Dictionary<string, byte[]>();
             foreach (var path in new[]
             {
                 @"ui\portraits\portholes\portrait_settings__.bin",
@@ -219,8 +229,12 @@ namespace Test.PortraitSettingsEditor
 
                 var file = PortraitSettingsFile.Parse(data);
                 counts[path] = file.Entries.Count;
+                bytes[path] = data;
                 Assert.That(file.ToBytes(), Is.EqualTo(data), path);
             }
+
+            foreach (var name in new[] { "portrait_settings__.bin", "portrait_settings__3.bin" })
+                Assert.That(bytes[@"ui\portraits\units\" + name], Is.EqualTo(bytes[@"ui\portraits\portholes\" + name]), $"{name} differs between the two folders");
 
             Assert.That(counts[@"ui\portraits\portholes\portrait_settings__.bin"], Is.EqualTo(1402));
             Assert.That(counts[@"ui\portraits\portholes\portrait_settings__3.bin"], Is.EqualTo(209));

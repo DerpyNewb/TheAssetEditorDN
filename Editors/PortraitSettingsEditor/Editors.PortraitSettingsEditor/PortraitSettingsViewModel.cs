@@ -29,6 +29,7 @@ namespace Editors.PortraitSettingsEditor
         readonly ILogger _logger = Logging.Create<PortraitSettingsViewModel>();
         readonly SceneObjectViewModel _preview;
         bool _isUnitsFile;
+        string? _modelNote;
 
         [ObservableProperty] PortraitSettingsFile? _document;
         [ObservableProperty] string _filter = "";
@@ -40,12 +41,12 @@ namespace Editors.PortraitSettingsEditor
         [ObservableProperty] ImageSource? _mask3Image;
         [ObservableProperty] string _previewStatus = "";
         [ObservableProperty] string _checkFilesResult = "";
+        [ObservableProperty] bool _hasUnsavedChanges;
 
         public ObservableCollection<string> Problems { get; } = [];
 
         public ObservableCollection<PortraitEntry> FilteredEntries { get; } = [];
         public PackFile? CurrentFile { get; private set; }
-        public bool HasUnsavedChanges { get; set; }
 
         public bool HasHeadCamera
         {
@@ -258,13 +259,15 @@ namespace Editors.PortraitSettingsEditor
             }
         }
 
-        void ShowPreview(PortraitVariant? variant)
+        void ShowPreview(PortraitVariant? variant, bool reloadModel = true)
         {
-            PortraitImage = LoadPackImage(variant?.Png);
-            Mask1Image = LoadPackImage(variant?.Mask1);
-            Mask2Image = LoadPackImage(variant?.Mask2);
-            Mask3Image = LoadPackImage(variant?.Mask3);
-            SceneObjectEditor.RemoveMesh(_preview.Data);
+            var notes = new List<string>();
+            PortraitImage = LoadPackImage(variant?.Png, notes);
+            Mask1Image = LoadPackImage(variant?.Mask1, notes);
+            Mask2Image = LoadPackImage(variant?.Mask2, notes);
+            Mask3Image = LoadPackImage(variant?.Mask3, notes);
+            if (reloadModel)
+                _modelNote = ShowModel(variant);
 
             if (variant == null)
             {
@@ -273,30 +276,41 @@ namespace Editors.PortraitSettingsEditor
             }
 
             var lines = MissingFiles(variant).Select(x => $"{x} not found").ToList();
-            var definition = _packFileService.FindFile(ModelPath(variant));
-            if (definition != null)
-            {
-                try
-                {
-                    SceneObjectEditor.SetMesh(_preview.Data, definition);
-                    var meshes = _preview.Data.ModelNode == null ? [] : SceneNodeHelper.GetChildrenOfType<Rmv2MeshNode>(_preview.Data.ModelNode);
-                    if (meshes.Count == 0)
-                        lines.Insert(0, $"{ModelPath(variant)} loaded, but no meshes were drawn. Its .wsmodel or .rigid_model_v2 files may be missing from the loaded packs.");
-                    else
-                        FocusService.FocusObjects(meshes.Cast<ISelectable>().ToList());
-                }
-                catch (Exception e)
-                {
-                    _logger.Warning(e, "Failed to load the portrait preview model {Path}", ModelPath(variant));
-                    SceneObjectEditor.RemoveMesh(_preview.Data);
-                    lines.Insert(0, $"{ModelPath(variant)} could not be loaded: {e.Message}");
-                }
-            }
-
+            if (_modelNote != null)
+                lines.Insert(0, _modelNote);
+            lines.AddRange(notes);
             PreviewStatus = string.Join(Environment.NewLine, lines);
         }
 
-        ImageSource? LoadPackImage(string? path)
+        string? ShowModel(PortraitVariant? variant)
+        {
+            SceneObjectEditor.RemoveMesh(_preview.Data);
+            if (variant == null)
+                return null;
+
+            var definition = _packFileService.FindFile(ModelPath(variant));
+            if (definition == null)
+                return null;
+
+            try
+            {
+                SceneObjectEditor.SetMesh(_preview.Data, definition);
+                var meshes = _preview.Data.ModelNode == null ? [] : SceneNodeHelper.GetChildrenOfType<Rmv2MeshNode>(_preview.Data.ModelNode);
+                if (meshes.Count == 0)
+                    return $"{ModelPath(variant)} loaded, but no meshes were drawn. Its .wsmodel or .rigid_model_v2 files may be missing from the loaded packs.";
+
+                FocusService.FocusObjects(meshes.Cast<ISelectable>().ToList());
+                return null;
+            }
+            catch (Exception e)
+            {
+                _logger.Warning(e, "Failed to load the portrait preview model {Path}", ModelPath(variant));
+                SceneObjectEditor.RemoveMesh(_preview.Data);
+                return $"{ModelPath(variant)} could not be loaded: {e.Message}";
+            }
+        }
+
+        ImageSource? LoadPackImage(string? path, List<string> notes)
         {
             if (string.IsNullOrEmpty(path))
                 return null;
@@ -320,6 +334,7 @@ namespace Editors.PortraitSettingsEditor
             catch (Exception ex)
             {
                 _logger.Warning(ex, "Failed to load portrait picture {Path}", path);
+                notes.Add($"{path} could not be decoded as a picture");
                 return null;
             }
         }
@@ -335,6 +350,9 @@ namespace Editors.PortraitSettingsEditor
                     var after = i == 0 ? "the first one" : $"the one after '{document.Entries[i - 1].ArtSetId}'";
                     return $"Entry {i + 1} ({after}) has an empty art set id, so nothing was saved.";
                 }
+
+                if (id != id.Trim())
+                    return $"The art set id '{id}' starts or ends with a blank character, such as a space, so nothing was saved.";
 
                 if (!seen.Add(id))
                     return $"More than one entry has the art set id '{id}', so nothing was saved.";
@@ -395,7 +413,12 @@ namespace Editors.PortraitSettingsEditor
                 variant.PropertyChanged += OnEdited;
         }
 
-        void OnEdited(object? sender, PropertyChangedEventArgs e) => HasUnsavedChanges = true;
+        void OnEdited(object? sender, PropertyChangedEventArgs e)
+        {
+            HasUnsavedChanges = true;
+            if (sender is PortraitVariant variant && ReferenceEquals(variant, SelectedVariant))
+                ShowPreview(variant, e.PropertyName == nameof(PortraitVariant.Name));
+        }
 
         void OnEntryChanged(object? sender, PropertyChangedEventArgs e)
         {
