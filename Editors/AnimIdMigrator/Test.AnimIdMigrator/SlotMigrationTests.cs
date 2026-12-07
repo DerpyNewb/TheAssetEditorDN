@@ -21,12 +21,12 @@ namespace Test.AnimIdMigrator
         const string TablesAnimPack = @"animations\database\battle\bin\animation_tables__.animpack";
 
         static SlotTable Table(params string[] names) => new("test", names.Select((x, i) => (x, i)).ToDictionary(x => x.i, x => x.x));
-        static SlotTable Seven => SlotTables.OldTables.Single(x => x.DisplayName == "7.0 table (RPFM)");
+        internal static SlotTable Seven => SlotTables.OldTables.Single(x => x.DisplayName == "7.0 table (RPFM)");
         static SlotTable Four => SlotTables.OldTables.Single(x => x.DisplayName == "4.0 table");
 
         static readonly IReadOnlyDictionary<int, int> Insertion = SlotMigration.Map(Table("A", "B", "C", "D"), Table("A", "B", "NEW_1", "NEW_2", "C", "D"));
 
-        static byte[] Bin(string name, params int[] ids)
+        internal static byte[] Bin(string name, params int[] ids)
         {
             var table = new AnimationBinWh3(name) { Name = Path.GetFileNameWithoutExtension(name), SkeletonName = "humanoid01" };
             foreach (var id in ids)
@@ -34,7 +34,7 @@ namespace Test.AnimIdMigrator
             return table.ToByteArray();
         }
 
-        static byte[] AnimPack(params (string Name, byte[] Data)[] entries)
+        internal static byte[] AnimPack(params (string Name, byte[] Data)[] entries)
         {
             var db = new AnimationPackFileDatabase("test.animpack");
             foreach (var (name, data) in entries)
@@ -42,9 +42,9 @@ namespace Test.AnimIdMigrator
             return AnimationPackSerializer.ConvertToBytes(db);
         }
 
-        static Dictionary<string, byte[]> Entries(byte[] animPack) => AnimTableEdits.ReadEntries(animPack).ToDictionary(x => x.Name, x => x.Data);
+        internal static Dictionary<string, byte[]> Entries(byte[] animPack) => AnimTableEdits.ReadEntries(animPack).ToDictionary(x => x.Name, x => x.Data);
 
-        static uint[] Ids(byte[] bin) => new AnimationBinWh3("x.bin", bin).AnimationTableEntries.Select(x => x.AnimationId).ToArray();
+        internal static uint[] Ids(byte[] bin) => new AnimationBinWh3("x.bin", bin).AnimationTableEntries.Select(x => x.AnimationId).ToArray();
 
         static readonly Lazy<IPackFileContainer?> AnimPackContainer = new(() =>
         {
@@ -260,7 +260,7 @@ namespace Test.AnimIdMigrator
 
             Assert.That(result.Data, Is.Null);
             Assert.That(result.Errors, Has.Count.EqualTo(1));
-            Assert.That(result.Errors[0], Does.Contain(Battle + "x.bin"));
+            Assert.That(result.Errors[0], Does.Contain("mine.animpack").And.Contain(Battle + "x.bin 2 times"));
         }
 
         [Test]

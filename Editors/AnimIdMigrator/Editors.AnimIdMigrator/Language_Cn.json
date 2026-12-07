@@ -1,0 +1,13 @@
+{
+  "MenuBar.Tools.AnimIdMigrator_Editor": "动画 ID 迁移器",
+  "AnimIdMigrator.OldTable": "旧槽位表：",
+  "AnimIdMigrator.FromFile": "从文件...",
+  "AnimIdMigrator.Scan": "扫描",
+  "AnimIdMigrator.Apply": "应用",
+  "AnimIdMigrator.Warning": "只运行一次，且只用于仍使用旧槽位 ID 的表。再次运行会把它们再移动一次。",
+  "AnimIdMigrator.Column.Entry": "条目",
+  "AnimIdMigrator.Column.OldId": "旧 ID",
+  "AnimIdMigrator.Column.NewId": "新 ID",
+  "AnimIdMigrator.Column.SlotName": "槽位名称",
+  "AnimIdMigrator.Errors": "问题："
+}

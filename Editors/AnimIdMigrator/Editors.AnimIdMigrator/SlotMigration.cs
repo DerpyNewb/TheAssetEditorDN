@@ -85,7 +85,7 @@ namespace Editors.AnimIdMigrator
             {
                 if (group.Count() > 1)
                 {
-                    errors.Add($"{packPath} holds {group.Key} {group.Count()} times.");
+                    errors.Add($"{packPath} holds the battle table {group.Key} {group.Count()} times, so it is not clear which copy to move. Nothing in this animpack is changed. Remove the extra copies, then scan again.");
                     continue;
                 }
                 var (name, bytes) = group.Single();
