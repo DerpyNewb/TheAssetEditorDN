@@ -33,7 +33,7 @@
     <ul>
         <li>Patch 7.0 inserted <code>TELEPORT_ARRIVAL</code> and <code>TELEPORT_DEPARTURE</code> at id 1183. Every id from 1183 up moved by 2.</li>
         <li>
-            Patch 9.0 added two slots after each of the 19 engine-crew families (<code>ENGINE_CREW_*</code> and <code>PUSH_ENGINE_*</code>).
+            Patch 9.0 added two slots after each of 19 families of engine-crew slots, the ones whose names contain <code>ENGINE_CREW</code> or <code>PUSH_ENGINE</code>.
             Engine slots moved by 2 up to 36 in steps, and every slot above the last family moved by 38. For example, <code>ENGINE_CREW_LOADING_1</code> went from 1603 to 1605.
         </li>
     </ul>
@@ -69,7 +69,7 @@
         <b>From file...</b> reads an RPFM <code>anim_ids_warhammer_3.csv</code> or an AssetEditor slot <code>.txt</code>.
         A <code>.csv</code> has the id in its first column and the name in its last. A <code>.txt</code> has one name per line, and the line number is the id.
         The table you load is added to the box as <code>&lt;file name&gt; (from file)</code> and picked for you.
-        A file that is neither format, or is empty, is refused with a message saying which line it stopped at.
+        A file the migrator can't use is refused, and the line under the list says <code>&lt;path&gt; was not loaded</code> and gives the reason. If a line isn't a slot name, the reason names the line and quotes it. If a slot name or an id appears twice, the reason names the line. A file with no slots, including an empty one, gets "holds no slots" and no line number. A file that can't be read gets the system's own message.
     </p>
 
     <div class="warning">
@@ -159,7 +159,7 @@
         <tr><td>"The editable pack is not the one that was scanned, so nothing was written."</td><td>a different pack became the editable one after the scan. Scan again</td></tr>
         <tr><td>"Saving stopped partway, so the pack is only partly migrated."</td><td>a save failed. Close the pack without saving, reopen it and start again</td></tr>
         <tr><td>animations play in the wrong slot after a migration</td><td>the old table you picked wasn't the one the pack was built on. Restore your copy and try another</td></tr>
-        <tr><td>a table you loaded from a file "was not loaded"</td><td>the message names the line that isn't a slot name, or a name or id that appears twice. Slot names are capital letters, digits and underscores</td></tr>
+        <tr><td>a table you loaded from a file "was not loaded"</td><td>the reason follows in the same line: a line that isn't a slot name (slot names are capital letters, digits and underscores), a name or id that appears twice, a file that holds no slots, or a file that couldn't be read</td></tr>
     </table>
 
 </body>
