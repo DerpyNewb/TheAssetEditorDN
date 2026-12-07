@@ -133,6 +133,20 @@ namespace Test.AnimIdMigrator
         }
 
         [Test]
+        public void Scan_AfterApply_DoesNotListTheMigratedIdsAsMoves()
+        {
+            EditablePack(("loose.bin", Bin("loose.bin", 1603)));
+            var vm = Scanned(Open());
+            Assert.That(vm.Apply(), Is.True);
+
+            vm.Scan();
+
+            Assert.That((vm.Moves.Count, vm.Errors.Count, vm.CanApply), Is.EqualTo((0, 0, false)));
+            Assert.That(vm.Summary, Does.StartWith("Apply has already run in this tab").And.Contain("Do not run the migrator on them again."));
+            Assert.That(Ids(Read(LoosePath)), Is.EqualTo(new uint[] { 1605 }));
+        }
+
+        [Test]
         public void Apply_AfterTheFilesChanged_IsRefused()
         {
             EditablePack(("loose.bin", Bin("loose.bin", 1603)));
@@ -171,7 +185,7 @@ namespace Test.AnimIdMigrator
             Assert.That(vm.Apply(), Is.False);
 
             Assert.That(saver.Paths, Has.Count.EqualTo(2));
-            Assert.That(vm.Summary, Does.Contain($"Written: {saver.Paths[0]}").And.Contain($"Failed: {saver.Paths[1]}"));
+            Assert.That(vm.Summary, Does.Contain($"Written: {saver.Paths[0]}").And.Contain($"Failed: {saver.Paths[1]}").And.EndWith("Close the pack without saving it to undo this."));
             Assert.That((saver.Paths[0], Ids(Read(LoosePath))[0]), Is.EqualTo((LoosePath, 1605u)));
             Assert.That(vm.CanApply, Is.False);
         }
@@ -246,6 +260,51 @@ namespace Test.AnimIdMigrator
             {
                 File.Delete(good);
                 File.Delete(bad);
+            }
+        }
+
+        [Test]
+        public void LoadTableFromFile_SameFileTwice_ReusesTheChoice()
+        {
+            var vm = Open();
+            WithFile("0\t\t\tMISSING_ANIM\n1\t\t\tSTAND\n", ".csv", path =>
+            {
+                vm.LoadTableFromFile(path);
+                var loaded = vm.OldTable;
+                vm.OldTable = vm.Choices[0];
+
+                vm.LoadTableFromFile(path);
+
+                Assert.That(vm.Choices.Count, Is.EqualTo(SlotTables.OldTables.Count + 1));
+                Assert.That(vm.OldTable, Is.SameAs(loaded));
+            });
+        }
+
+        [Test]
+        public void LoadTableFromFile_Failure_ClearsThePreviousScan()
+        {
+            EditablePack(("loose.bin", Bin("loose.bin", 1603)));
+            var vm = Scanned(Open());
+            Assert.That(vm.Moves.Count, Is.EqualTo(1));
+
+            WithFile("hello world\n", ".txt", vm.LoadTableFromFile);
+
+            Assert.That((vm.Moves.Count, vm.Errors.Count, vm.CanApply), Is.EqualTo((0, 0, false)));
+            Assert.That(vm.Summary, Does.Contain("was not loaded"));
+            Assert.That(vm.OldTable, Is.SameAs(Seven));
+        }
+
+        static void WithFile(string text, string extension, Action<string> use)
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"anim_ids_{Guid.NewGuid():N}{extension}");
+            File.WriteAllText(path, text);
+            try
+            {
+                use(path);
+            }
+            finally
+            {
+                File.Delete(path);
             }
         }
 

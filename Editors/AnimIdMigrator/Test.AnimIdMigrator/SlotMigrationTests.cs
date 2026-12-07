@@ -223,6 +223,14 @@ namespace Test.AnimIdMigrator
         }
 
         [Test]
+        public void IsBattleBin_ComparesOrdinally()
+        {
+            Assert.That(SlotMigration.IsBattleBin("\u00ADanimations/database/battle/bin/x.bin"), Is.False);
+            Assert.That(SlotMigration.IsBattleBin("animations/database/battle/bin/x.bin\u00AD"), Is.False);
+            Assert.That(SlotMigration.IsBattleBin("animations/database/battle/bin/x.bin\0"), Is.False);
+        }
+
+        [Test]
         public void Migrate_UnmappedSlot_ReportsAndChangesNothing()
         {
             var loose = SlotMigration.MigrateFile(@"animations\database\battle\bin\loose.bin", Bin("loose.bin", 2, 9), Insertion);

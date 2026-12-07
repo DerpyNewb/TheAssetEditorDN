@@ -47,11 +47,14 @@ namespace Editors.AnimIdMigrator
             try
             {
                 var table = SlotTables.Parse($"{Path.GetFileName(path)} (from file)", File.ReadAllText(path));
-                _choices.Add(table);
-                OldTable = table;
+                var known = _choices.FirstOrDefault(x => x.DisplayName == table.DisplayName && x.Names.SequenceEqual(table.Names));
+                if (known == null)
+                    _choices.Add(table);
+                OldTable = known ?? table;
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
             {
+                ClearScan();
                 Summary = $"{path} was not loaded: {e.Message}";
             }
         }
@@ -59,6 +62,11 @@ namespace Editors.AnimIdMigrator
         public void Scan()
         {
             ClearScan();
+            if (Applied)
+            {
+                Summary = "Apply has already run in this tab, so the files it wrote are already on the current slot ids. Do not run the migrator on them again.";
+                return;
+            }
             if (OldTable == null)
             {
                 Summary = "Choose the old slot table first.";
@@ -126,7 +134,7 @@ namespace Editors.AnimIdMigrator
                 catch (Exception e)
                 {
                     var notWritten = changed.SkipWhile(x => x != file).Skip(1).Select(x => x.PackPath).ToList();
-                    Summary = $"Saving stopped partway, so the pack is only partly migrated. Written: {List(written)}. Failed: {file.PackPath} ({e.Message}). Not written: {List(notWritten)}. Do not run the migrator again on the files already written.";
+                    Summary = $"Saving stopped partway, so the pack is only partly migrated. Written: {List(written)}. Failed: {file.PackPath} ({e.Message}). Not written: {List(notWritten)}. Do not run the migrator again on the files already written. Close the pack without saving it to undo this.";
                     return false;
                 }
                 written.Add(file.PackPath);

@@ -21,7 +21,19 @@ namespace Editors.AnimIdMigrator
         public static bool IsBattleBin(string path)
         {
             var normalised = path.Replace('\\', '/').ToLowerInvariant();
-            return normalised.StartsWith("animations/database/battle/bin/") && normalised.EndsWith(".bin");
+            return normalised.StartsWith("animations/database/battle/bin/", StringComparison.Ordinal) && normalised.EndsWith(".bin", StringComparison.Ordinal);
+        }
+
+        static (byte[]? Data, string? Error) Write(string path, AnimationBinWh3 table)
+        {
+            try
+            {
+                return (table.ToByteArray(), null);
+            }
+            catch (Exception e)
+            {
+                return (null, $"{path} could not be written back: {e.Message}");
+            }
         }
 
         public static BinResult MigrateBin(string path, byte[] data, IReadOnlyDictionary<int, int> map)
@@ -37,7 +49,10 @@ namespace Editors.AnimIdMigrator
             }
             if (table.TableVersion != 4)
                 return new BinResult(null, [], [$"{path} is a version {table.TableVersion} table, not a Warhammer III one."]);
-            if (!table.ToByteArray().AsSpan().SequenceEqual(data))
+            var (rewritten, writeError) = Write(path, table);
+            if (writeError != null)
+                return new BinResult(null, [], [writeError]);
+            if (!rewritten.AsSpan().SequenceEqual(data))
                 return new BinResult(null, [], [$"{path} does not write back as it was read, so it cannot be changed safely."]);
 
             var moved = new List<MovedRow>();
@@ -55,7 +70,10 @@ namespace Editors.AnimIdMigrator
             }
             if (errors.Count > 0)
                 return new BinResult(null, moved, errors);
-            return new BinResult(moved.Count == 0 ? data : table.ToByteArray(), moved, errors);
+            if (moved.Count == 0)
+                return new BinResult(data, moved, errors);
+            var (migrated, migrateError) = Write(path, table);
+            return migrateError != null ? new BinResult(null, moved, [migrateError]) : new BinResult(migrated, moved, errors);
         }
 
         public static FileResult MigrateFile(string packPath, byte[] data, IReadOnlyDictionary<int, int> map)

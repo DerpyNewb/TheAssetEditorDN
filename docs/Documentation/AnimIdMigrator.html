@@ -34,13 +34,14 @@
         <li>Patch 7.0 inserted <code>TELEPORT_ARRIVAL</code> and <code>TELEPORT_DEPARTURE</code> at id 1183. Every id from 1183 up moved by 2.</li>
         <li>
             Patch 9.0 added two slots after each of 19 families of engine-crew slots, the ones whose names contain <code>ENGINE_CREW</code> or <code>PUSH_ENGINE</code>.
-            Engine slots moved by 2 up to 36 in steps, and every slot above the last family moved by 38. For example, <code>ENGINE_CREW_LOADING_1</code> went from 1603 to 1605.
+            Each engine slot moved by 2 for every family before it. The first family, <code>ENGINE_CREW_LOADING_IDLE_1</code> to <code>_3</code>, stayed where it was (a shift of 0),
+            the next family moved by 2, the one after by 4, and so on up to 36 for the last one. Every slot above the last family moved by 38. For example, <code>ENGINE_CREW_LOADING_1</code> went from 1603 to 1605.
         </li>
     </ul>
 
     <p>
-        RPFM's Update Anim Ids adds one offset above one starting id, so it can't describe the second case. The migrator doesn't need to.
-        It never asks how far a slot moved, only what the slot is called.
+        RPFM's Update Anim Ids adds one offset above one starting id, so it can't describe the second case.
+        The migrator matches slots by name. It looks up each row's slot name in the old table and the id of that name in the current table, so the size of the shift doesn't matter.
     </p>
 
     <h2 id="old-table">Choosing the old table</h2>
@@ -98,7 +99,7 @@
         If the editable pack has no battle tables, or there is no editable pack, it says that instead of doing nothing.
     </p>
 
-    <h3>Problems</h3>
+    <h3 id="problems">Problems</h3>
 
     <p>
         A table that can't be moved is listed under <b>Problems</b> with its name, for one of these reasons.
@@ -136,8 +137,8 @@
 
     <div class="warning">
         <b>Run it once.</b> After a table is migrated, the migrator can't tell its new ids from old ones, so a second run moves them again.
-        After one Apply the tab refuses another, and <b>Apply</b> stays off until you close the tab and open it again.
-        Open it again only to migrate files that are still on the old table.
+        After one Apply the tab refuses another. <b>Apply</b> stays off, and <b>Scan</b> lists nothing and says why in the line under the list, because it would show the migrated ids as new moves.
+        To start another run, close the tab and open it again, and only to migrate files that are still on the old table.
     </div>
 
     <p>
@@ -153,8 +154,8 @@
         <tr><td>"There is no editable pack. Create or open one, then scan again."</td><td>no pack is set as editable. The migrator never reads CA's packs</td></tr>
         <tr><td>"No battle animation tables in the editable pack."</td><td>your tables are in another pack. Copy them into the editable pack, or open that pack as the editable one</td></tr>
         <tr><td>"Nothing moves"</td><td>none of your rows uses a slot that moved between the old table and the current one. That's right for a pack that only uses low slot ids. If you expected moves, check that you picked the right old table</td></tr>
-        <tr><td>Apply is off and there are problems listed</td><td>see <a href="#using">Problems</a></td></tr>
-        <tr><td>Apply is off and the list shows moves</td><td>Apply has already run in this tab. Open the tab again, and only if some files are still on the old table</td></tr>
+        <tr><td>Apply is off and there are problems listed</td><td>see <a href="#problems">Problems</a></td></tr>
+        <tr><td>"Apply has already run in this tab, so the files it wrote are already on the current slot ids. Do not run the migrator on them again."</td><td>you pressed Scan after an Apply. Scan lists nothing, because the files it wrote are already migrated. Open the tab again only to migrate files that are still on the old table</td></tr>
         <tr><td>"The tables in the pack changed since the scan, so nothing was written."</td><td>something else edited a table after the scan. Scan again</td></tr>
         <tr><td>"The editable pack is not the one that was scanned, so nothing was written."</td><td>a different pack became the editable one after the scan. Scan again</td></tr>
         <tr><td>"Saving stopped partway, so the pack is only partly migrated."</td><td>a save failed. Close the pack without saving, reopen it and start again</td></tr>
