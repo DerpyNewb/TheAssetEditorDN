@@ -50,6 +50,7 @@ namespace Editors.AnimIdMigrator
                 var known = _choices.FirstOrDefault(x => x.DisplayName == table.DisplayName && x.Names.SequenceEqual(table.Names));
                 if (known == null)
                     _choices.Add(table);
+                ClearScan();
                 OldTable = known ?? table;
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)

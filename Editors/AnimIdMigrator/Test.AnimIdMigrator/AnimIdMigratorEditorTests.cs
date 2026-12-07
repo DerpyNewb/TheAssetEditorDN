@@ -281,6 +281,22 @@ namespace Test.AnimIdMigrator
         }
 
         [Test]
+        public void LoadTableFromFile_SelectedFileAgainAfterAFailure_ClearsTheFailureMessage()
+        {
+            var vm = Open();
+            WithFile("0\t\t\tMISSING_ANIM\n1\t\t\tSTAND\n", ".csv", good =>
+            {
+                vm.LoadTableFromFile(good);
+                WithFile("hello world\n", ".txt", vm.LoadTableFromFile);
+                Assert.That(vm.Summary, Does.Contain("was not loaded"));
+
+                vm.LoadTableFromFile(good);
+
+                Assert.That(vm.Summary, Does.Not.Contain("was not loaded"));
+            });
+        }
+
+        [Test]
         public void LoadTableFromFile_Failure_ClearsThePreviousScan()
         {
             EditablePack(("loose.bin", Bin("loose.bin", 1603)));
