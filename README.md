@@ -32,6 +32,9 @@ Vanilla `.anm.meta` files re-save byte-identical. Tag descriptions, a New dialog
 ### Grids for battle tables and variant meshes
 A WH3 battle animation table in an animpack, and a `.variantmeshdefinition`, each open as a grid with a row per slot entry. Paths have Browse and Open, slots can be added, removed, copied and pasted, find and replace works across paths, every edit can be undone, and problems are marked on their own row. Show as XML at the top right switches to the text and back.
 
+### Anim ID Migrator
+In the Tools menu, under Animation. Moves the slot ids in the editable pack's battle animation tables, loose or inside an animpack, from an older slot table (RPFM's 7.0 or 4.0 table, one of AssetEditor's older lists, or a file) to the current 9.0 one, by slot name. RPFM's Update Anim Ids adds one offset above one starting id, so it can't describe 9.0's two new slots after each of the 19 engine-crew families. The tab lists every row that would move, writes all or nothing, and refuses a second Apply until it is reopened, because a second run would move the rows again. The changes stay in the open pack until you save it. Its guide is [docs/Documentation/AnimIdMigrator.html](docs/Documentation/AnimIdMigrator.html), which the upstream documentation site does not have.
+
 ### Dockable panels
 In SuperView, the Unit Simulator and the Skeleton, Campaign Animation Creator, Animation Retarget and KeyFrame editors, the panels around the 3D view dock, tab, float, auto-hide and close. General > Panels reopens a closed one, General > Reset layout puts the default back, and each editor keeps its own layout between sessions.
 
