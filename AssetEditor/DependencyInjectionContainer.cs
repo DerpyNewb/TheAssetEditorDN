@@ -1,7 +1,9 @@
 ﻿using AssetEditor.Services;
+using AssetEditor.Services.Plugins;
 using AssetEditor.UiCommands;
 using AssetEditor.ViewModels;
 using AssetEditor.Views;
+using AssetEditor.Views.About;
 using AssetEditor.Views.Settings;
 using AssetEditor.Views.Updater;
 using System.Windows.Input;
@@ -33,6 +35,7 @@ namespace AssetEditor
             serviceCollection.AddTransient<OpenProjectCommand>();
             serviceCollection.AddTransient<OpenRecentPackCommand>();
             serviceCollection.AddTransient<OpenSettingsDialogCommand>();
+            serviceCollection.AddTransient<OpenAboutWindowCommand>();
             serviceCollection.AddTransient<OpenUpdaterWindowCommand>();
             serviceCollection.AddTransient<OpenWebpageCommand>();
             serviceCollection.AddTransient<PrintScopesCommand>();
@@ -40,10 +43,16 @@ namespace AssetEditor
             serviceCollection.AddTransient<OpenEditorCommand>();
             serviceCollection.AddTransient<TogglePackFileExplorerCommand>();
 
+            // The app replaces the installer with the one that made the last session's changes
+            serviceCollection.AddSingleton(_ => PluginInstaller.CreateDefault());
+            serviceCollection.AddSingleton(x => PluginListService.CreateDefault(x.GetRequiredService<PluginInstaller>()));
+
             serviceCollection.AddTransient<SettingsWindow>();
             serviceCollection.AddTransient<SettingsViewModel>();
             serviceCollection.AddTransient<UpdaterWindow>();
             serviceCollection.AddTransient<UpdaterViewModel>();
+            serviceCollection.AddTransient<AboutWindow>();
+            serviceCollection.AddTransient<AboutViewModel>();
             serviceCollection.AddScoped<MenuBarViewModel>();
 
             serviceCollection.AddScoped<MainWindow>();

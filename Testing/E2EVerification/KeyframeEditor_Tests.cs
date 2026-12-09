@@ -291,6 +291,7 @@ namespace Test.E2EVerification
 
             var mouse = Moq.Mock.Get(Service<GameWorld.Core.Components.Input.IMouseComponent>());
             mouse.Setup(x => x.IsMouseOwner(Moq.It.IsAny<Microsoft.Xna.Framework.IGameComponent>())).Returns(true);
+            mouse.SetupProperty(x => x.MouseOwner);
             var device = Service<GameWorld.Core.Utility.IDeviceResolver>().Device;
             var oldViewport = device.Viewport;
             try

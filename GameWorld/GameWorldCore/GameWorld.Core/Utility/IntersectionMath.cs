@@ -35,7 +35,7 @@ namespace GameWorld.Core.Utility
                 var worldPos = Vector3.Transform(geometry.GetVertexById(i), modelMatrix);
                 var clipPos = Vector4.Transform(new Vector4(worldPos, 1.0f), viewProjection);
 
-                if (clipPos.W <= 0.0f)
+                if (clipPos.W <= 0.0f || clipPos.Z < 0.0f || clipPos.Z > clipPos.W)
                     continue;
 
                 var invW = 1.0f / clipPos.W;
@@ -72,11 +72,11 @@ namespace GameWorld.Core.Utility
             const float pixelThreshold = 25.0f;
             var bestDist = float.MaxValue;
 
-            for (var boneIdx = 0; boneIdx < currentFrame.BoneTransforms.Count; boneIdx++)
+            for (var boneIdx = 0; boneIdx < Math.Min(currentFrame.BoneTransforms.Count, skeleton.BoneCount); boneIdx++)
             {
                 var worldPos = Vector3.Transform(currentFrame.GetSkeletonAnimatedWorld(skeleton, boneIdx).Translation, modelMatrix);
                 var clipPos = Vector4.Transform(new Vector4(worldPos, 1.0f), viewProjection);
-                if (clipPos.W <= 0.0f)
+                if (clipPos.W <= 0.0f || clipPos.Z < 0.0f || clipPos.Z > clipPos.W)
                     continue;
 
                 var invW = 1.0f / clipPos.W;
@@ -393,8 +393,9 @@ namespace GameWorld.Core.Utility
             for (var i = 0; i < joints.Count; i++)
             {
                 var clip = Vector4.Transform(new Vector4(joints[i], 1), viewProjection);
-                // Behind the camera the projection turns over, which would put such a bone somewhere on the screen.
-                if (clip.W <= 0)
+                // Behind the camera the projection turns over, which would put such a bone somewhere on the screen; past the near or
+                // far plane it is not drawn.
+                if (clip.W <= 0 || clip.Z < 0 || clip.Z > clip.W)
                     continue;
                 screen[i] = new Vector2((clip.X / clip.W + 1) * 0.5f * width, (1 - clip.Y / clip.W) * 0.5f * height);
                 depth[i] = clip.W;

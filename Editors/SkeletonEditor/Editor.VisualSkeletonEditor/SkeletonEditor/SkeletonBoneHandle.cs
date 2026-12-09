@@ -63,8 +63,8 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
                 return -1;
             var joints = Enumerable.Range(0, skeleton.BoneCount).Select(i => Drawn(skeleton, i)).ToArray();
             var parents = Enumerable.Range(0, skeleton.BoneCount).Select(skeleton.GetParentBoneIndex).ToArray();
-            var viewport = _deviceResolver.Device.Viewport;
-            return IntersectionMath.NearestBone(click, _camera.ViewMatrix * _camera.ProjectionMatrix, viewport.Width, viewport.Height, joints, parents, SelectionComponent.BonePickPixels);
+            var size = _camera.GetViewportMetrics().LogicalSize;
+            return IntersectionMath.NearestBone(click, _camera.ViewMatrix * _camera.ProjectionMatrix, size.X, size.Y, joints, parents, SelectionComponent.BonePickPixels);
         }
 
         public override void Begin()

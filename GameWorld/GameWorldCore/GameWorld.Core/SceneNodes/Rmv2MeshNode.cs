@@ -16,6 +16,8 @@ namespace GameWorld.Core.SceneNodes
 {
     public class Rmv2MeshNode : SceneNode, ITransformable, IEditableGeometry, ISelectable, IDrawableItem
     {
+        internal const int ShaderBoneCount = 256;
+
         public IRmvMaterial RmvMaterial { get; set; }
         /// <summary>How many vertices the mesh had when its file loaded; -1 for a mesh built here. A save keeps a physics
         /// material's undecoded block only while the mesh still has them, as the block may index them.</summary>
@@ -89,8 +91,7 @@ namespace GameWorld.Core.SceneNodes
             // the attached-to model's own local space, so it must be placed within that model's
             // world, not the other way around - getting this order backwards is what sends
             // attached meshes flying off to the wrong place under any non-trivial rotation.
-            var followsBoneRigidly = AttachmentBoneResolver != null && AnimationMatrixOverride >= 0;
-            var boneMatrix = AttachmentBoneResolver?.GetWorldTransformIfAnimating() ?? Matrix.Identity;
+            var modelWithOffset = GetRenderLocalMatrix();
 
             // PivotPoint is a LOCAL-space offset (the RMV2's own "attachment point") and must be
             // composed first, before ModelMatrix - it needs to inherit whatever scale/rotation the
@@ -105,26 +106,25 @@ namespace GameWorld.Core.SceneNodes
             var animationCapability = Material.TryGetCapability<AnimationCapability>();
             if (animationCapability != null)
             {
-                var data = new Matrix[256];
-                for (var i = 0; i < 256; i++)
+                var data = new Matrix[ShaderBoneCount];
+                for (var i = 0; i < data.Length; i++)
                     data[i] = Matrix.Identity;
 
                 if (frame != null)
                 {
-                    for (var i = 0; i < frame.BoneTransforms.Count(); i++)
+                    for (var i = 0; i < Math.Min(frame.BoneTransforms.Count, data.Length); i++)
                         data[i] = frame.BoneTransforms[i].WorldTransform;
                 }
 
                 animationCapability.AnimationTransforms = data;
                 animationCapability.AnimationWeightCount = Geometry.WeightCount;
-                animationCapability.ApplyAnimation = AnimationPlayer != null && AnimationPlayer.IsEnabled
-                    && Geometry.VertexFormat != UiVertexFormat.Static && !followsBoneRigidly;
+                animationCapability.ApplyAnimation = UsesSkinning;
                 animationCapability.WeightViewBone = (GetParentModel() as MainEditableNode)?.SkeletonNode?.WeightViewBone ?? -1;
             }
 
             // Where the mesh is drawn, its parents included: selection boxes, picks and edits with it. Without the parents a mesh
             // placed by its parent node, as every BMD component is, was boxed and picked where it would stand unplaced.
-            RenderMatrix = Matrix.CreateTranslation(PivotPoint) * ModelMatrix * boneMatrix * AttachmentOuterWorld * parentWorld;
+            RenderMatrix = modelWithOffset * parentWorld;
 
             renderEngine.AddRenderItem(RenderBuckedId.Normal, new GeometryRenderItem(Geometry, Material, RenderMatrix));
 
@@ -134,6 +134,20 @@ namespace GameWorld.Core.SceneNodes
             if (DisplayBoundingBox)
                 renderEngine.AddRenderLines(LineHelper.AddBoundingBox(Geometry.BoundingBox, Color.Red, RenderMatrix));
         }
+
+        internal bool UsesSkinning => AnimationPlayer?.IsEnabled == true && Geometry.VertexFormat != UiVertexFormat.Static &&
+            (AttachmentBoneResolver == null || AnimationMatrixOverride < 0);
+
+        internal Matrix GetRenderLocalMatrix()
+        {
+            var boneMatrix = AttachmentBoneResolver?.GetWorldTransformIfAnimating() ?? Matrix.Identity;
+            return Matrix.CreateTranslation(PivotPoint) * ModelMatrix * boneMatrix * AttachmentOuterWorld;
+        }
+
+        internal AnimationFrame? GetRenderedSkinningFrame() =>
+            UsesSkinning && Material?.TryGetCapability<AnimationCapability>() != null
+                ? AnimationPlayer?.GetCurrentAnimationFrame()
+                : null;
 
         public Rmv2ModelNode? GetParentModel()
         {

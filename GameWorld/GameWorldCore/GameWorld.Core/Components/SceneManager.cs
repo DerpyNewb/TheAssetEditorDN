@@ -82,6 +82,17 @@ namespace GameWorld.Core.Components
             return matrix;
         }
 
+        internal static Matrix GetRenderWorldMatrix(ISceneNode node)
+        {
+            var parentWorld = Matrix.Identity;
+            var ancestors = new Stack<ISceneNode>();
+            for (var parent = node.Parent; parent?.Parent != null; parent = parent.Parent)
+                ancestors.Push(parent);
+            while (ancestors.TryPop(out var ancestor))
+                parentWorld *= ancestor.ModelMatrix;
+            return (node is Rmv2MeshNode mesh ? mesh.GetRenderLocalMatrix() : node.ModelMatrix) * parentWorld;
+        }
+
         public ISelectable SelectObject(Ray ray)
         {
             ISelectable bestItem = null;
@@ -105,17 +116,13 @@ namespace GameWorld.Core.Components
             return allNodes[index];
         }
 
-        // A mesh is picked where it was last drawn, parents included. This used to be its own matrix times the pivot, which left
-        // the parents out and put the pivot on the wrong side of the mesh's own transform.
-        static Matrix WorldOf(ISelectable node) => node is Rmv2MeshNode mesh ? mesh.RenderMatrix : node.ModelMatrix;
-
         void SelectObjectsHirarchy(ISceneNode root, BoundingFrustum frustrum, List<ISelectable> output_selectedNodes)
         {
             if (root.IsVisible)
             {
                 if (root is ISelectable selectableNode && selectableNode.IsSelectable)
                 {
-                    if (IntersectionMath.IntersectObject(frustrum, selectableNode.Geometry, WorldOf(selectableNode)))
+                    if (IntersectionMath.IntersectObject(frustrum, selectableNode.Geometry, GetRenderWorldMatrix(selectableNode)))
                         output_selectedNodes.Add(selectableNode);
                 }
 
@@ -134,7 +141,7 @@ namespace GameWorld.Core.Components
             {
                 if (root is ISelectable selectableNode && selectableNode.IsSelectable)
                 {
-                    var distance = IntersectionMath.IntersectObject(ray, selectableNode.Geometry, WorldOf(selectableNode));
+                    var distance = IntersectionMath.IntersectObject(ray, selectableNode.Geometry, GetRenderWorldMatrix(selectableNode));
                     if (distance != null)
                     {
                         if (distance < bestDistance)

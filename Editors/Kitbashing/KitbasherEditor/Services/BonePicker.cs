@@ -15,14 +15,12 @@ namespace Editors.KitbasherEditor.Services
 
         private readonly SceneManager _sceneManager;
         private readonly ArcBallCamera _camera;
-        private readonly IDeviceResolver _deviceResolver;
         private bool _isActive;
 
-        public BonePicker(SceneManager sceneManager, ArcBallCamera camera, IDeviceResolver deviceResolver)
+        public BonePicker(SceneManager sceneManager, ArcBallCamera camera)
         {
             _sceneManager = sceneManager;
             _camera = camera;
-            _deviceResolver = deviceResolver;
         }
 
         public bool IsActive
@@ -65,8 +63,8 @@ namespace Editors.KitbasherEditor.Services
                 parents[i] = skeleton.GetParentBoneIndex(i);
             }
 
-            var viewport = _deviceResolver.Device.Viewport;
-            var bone = Nearest(mousePosition, _camera.ViewMatrix * _camera.ProjectionMatrix, viewport.Width, viewport.Height, joints, parents, MaxPixels);
+            var size = _camera.GetViewportMetrics().LogicalSize;
+            var bone = Nearest(mousePosition, _camera.ViewMatrix * _camera.ProjectionMatrix, size.X, size.Y, joints, parents, MaxPixels);
             if (bone >= 0)
             {
                 skeletonNode.SelectedBoneIndex = bone;

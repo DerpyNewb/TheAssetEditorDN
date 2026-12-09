@@ -34,7 +34,8 @@ namespace Test.E2EVerification
         static XDocument View() => XDocument.Load(SettingsFile("SettingsView.xaml"));
         static bool IsPluginsTab(XElement tab) => ((string?)tab.Attribute("Header"))?.Contains("SettingsWindow.Plugins") == true;
         // Upstream's Plugins tab binds to its own view model, and upstream's tests cover it
-        static List<XElement> SettingsTabs(XDocument view) => view.Descendants(Wpf + "TabItem").Where(t => !IsPluginsTab(t)).ToList();
+        static List<XElement> TopTabs(XDocument view) => view.Descendants(Wpf + "TabItem").Where(t => !t.Ancestors(Wpf + "TabItem").Any()).ToList();
+        static List<XElement> SettingsTabs(XDocument view) => TopTabs(view).Where(t => !IsPluginsTab(t)).ToList();
         static Type ViewModel(string name) => typeof(AssetEditor.ViewModels.MainViewModel).Assembly.GetType("AssetEditor.ViewModels." + name)!;
 
         internal static IEnumerable<(XElement Element, string Path)> Bindings(XContainer scope) =>
@@ -74,7 +75,7 @@ namespace Test.E2EVerification
         {
             var view = View();
             var tabs = SettingsTabs(view);
-            Assert.That(view.Descendants(Wpf + "TabItem").Count(IsPluginsTab), Is.EqualTo(1), "the Plugins tab");
+            Assert.That(TopTabs(view).Count(IsPluginsTab), Is.EqualTo(1), "the Plugins tab");
             // A setting is a field CommunityToolkit makes a property of; the generated name drops the underscore and capitalises.
             var settings = ViewModel("SettingsViewModel").GetFields(BindingFlags.NonPublic | BindingFlags.Instance)
                 .Where(f => f.GetCustomAttribute<ObservablePropertyAttribute>() != null)
@@ -106,7 +107,7 @@ namespace Test.E2EVerification
             var loc = runner.ServiceProvider.GetRequiredService<LocalizationManager>();
             loc.LoadLanguage("en");
             var hotkeys = runner.ServiceProvider.GetRequiredService<HotkeyService>();
-            var settings = Activator.CreateInstance(ViewModel("SettingsViewModel"), runner.ServiceProvider.GetRequiredService<ApplicationSettingsService>(), loc, hotkeys, null)!;
+            var settings = ActivatorUtilities.CreateInstance(runner.ServiceProvider, ViewModel("SettingsViewModel"));
             var groups = (List<HotkeyGroup>)settings.GetType().GetProperty("HotkeyGroups")!.GetValue(settings)!;
             var play = groups.SelectMany(x => x.Rows).Single(x => x.Definition.Id == EditorHostBase.PlayPauseHotkey);
             Assert.That(play.Name, Is.EqualTo("Play or pause the animation"));

@@ -11,6 +11,7 @@
 
 #include "../Capabilites/Emissive.hlsli"
 #include "../Capabilites/Tint.hlsli"
+#include "../Capabilites/BuildingBlend.hlsli"
 
 //#include "Helpers.hlsli"
 
@@ -22,7 +23,7 @@ bool BaseColourIsLinear = false;
 
 GBufferMaterial GetMaterial(in PixelInputType input)
 {
-    GBufferMaterial material;
+    GBufferMaterial material = (GBufferMaterial) 0;
     
     // default values
     material.diffuse = float4(0.2f, 0.2f, 0.2f, 1);
@@ -62,6 +63,9 @@ GBufferMaterial GetMaterial(in PixelInputType input)
     {
         material.maskValue = MaskTexture.Sample(SampleType, texCord);
     }
+
+    if (CapabilityFlag_ApplyBuildingBlend)
+        ApplyBuildingBlend(input, material);
     
     return material;
 }

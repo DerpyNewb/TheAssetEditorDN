@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using System.Windows.Input;
+using AssetEditor.Services;
+using AssetEditor.Services.Plugins;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Xna.Framework;
@@ -27,7 +29,6 @@ namespace AssetEditor.ViewModels
         public ObservableCollection<BackgroundColour> RenderEngineBackgroundColours { get; set; } = [];
         public ObservableCollection<GameTypeEnum> Games { get; set; } = [];
         public ObservableCollection<GamePathItem> GameDirectores { get; set; } = [];
-        public ObservableCollection<CameraControlMode> CameraModes { get; set; } = [];
         public List<HotkeyGroup> HotkeyGroups { get; }
 
         [ObservableProperty] private string _selectedLanguage;
@@ -43,22 +44,26 @@ namespace AssetEditor.ViewModels
         [ObservableProperty] private bool _showCAWemFiles;
         [ObservableProperty] private bool _onlyLoadLod0ForReferenceMeshes;
         [ObservableProperty] private bool _previewTintCapability;
-        [ObservableProperty] private CameraControlMode _selectedCameraMode;
         [ObservableProperty] private int _autosaveMinutes;
         [ObservableProperty] private bool _backupBeforeSave;
         [ObservableProperty] private int _backupsKept;
         [ObservableProperty] private string _backupFolder;
 
+        public PluginChangesViewModel PluginChanges { get; }
         public PluginListViewModel PluginList { get; }
+        public PluginBrowserViewModel PluginBrowser { get; }
 
         public string DefaultBackupFolder => DirectoryHelper.BackupDirectory;
 
-        public SettingsViewModel(ApplicationSettingsService settingsService, LocalizationManager localizationManager, HotkeyService hotkeys, PluginCatalog? pluginCatalog = null)
+        public SettingsViewModel(ApplicationSettingsService settingsService, LocalizationManager localizationManager, HotkeyService hotkeys, PluginInstaller pluginInstaller,
+            PluginListService pluginListService, IStandardDialogs standardDialogs, PluginCatalog? pluginCatalog = null)
         {
             _settingsService = settingsService;
             _localizationManager = localizationManager;
             _hotkeys = hotkeys;
-            PluginList = new PluginListViewModel(pluginCatalog, settingsService.CurrentSettings, localizationManager);
+            PluginChanges = new PluginChangesViewModel(pluginInstaller, pluginCatalog, settingsService, standardDialogs, localizationManager);
+            PluginList = new PluginListViewModel(pluginCatalog, settingsService.CurrentSettings, localizationManager, PluginChanges);
+            PluginBrowser = new PluginBrowserViewModel(pluginListService, pluginInstaller, PluginChanges, standardDialogs, localizationManager, new Version(DependencyInjectionConfig.AssetEditorVersion));
 
             AvailableLangauges = new ObservableCollection<string>(_localizationManager.GetPossibleLanguages());
             SelectedLanguage = _localizationManager.SelectedLangauge;
@@ -70,7 +75,6 @@ namespace AssetEditor.ViewModels
             CurrentTextEditorBackgroundColour = _settingsService.CurrentSettings.TextEditorBackgroundColour;
             VisualEditorsGridSize = _settingsService.CurrentSettings.VisualEditorsGridSize;
             VertexSelectionColour = new ColourPickerViewModel(_settingsService.CurrentSettings.VertexSelectionColour);
-            CameraModes = new ObservableCollection<CameraControlMode>((CameraControlMode[])Enum.GetValues(typeof(CameraControlMode)));
 
             StartMaximised = _settingsService.CurrentSettings.StartMaximised;
             ShowStartPanel = _settingsService.CurrentSettings.ShowStartPanel;
@@ -80,7 +84,6 @@ namespace AssetEditor.ViewModels
             ShowCAWemFiles = _settingsService.CurrentSettings.ShowCAWemFiles;
             OnlyLoadLod0ForReferenceMeshes = _settingsService.CurrentSettings.OnlyLoadLod0ForReferenceMeshes;
             PreviewTintCapability = _settingsService.CurrentSettings.PreviewTintCapability;
-            SelectedCameraMode = _settingsService.CurrentSettings.CameraControlMode;
             AutosaveMinutes = _settingsService.CurrentSettings.AutosaveMinutes;
             BackupBeforeSave = _settingsService.CurrentSettings.BackupBeforeSave;
             BackupsKept = _settingsService.CurrentSettings.BackupsKept;
@@ -132,7 +135,6 @@ namespace AssetEditor.ViewModels
             _settingsService.CurrentSettings.OnlyLoadLod0ForReferenceMeshes = OnlyLoadLod0ForReferenceMeshes;
             _settingsService.CurrentSettings.PreviewTintCapability = PreviewTintCapability;
             _settingsService.CurrentSettings.GameDirectories.Clear();
-            _settingsService.CurrentSettings.CameraControlMode = SelectedCameraMode;
             _settingsService.CurrentSettings.AutosaveMinutes = Math.Max(0, AutosaveMinutes);
             _settingsService.CurrentSettings.BackupBeforeSave = BackupBeforeSave;
             _settingsService.CurrentSettings.BackupsKept = Math.Max(1, BackupsKept);

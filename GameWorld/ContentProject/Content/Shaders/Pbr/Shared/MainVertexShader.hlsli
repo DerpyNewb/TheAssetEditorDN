@@ -21,6 +21,8 @@ PixelInputType MainVertexShader(in VertexInputType input)
 
     output.tex = input.tex;
     output.boneWeight = BoneWeight(input);
+    output.tex1 = input.tex1;
+    output.colour = input.colour;
 
     output.normal = normalize(mul(output.normal, (float3x3) World));
     output.tangent = normalize(mul(output.tangent, (float3x3) World));

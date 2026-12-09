@@ -7,12 +7,6 @@ using Shared.Core.PackFiles.Models;
 
 namespace Shared.Core.Settings
 {
-    public enum CameraControlMode
-    {
-        BlenderStyle,
-        AssetEditorStyle,
-    }
-
     public record RecentPackFileInfo(string Path, PackFileContainerType ContainerType, bool IsReadOnly);
 
     /// <summary>The Kitbash save dialog's choices at the last save, for the game they were made in. The strategies are their enum
@@ -43,7 +37,6 @@ namespace Shared.Core.Settings
         public int VisualEditorsGridSize { get; set; } = 10;
         public Vector3 VertexSelectionColour { get; set; } = new Vector3(1.0f, 0.47f, 0.0f);
         public string SelectedLangauge { get; set; } = "en";
-        public CameraControlMode CameraControlMode { get; set; } = CameraControlMode.AssetEditorStyle;
         /// <summary>Minutes between autosaves of a .pack edited in place, to the backup folder; 0 turns them off.</summary>
         public int AutosaveMinutes { get; set; } = 5;
         /// <summary>The .pack on disk is copied to the backup folder before a save replaces it.</summary>
