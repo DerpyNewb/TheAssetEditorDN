@@ -33,7 +33,8 @@ namespace Test.AnimationMeta
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
+            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin(),
+                new Editors.KitbasherEditor.KitbasherPlugin(), new Editors.CampaignAnimationSetEditor.CampaignAnimationSetEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
         }

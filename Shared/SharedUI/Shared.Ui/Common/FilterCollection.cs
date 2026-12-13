@@ -44,11 +44,14 @@ namespace Shared.Ui.Common
                     if (_isRestoringAfterRejection && ReferenceEquals(value, _rejectedItem))
                         return;
 
-                    var res = BeforeSelectedItemChanged.Invoke(value);
-                    if (res == false)
+                    // Each handler may refuse, and a later one is not asked then: invoking the event returns only the last one's answer
+                    foreach (BeforeValueChangedDelegate<T> handler in BeforeSelectedItemChanged.GetInvocationList())
                     {
-                        RestoreAfterRejection(value);
-                        return;
+                        if (handler(value) == false)
+                        {
+                            RestoreAfterRejection(value);
+                            return;
+                        }
                     }
                 }
                 SetAndNotify(ref _selectedItem, value, SelectedItemChanged);

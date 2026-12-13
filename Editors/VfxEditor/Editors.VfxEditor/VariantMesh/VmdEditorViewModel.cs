@@ -28,7 +28,7 @@ namespace Editors.VfxEditor.VariantMesh
         readonly IPackFileDialogs _packFileDialogs;
         readonly IUiCommandFactory _commands;
         readonly IEditorManager _editors;
-        readonly IGlobalEventHub _globalEventHub;
+        readonly IEventHub _eventHub;
         List<VmdRowRef> _refs = [];
         Func<VmdRowRef, bool>? _select;
 
@@ -38,7 +38,7 @@ namespace Editors.VfxEditor.VariantMesh
         string? _ownPath;
 
         public VmdEditorViewModel(IPackFileService packFileService, IFileSaveService fileSaveService, IStandardDialogs dialogs, IPackFileDialogs packFileDialogs, IUiCommandFactory commands,
-            IGlobalEventHub globalEventHub, IEditorManager editors)
+            IEventHub eventHub, IEditorManager editors)
         {
             _editors = editors;
             _packFileService = packFileService;
@@ -46,9 +46,9 @@ namespace Editors.VfxEditor.VariantMesh
             _dialogs = dialogs;
             _packFileDialogs = packFileDialogs;
             _commands = commands;
-            _globalEventHub = globalEventHub;
+            _eventHub = eventHub;
             // Every pack, file and folder change derives from this event.
-            globalEventHub.Register<PackFileContainerManipulationEvent>(this, _ =>
+            eventHub.Register<PackFileContainerManipulationEvent>(this, _ =>
             {
                 _exists.Clear();
                 RunChecks();
@@ -497,7 +497,7 @@ namespace Editors.VfxEditor.VariantMesh
 
         public void Close()
         {
-            _globalEventHub.UnRegister(this);
+            _eventHub.UnRegister(this);
             if (Document != null)
                 Document.Changed -= OnDocumentChanged;
         }

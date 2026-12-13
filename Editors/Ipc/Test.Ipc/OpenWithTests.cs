@@ -24,7 +24,7 @@ namespace Test.Ipc
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner([new IpcPlugin(), new MetaEditorPlugin()], forceValidateServiceScopes: false);
+            _runner = new AssetEditorTestRunner([new IpcPlugin(), new MetaEditorPlugin(), new Editors.SuperView.SuperViewPlugin(), new Editors.VfxEditor.VfxEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             var pack = _runner.CreateOutputPack();
             _runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"variantmeshes\derpy",

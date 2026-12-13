@@ -694,7 +694,7 @@ namespace Test.Audio
             var cache = AudioCache.CreateFromFingerPrint(dbOptions, "game files");
 
             var packFileService = new Mock<IPackFileService>();
-            packFileService.Setup(x => x.GetAllPackfileContainers()).Returns([container.Object]);
+            packFileService.Setup(x => x.GetActiveGamePackFileContainers()).Returns([container.Object]);
             packFileService.Setup(x => x.FindFile(HeldBnkPath, It.IsAny<IPackFileContainer?>())).Returns(() =>
             {
                 if (holdReads() is { } hold)

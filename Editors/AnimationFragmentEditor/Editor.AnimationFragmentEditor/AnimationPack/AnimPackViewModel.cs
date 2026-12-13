@@ -68,7 +68,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
         public Func<IReadOnlyCollection<string>, string?> PickSlot { get; set; } = _ => null;
 
         readonly IStandardDialogs _dialogs;
-        readonly IGlobalEventHub _globalEventHub;
+        readonly IEventHub _eventHub;
 
         public AnimPackViewModel(IUiCommandFactory uiCommandFactory,
             IPackFileService pfs,
@@ -78,14 +78,14 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             MetaDataFileParser metaDataFileParser,
             IStandardDialogs dialogs,
             IPackFileDialogs packFileDialogs,
-            IGlobalEventHub globalEventHub,
+            IEventHub eventHub,
             LocalizationManager localizationManager)
         {
             _packFileDialogs = packFileDialogs;
             _localizationManager = localizationManager;
-            _globalEventHub = globalEventHub;
-            globalEventHub.Register<PackFileContainerFilesUpdatedEvent>(this, x => OnSavedElsewhere(x.Container, x.ChangedFiles));
-            globalEventHub.Register<PackFileContainerFilesAddedEvent>(this, x => OnSavedElsewhere(x.Container, x.AddedFiles));
+            _eventHub = eventHub;
+            eventHub.Register<PackFileContainerFilesUpdatedEvent>(this, x => OnSavedElsewhere(x.Container, x.ChangedFiles));
+            eventHub.Register<PackFileContainerFilesAddedEvent>(this, x => OnSavedElsewhere(x.Container, x.AddedFiles));
             _uiCommandFactory = uiCommandFactory;
             _pfs = pfs;
             _skeletonAnimationLookUpHelper = skeletonAnimationLookUpHelper;
@@ -272,7 +272,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
         }
 
         BinTableChecks Checks() => new(_pfs, _skeletonAnimationLookUpHelper, _metaDataFileParser, _packFile);
-        public void Close() => _globalEventHub.UnRegister(this);
+        public void Close() => _eventHub.UnRegister(this);
         // Text typed in the selected file but not yet applied counts too, so closing or reloading asks first
         private bool _hasUnsavedPackChanges;
         public bool HasUnsavedChanges

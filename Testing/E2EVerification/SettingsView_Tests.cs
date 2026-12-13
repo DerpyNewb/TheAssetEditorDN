@@ -33,10 +33,10 @@ namespace Test.E2EVerification
 
         static string SettingsFile(string name) => Path.Combine(Root(), "AssetEditor", "Views", "Settings", name);
         static XDocument View() => XDocument.Load(SettingsFile("SettingsView.xaml"));
-        static bool IsPluginsTab(XElement tab) => ((string?)tab.Attribute("Header"))?.Contains("SettingsWindow.Plugins") == true;
-        // Upstream's Plugins tab binds to its own view model, and upstream's tests cover it
+        static bool IsPluginTab(XElement tab) => ((string?)tab.Attribute("Header"))?.Contains("SettingsWindow.Plugin") == true;
+        // Upstream's Plugins tab binds to its own view model and upstream's tests cover it; its Plugin settings tab holds pages the plugins supply
         static List<XElement> TopTabs(XDocument view) => view.Descendants(Wpf + "TabItem").Where(t => !t.Ancestors(Wpf + "TabItem").Any()).ToList();
-        static List<XElement> SettingsTabs(XDocument view) => TopTabs(view).Where(t => !IsPluginsTab(t)).ToList();
+        static List<XElement> SettingsTabs(XDocument view) => TopTabs(view).Where(t => !IsPluginTab(t)).ToList();
         static Type ViewModel(string name) => typeof(AssetEditor.ViewModels.MainViewModel).Assembly.GetType("AssetEditor.ViewModels." + name)!;
 
         internal static IEnumerable<(XElement Element, string Path)> Bindings(XContainer scope) =>
@@ -76,11 +76,13 @@ namespace Test.E2EVerification
         {
             var view = View();
             var tabs = SettingsTabs(view);
-            Assert.That(TopTabs(view).Count(IsPluginsTab), Is.EqualTo(1), "the Plugins tab");
+            Assert.That(TopTabs(view).Count(IsPluginTab), Is.EqualTo(2), "the Plugins and Plugin settings tabs");
             // A setting is a field CommunityToolkit makes a property of; the generated name drops the underscore and capitalises.
+            // The plugin tabs' own state, such as the plugin settings page picked, is not one.
+            var pluginTabState = TopTabs(view).Where(IsPluginTab).SelectMany(Bindings).Select(x => x.Path).ToHashSet();
             var settings = ViewModel("SettingsViewModel").GetFields(BindingFlags.NonPublic | BindingFlags.Instance)
                 .Where(f => f.GetCustomAttribute<ObservablePropertyAttribute>() != null)
-                .Select(f => char.ToUpperInvariant(f.Name[1]) + f.Name[2..]).ToList();
+                .Select(f => char.ToUpperInvariant(f.Name[1]) + f.Name[2..]).Where(x => !pluginTabState.Contains(x)).ToList();
 
             var placed = settings.ToDictionary(s => s, s => tabs.Count(t => Bindings(t).Any(b => b.Path == s)));
 

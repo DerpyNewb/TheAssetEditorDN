@@ -432,19 +432,25 @@ namespace Test.AnimationMeta
             Assert.That(data.MetaDataItems, Has.Count.EqualTo(markers), "the scene was rebuilt without the sound tab's markers");
         }
 
-        // A new mesh clears the metas it played with, the .snd.metas among them.
+        // The .snd.metas go with the META files: a new mesh on the same skeleton keeps them, as it keeps the animation, and a mesh on
+        // another skeleton clears them.
         [Test]
-        public void MeshSwap_ClearsTheSndMetas()
+        public void MeshSwap_KeepsTheSndMetasOnTheSameSkeleton_AndClearsThemOnAnother()
         {
             _superView.SlotGrid.Rows.First(x => x.Slot.SlotName == "PERSISTENT_METADATA_ALIVE").Sound = WriteSndMeta("animations/derpy/throt_persistent.snd.meta");
             _superView.SlotSound = WriteSndMeta(SndMeta);
             Assert.That(_superView.Save(), Is.True);
             var data = _superView.SceneObjects[0].Data;
-            Assert.That(data.SoundMetaData, Is.Not.Null);
-            Assert.That(data.PersistSoundMetaData, Is.Not.Null);
+            var (sound, persistentSound) = (data.SoundMetaData, data.PersistSoundMetaData);
+            Assert.That(sound, Is.Not.Null);
+            Assert.That(persistentSound, Is.Not.Null);
 
             _superView.LoadFile(_runner.PackFileService.FindFile(@"variantmeshes\variantmeshdefinitions\skv_throt.variantmeshdefinition")!);
+            Assert.That((data.SoundMetaData, data.PersistSoundMetaData), Is.EqualTo((sound, persistentSound)));
+            Assert.That(_superView.SoundMetaEditor.ParsedFile, Is.Not.Null);
 
+            _runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), false);
+            _superView.LoadFile(_runner.PackFileService.FindFile(@"variantmeshes\wh_variantmodels\hu1\emp\emp_karl_franz\emp_karl_franz.rigid_model_v2")!);
             Assert.That((data.SoundMetaData, data.PersistSoundMetaData, _superView.SoundMetaEditor.ParsedFile), Is.EqualTo(((PackFile?)null, (PackFile?)null, (ParsedMetadataFile?)null)));
         }
 
@@ -688,7 +694,8 @@ namespace Test.AnimationMeta
             Assert.That(browse.ToolTip, Is.EqualTo("SuperView.BrowseSoundTab.Tooltip"), "the key, as tests have no language loaded");
             foreach (var language in new[] { "En", "Cn", "Fr" })
             {
-                var strings = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, $"Language_{language}.json")))!;
+                using var stream = typeof(SuperViewViewModel).Assembly.GetManifestResourceStream($"Language_{language}.json")!;
+                var strings = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
                 Assert.That(strings.GetValueOrDefault("SuperView.BrowseSoundTab.Tooltip"), Is.Not.Empty, language);
             }
         }

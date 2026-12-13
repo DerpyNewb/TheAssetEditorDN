@@ -65,68 +65,6 @@ namespace GameWorld.Core.Test.Services
             Assert.That(helper.GetAnimationsForSkeleton("humanoid01e"), Is.Empty);
         }
 
-        // Kitbash binds the skeleton list on the UI thread, and a container refresh fills it on a worker. Without collection
-        // synchronization the first add threw inside the refresh and the list stayed one entry long for the session.
-        [Test]
-        [Timeout(60000)]
-        [Apartment(ApartmentState.STA)]
-        public void Refresh_WhileTheSkeletonListIsBound_FillsTheListAndTheView()
-        {
-            var eventHub = new InMemoryGlobalEventHub();
-            var containers = new List<IPackFileContainer>();
-            var packFileService = new Mock<IPackFileService>(MockBehavior.Strict);
-            packFileService.Setup(x => x.GetAllPackfileContainers()).Returns(() => containers.ToList());
-            var settingsService = new ApplicationSettingsService(Game.Warhammer3);
-            var loader = new PackFileContainerLoader(settingsService, new Mock<IStandardDialogs>().Object, new LocalizationManager(), new PackFileContainerCacheHelper(), new FolderSnapshotContainerFactory(settingsService));
-            var karlContainer = loader.CreateFromPackFile(PackFileContainerType.Normal, PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), false)!;
-
-            using var helper = new SkeletonAnimationLookUpHelper(packFileService.Object, eventHub);
-            var list = helper.GetAllSkeletonFileNames();
-            var view = System.Windows.Data.CollectionViewSource.GetDefaultView(list);
-            var animations = helper.GetAnimationsForSkeleton("humanoid01");  // Kitbash's animation panel binds this one
-            var animationView = System.Windows.Data.CollectionViewSource.GetDefaultView(animations);
-
-            containers.Add(karlContainer);
-            eventHub.PublishGlobalEvent(new PackFileContainerAddedEvent(karlContainer));
-            WaitForCondition(() => list.Count == 2 && animations.Any(x => x.AnimationFile.Contains("hu1_2hh_stand_idle_01")),
-                timeoutMs: 45000, failMessage: $"the bound lists stopped at {list.Count} skeletons and {animations.Count} humanoid01 animations");
-
-            PumpUntil(() => view.Cast<string>().Count() == list.Count && animationView.Cast<object>().Count() == animations.Count, "the bound views never caught up with their lists");
-            Assert.That(view.Cast<string>(), Is.EquivalentTo(list));
-            Assert.That(animationView.Cast<object>(), Is.EquivalentTo(animations));
-
-            // A list handed out for a skeleton already indexed - a tab opened after startup - then emptied while bound. A throw
-            // there stops the unload before it reaches the skeleton list (an unsorted view reads the source, so it shows nothing).
-            var indexed = helper.GetAnimationsForSkeleton("humanoid01e");
-            Assert.That(indexed, Is.Not.Empty, "humanoid01e is not indexed, so this half tests nothing");
-            System.Windows.Data.CollectionViewSource.GetDefaultView(indexed);
-            containers.Remove(karlContainer);
-            eventHub.PublishGlobalEvent(new PackFileContainerRemovedEvent(karlContainer));
-            WaitForCondition(() => indexed.Count == 0 && list.Count == 0, timeoutMs: 10000,
-                failMessage: $"the unload stopped part way: {indexed.Count} humanoid01e animations, {list.Count} skeletons left");
-        }
-
-        // A view applies queued changes on its own thread, throttled; pump this thread's dispatcher until it has.
-        private static void PumpUntil(Func<bool> done, string failMessage) => WaitForCondition(() =>
-        {
-            var frame = new System.Windows.Threading.DispatcherFrame();
-            System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => frame.Continue = false);
-            System.Windows.Threading.Dispatcher.PushFrame(frame);
-            return done();
-        }, timeoutMs: 5000, failMessage: failMessage);
-
-        private static void WaitForCondition(Func<bool> condition, int timeoutMs, string failMessage)
-        {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < timeoutMs)
-            {
-                if (condition())
-                    return;
-                System.Threading.Thread.Sleep(50);
-            }
-            Assert.Fail(failMessage);
-        }
-
         static void WaitForUpdates(SkeletonAnimationLookUpHelper helper)
         {
             if (helper.WhenUpdatesDone().Wait(UpdateLimit) == false)

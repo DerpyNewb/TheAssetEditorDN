@@ -289,7 +289,7 @@ namespace Test.VfxEditor
             var packs = new Mock<IPackFileService>();
             packs.Setup(x => x.GetFullPath(It.IsAny<PackFile>(), It.IsAny<IPackFileContainer?>())).Returns(FilePath);
             Action<PackFileContainerManipulationEvent>? packsChanged = null;
-            var hub = new Mock<IGlobalEventHub>();
+            var hub = new Mock<IEventHub>();
             hub.Setup(x => x.Register(It.IsAny<object>(), It.IsAny<Action<PackFileContainerManipulationEvent>>()))
                 .Callback<object, Action<PackFileContainerManipulationEvent>>((_, action) => packsChanged = action);
             var editor = new VmdEditorViewModel(packs.Object, Mock.Of<IFileSaveService>(), Mock.Of<IStandardDialogs>(), Mock.Of<IPackFileDialogs>(), Mock.Of<IUiCommandFactory>(), hub.Object, Mock.Of<IEditorManager>());

@@ -24,7 +24,7 @@ namespace Shared.Ui
         {
         }
 
-        public override IReadOnlyList<Type> ExtensionPoints => [typeof(IPackFileContextMenuRegistration), typeof(IPackFileTooltipProvider)];
+        public override IReadOnlyList<Type> ExtensionPoints => [typeof(IPackFileContextMenuRegistration), typeof(IPackFileTooltipProvider), typeof(HotkeyDefinition)];
 
         public override void ConfigureServices(IServiceCollection services)
         {

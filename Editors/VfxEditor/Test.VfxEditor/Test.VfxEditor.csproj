@@ -26,6 +26,8 @@
         <ProjectReference Include="..\Editors.VfxEditor\Editors.VfxEditor.csproj" />
         <ProjectReference Include="..\..\Kitbashing\KitbasherEditor\Editors.KitbasherEditor.csproj" />
         <ProjectReference Include="..\..\MetaDataEditor\SuperView\Editors.SuperView.csproj" />
+        <!-- VmdEditorViewTests load the app's own theme. -->
+        <ProjectReference Include="..\..\..\AssetEditor\AssetEditor.csproj" />
     </ItemGroup>
 
     <ItemGroup>

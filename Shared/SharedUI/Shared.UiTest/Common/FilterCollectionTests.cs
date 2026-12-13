@@ -56,6 +56,21 @@ namespace Shared.UiTest.Common
             Assert.That(asked, Is.EqualTo(2));
         }
 
+        // Super View's bin list has two: the question about unsaved META edits, then the slot grid, which saves its edits and
+        // allows. With only the last answer counted, a Cancel to the question still changed the bin.
+        [Test]
+        public void APickAnyHandlerRefuses_IsRefused_AndTheLaterHandlersAreNotAsked()
+        {
+            var slots = Slots(_ => false);
+            var laterAsked = 0;
+            slots.BeforeSelectedItemChanged += _ => { laterAsked++; return true; };
+
+            slots.SelectedItem = Run;
+
+            Assert.That(slots.SelectedItem, Is.Null);
+            Assert.That(laterAsked, Is.Zero);
+        }
+
         [Test]
         public void FilteringTheSelectedItemOutOfTheListKeepsItSelected()
         {

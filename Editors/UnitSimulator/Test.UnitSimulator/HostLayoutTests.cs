@@ -27,7 +27,7 @@ namespace Test.UnitSimulator
         // An editor with no panes of its own, so the host's single editor panel is there: the host's own behaviour.
         internal static Editors.Shared.Core.Common.BaseControl.EditorHostBase OpenPlain()
         {
-            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
+            var runner = new AssetEditorTestRunner([new Editor.VisualSkeletonEditor.SkeletonEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             return (Editors.Shared.Core.Common.BaseControl.EditorHostBase)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.VisualSkeletonEditor);
         }
@@ -289,7 +289,7 @@ namespace Test.UnitSimulator
         public void TheMountTool_OpensWithTheDefaultLayout_AndKeepsItsOwn()
         {
             var folder = TempFolder();
-            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin(), new Editors.RiderAnimationEditor.RiderAnimationEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var mount = (Shared.Core.ToolCreation.IEditorInterface)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.MountTool_Editor);
             using (var shown = Show(mount, new EditorHostView { Layouts = new(folder) }))
@@ -363,7 +363,7 @@ namespace Test.UnitSimulator
         [Test, Apartment(ApartmentState.STA)]
         public void AnEditorThatDeclaresNoPanes_KeepsTheSingleEditorPanel()
         {
-            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
+            var runner = new AssetEditorTestRunner([new Editor.VisualSkeletonEditor.SkeletonEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var skeleton = runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.VisualSkeletonEditor);
             using var shown = Show(skeleton);
@@ -375,7 +375,7 @@ namespace Test.UnitSimulator
         public void AUnitSimulatorLayoutSavedBeforeItsPanes_LoadsTheDefault()
         {
             var folder = TempFolder();
-            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin(), new Editors.RiderAnimationEditor.RiderAnimationEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var mount = runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.MountTool_Editor);
             using (var old = Show(mount))
