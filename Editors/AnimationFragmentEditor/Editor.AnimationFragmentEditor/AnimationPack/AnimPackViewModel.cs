@@ -365,7 +365,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
                     "Saving writes this editor's copy over that change.\n\nSave anyway?", "Save") != ShowMessageBoxResult.OK)
                 return false;
 
-            var newAnimPack = new AnimationPackFileDatabase(_pfs.GetFullPath(_packFile));
+            var newAnimPack = new AnimationPackFileDatabase(_pfs.TryGetFullPath(_packFile) ?? _packFile.Name);
 
             foreach (var file in AnimationPackItems.PossibleValues)
                 newAnimPack.AddFile(file);

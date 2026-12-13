@@ -4,7 +4,6 @@ using Shared.Core.Settings;
 
 namespace Shared.CoreTest.Settings
 {
-    // The fork's settings file before 2026-12: every enum a number, and its games numbered in another order
     public class LegacySettingsNumbersTests
     {
         [Test]

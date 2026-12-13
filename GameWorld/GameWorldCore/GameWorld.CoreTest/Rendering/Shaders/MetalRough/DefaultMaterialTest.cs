@@ -16,7 +16,6 @@ using Shared.GameFormats.RigidModel.Types;
 using Shared.GameFormats.WsModel;
 using Test.TestingUtility.TestUtility;
 using Shared.TestUtility;
-using Test.TestingUtility.TestUtility;
 using Game = Shared.Core.Games.Game;
 
 namespace GameWorld.Core.Test.Rendering.Shaders.MetalRough

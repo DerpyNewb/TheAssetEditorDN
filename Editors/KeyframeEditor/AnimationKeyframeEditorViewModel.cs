@@ -187,9 +187,6 @@ namespace Editors.KeyframeEditor
                 IsDirty.Value = true;
         }
 
-        bool ConfirmDiscardEdits() =>
-            !IsDirty.Value || Confirm("AnimationKeyframeEditor.DiscardEdits");
-
         private void OutputAnimationSetSelected(IAnimationBinGenericFormat newValue)
         {
 

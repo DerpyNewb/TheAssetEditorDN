@@ -393,13 +393,6 @@ namespace GameWorld.Core.Services
                 return;
             }
 
-            // CA ships a few zero-byte .anim files; one line each, not a parse failure with a stack trace.
-            if (byteChunk.Length == 0)
-            {
-                _logger.Here().Warning("Skipping empty animation file - " + fullPath);
-                return;
-            }
-
             try
             {
                 var animationSkeletonName = AnimationFile.GetAnimationName(byteChunk);
@@ -460,7 +453,6 @@ namespace GameWorld.Core.Services
             if (container.Animations.Count == 0 && container.SkeletonPaths.Count == 0)
                 _containers.Remove(packFileContainer);
         }
-
 
         public ObservableCollection<AnimationReference> GetAnimationsForSkeleton(string skeletonName)
         {

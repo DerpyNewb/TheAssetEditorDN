@@ -6,7 +6,6 @@ namespace Shared.CoreTest.Settings
 {
     public class ApplicationSettingsTests
     {
-        // ApplicationSettingsService.Save and Load go through JsonSerializer with these options.
         [Test]
         public void KitbashSaveChoices_SurviveTheSettingsFile()
         {

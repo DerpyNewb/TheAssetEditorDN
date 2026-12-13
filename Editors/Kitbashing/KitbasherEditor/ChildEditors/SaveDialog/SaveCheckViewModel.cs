@@ -9,7 +9,6 @@ using Editors.KitbasherEditor.ChildEditors.ReplaceTexturePaths;
 using GameWorld.Core.Commands.Object;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Services;
-using Editors.KitbasherEditor.Services.SceneSaving;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
 using Shared.Core.Services;
