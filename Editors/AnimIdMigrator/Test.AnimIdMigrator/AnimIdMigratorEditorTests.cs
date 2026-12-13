@@ -337,6 +337,7 @@ namespace Test.AnimIdMigrator
             }
 
             public PackFile? SaveAs(string fullPathWithExtention, byte[] content) => throw new NotSupportedException();
+            public PackFile? SaveOpenFile(PackFile? file, string extention, byte[] content) => throw new NotSupportedException();
         }
     }
 }

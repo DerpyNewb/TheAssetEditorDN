@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.IO;
 using System.Text.RegularExpressions;
 using Shared.ByteParsing;
@@ -14,7 +15,7 @@ namespace Editors.Shared.Core.Common
     {
         /// <summary>Every loaded battle table by name, one copy each (OneCopyEach). Reads every animpack: call it once and keep the result.</summary>
         public static Dictionary<string, IAnimationBinGenericFormat> AllByName(IPackFileService pfs) =>
-            OneCopyEach(pfs, PackFileServiceUtility.GetAllAnimPacks(pfs).SelectMany(x => AnimationPackSerializer.Load(x, pfs).GetGenericAnimationSets()))
+            OneCopyEach(pfs, PackFileServiceUtility.GetAllAnimPacks(pfs).SelectMany(x => AnimationPackSerializer.Load(x.DataSource.ReadDataAsChunk(), pfs.GetFullPath(x)).GetGenericAnimationSets()))
                 .GroupBy(x => x.Name).ToDictionary(x => x.Key, x => x.First());
 
         /// <summary>The tables with one copy of each path. A table is listed once per animpack holding it: CA ships most in two, and mods
@@ -32,7 +33,7 @@ namespace Editors.Shared.Core.Common
                 if (editable == null || animPack == null)
                     return null;
                 if (!editableAnimPacks.TryGetValue(animPack, out var sets))
-                    editableAnimPacks[animPack] = sets = pfs.FindFile(animPack, editable) is { } file ? AnimationPackSerializer.Load(file, pfs).GetGenericAnimationSets() : null;
+                    editableAnimPacks[animPack] = sets = pfs.FindFile(animPack, editable) is { } file ? AnimationPackSerializer.Load(file.DataSource.ReadDataAsChunk(), pfs.GetFullPath(file)).GetGenericAnimationSets() : null;
                 return sets;
             }
 
@@ -66,7 +67,7 @@ namespace Editors.Shared.Core.Common
         /// <summary>Adds a slot as a copy of a row: its files, blend, weight and weapon bones. Kept in id order, as CA's tables are.</summary>
         public static void AddSlot(AnimationBinWh3 table, string slotName, AnimationBinEntry copyOf)
         {
-            var slot = AnimationSlotTypeHelperWh3.GetfromValue(slotName) ?? throw new ArgumentException($"{slotName} is not a WH3 slot");
+            var slot = AnimationSlots.For(Game.Warhammer3).GetfromValue(slotName) ?? throw new ArgumentException($"{slotName} is not a WH3 slot");
             if (table.AnimationTableEntries.Any(x => x.AnimationId == (uint)slot.Id))
                 throw new ArgumentException($"{table.FileName} already has {slotName}");
 
@@ -171,7 +172,7 @@ namespace Editors.Shared.Core.Common
                 return null;
             if (table.Parent?.FileName is { } path && pfs.FindFile(path, editable) is { } same)
                 return (path, same);
-            foreach (var (name, file) in PackFileServiceUtility.FindAllWithExtentionIncludePaths(pfs, ".animpack", editable))
+            foreach (var (name, file) in pfs.FindAllWithExtention(".animpack", editable))
             {
                 try
                 {
@@ -201,7 +202,7 @@ namespace Editors.Shared.Core.Common
         /// table picked from a list read before an earlier save is that save's original, and an edit to it would undo the save.</summary>
         public static AnimationBinWh3 Latest(IPackFileService pfs, AnimationBinWh3 table) =>
             InEditable(pfs, table) is not { } own ? table
-                : AnimationPackSerializer.Load(own.File, pfs).GetGenericAnimationSets().OfType<AnimationBinWh3>().FirstOrDefault(x => x.FileName == table.FileName) ?? table;
+                : AnimationPackSerializer.Load(own.File.DataSource.ReadDataAsChunk(), pfs.GetFullPath(own.File)).GetGenericAnimationSets().OfType<AnimationBinWh3>().FirstOrDefault(x => x.FileName == table.FileName) ?? table;
 
         /// <summary>Writes a table no animpack holds yet (a baked rider's) into the editable pack's own animpack, OwnAnimPackPath, in
         /// place of a table of its name already there. Null when saved, else why not.</summary>

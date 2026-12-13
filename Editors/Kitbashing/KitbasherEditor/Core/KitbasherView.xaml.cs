@@ -2,13 +2,12 @@
 using System.Windows.Controls;
 using System.Windows.Input;
 using Editors.KitbasherEditor.Core.MenuBarViews;
-using Editors.KitbasherEditor.ViewModels;
 using Shared.Core.PackFiles.Models;
 using Shared.Ui.BaseDialogs.PackFileTree;
 using Shared.Ui.Common;
-using Shared.Ui.Common.MenuSystem;
+using Editors.KitbasherEditor.Core.MenuSystem;
 
-namespace KitbasherEditor.Views
+namespace Editors.KitbasherEditor.Core
 {
     /// <summary>
     /// Interaction logic for KitbasherView.xaml

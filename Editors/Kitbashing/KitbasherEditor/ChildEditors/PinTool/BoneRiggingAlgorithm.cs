@@ -1,3 +1,4 @@
+using Editors.KitbasherEditor.Core.RootScene;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Editors.KitbasherEditor.ChildEditors.PinTool.Commands;
 using Editors.KitbasherEditor.Core;

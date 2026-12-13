@@ -1,7 +1,7 @@
 ﻿using Editors.KitbasherEditor.Core.MenuBarViews;
+using Editors.KitbasherEditor.Interactions;
 using GameWorld.Core.Components.Gizmo;
-using KitbasherEditor.ViewModels.MenuBarViews;
-using Shared.Ui.Common.MenuSystem;
+using Editors.KitbasherEditor.Core.MenuSystem;
 using System.Windows.Input;
 
 namespace Editors.KitbasherEditor.UiCommands
@@ -20,7 +20,8 @@ namespace Editors.KitbasherEditor.UiCommands
         }
     }
 
-    internal class MoveGizmoModeCommand(GizmoComponent gizmoComponent, TransformToolViewModel transformToolViewModel) : ITransientKitbasherUiCommand
+    internal class MoveGizmoModeCommand(GizmoComponent gizmoComponent, TransformToolViewModel transformToolViewModel,
+        KitbashInteractionHost interactionHost) : ITransientKitbasherUiCommand
     {
         public string ToolTip { get; set; } = "Move Gizmo";
         public ActionEnabledRule EnabledRule => ActionEnabledRule.Always;
@@ -28,13 +29,15 @@ namespace Editors.KitbasherEditor.UiCommands
 
         public void Execute()
         {
+            interactionHost.NativeToolSelected();
             gizmoComponent.ResetScale();
             transformToolViewModel.SetMode(TransformToolViewModel.TransformMode.Translate);
             gizmoComponent.SetGizmoMode(GizmoMode.Translate);
         }
     }
 
-    internal class RotateGizmoModeCommand(GizmoComponent gizmoComponent, TransformToolViewModel transformToolViewModel) : ITransientKitbasherUiCommand
+    internal class RotateGizmoModeCommand(GizmoComponent gizmoComponent, TransformToolViewModel transformToolViewModel,
+        KitbashInteractionHost interactionHost) : ITransientKitbasherUiCommand
     {
         public string ToolTip { get; set; } = "Rotate Gizmo";
         public ActionEnabledRule EnabledRule => ActionEnabledRule.Always;
@@ -42,13 +45,15 @@ namespace Editors.KitbasherEditor.UiCommands
 
         public void Execute()
         {
+            interactionHost.NativeToolSelected();
             gizmoComponent.ResetScale();
             transformToolViewModel.SetMode(TransformToolViewModel.TransformMode.Rotate);
             gizmoComponent.SetGizmoMode(GizmoMode.Rotate);
         }
     }
 
-    internal class ScaleGizmoModeCommand(GizmoComponent gizmoComponent, TransformToolViewModel transformToolViewModel) : ITransientKitbasherUiCommand
+    internal class ScaleGizmoModeCommand(GizmoComponent gizmoComponent, TransformToolViewModel transformToolViewModel,
+        KitbashInteractionHost interactionHost) : ITransientKitbasherUiCommand
     {
         public string ToolTip { get; set; } = "Scale Gizmo";
         public ActionEnabledRule EnabledRule => ActionEnabledRule.Always;
@@ -56,6 +61,7 @@ namespace Editors.KitbasherEditor.UiCommands
 
         public void Execute()
         {
+            interactionHost.NativeToolSelected();
             gizmoComponent.ResetScale();
             transformToolViewModel.SetMode(TransformToolViewModel.TransformMode.Scale);
             gizmoComponent.SetGizmoMode(GizmoMode.NonUniformScale);

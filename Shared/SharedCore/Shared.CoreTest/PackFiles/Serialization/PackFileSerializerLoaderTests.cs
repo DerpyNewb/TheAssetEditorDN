@@ -1,4 +1,6 @@
-﻿using Shared.Core.PackFiles.Models;
+﻿using Shared.TestUtility;
+using Shared.Core.Games;
+using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.Containers;
 using Shared.Core.PackFiles.Models.FileSources;
 using Shared.Core.PackFiles.Serialization;
@@ -23,19 +25,19 @@ namespace Shared.CoreTest.PackFiles.Serialization
 
         static byte[] Pack(params string[] paths)
         {
-            var container = PackFileContainer.CreatePackFile("damaged", "damaged.pack", PackFileVersion.PFH5);
+            var container = PackFileContainer.CreatePackFile("damaged", Game.Warhammer3, "damaged.pack", PackFileVersion.PFH5);
             for (var i = 0; i < paths.Length; i++)
                 container.AddOrUpdateFile(paths[i], new PackFile(Path.GetFileName(paths[i]), new MemorySource(Content(i))));
             using var ms = new MemoryStream();
             using var writer = new BinaryWriter(ms);
-            PackFileSerializerWriter.SaveToByteArray(PackName, container, writer, GameInformationDatabase.GetGameById(GameTypeEnum.Warhammer3));
+            PackFileSerializerWriter.SaveToByteArray(PackName, container, writer, GameInformationDatabase.GetGameById(Game.Warhammer3));
             return ms.ToArray();
         }
 
         static PackFileContainer Load(byte[] bytes)
         {
             using var reader = new BinaryReader(new MemoryStream(bytes));
-            return PackFileSerializerLoader.Load(PackName, bytes.LongLength, reader, new CustomPackDuplicateFileResolver());
+            return PackFileSerializerLoader.Load(PackName, bytes.LongLength, reader, new CustomPackDuplicateFileResolver(new FailingMessageDialogs()), Game.Warhammer3);
         }
 
         [Test]

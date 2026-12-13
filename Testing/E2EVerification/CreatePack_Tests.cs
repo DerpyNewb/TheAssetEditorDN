@@ -1,3 +1,5 @@
+using E2EVerification;
+using Shared.Core.Games;
 using System.Text.Json;
 using System.Xml.Linq;
 using AssetEditor.ViewModels;
@@ -24,7 +26,7 @@ internal class CreatePack_Tests
             var path = Path.Combine(directory.FullName, "new.pack");
             if (action == "existing")
                 File.WriteAllBytes(path, [1, 2, 3]);
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var previous = runner.CreateOutputPack();
             runner.Dialogs.Setup(x => x.ShowSystemSaveFileDialog(It.IsAny<string>(), It.IsAny<string>(), "pack"))

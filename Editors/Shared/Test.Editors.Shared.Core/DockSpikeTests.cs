@@ -2,12 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using AvalonDock;
 using AvalonDock.Layout;
-using GameWorld.Core.WpfWindow.Internals;
 
 namespace Test.Editors.Shared.Core
 {
-    // The docking design's first question: does AvalonDock build and lay out on net10.0-windows at all. And the second one it
-    // raises for the 3D view: is the nearest TabControl above a document's content AvalonDock's own pane.
+    // The docking design's first question: does AvalonDock build and lay out on net10.0-windows at all.
     [Apartment(ApartmentState.STA)]
     public class DockSpikeTests
     {
@@ -32,9 +30,6 @@ namespace Test.Editors.Shared.Core
             {
                 window.UpdateLayout();
                 Assert.That(content.ActualWidth, Is.GreaterThan(0));
-
-                var tab = LogicalTreeHelperEx.FindParent<TabControl>((Border)content.Content);
-                TestContext.Out.WriteLine($"nearest TabControl above the document's content: {tab?.GetType().FullName ?? "none"}");
             }
             finally
             {

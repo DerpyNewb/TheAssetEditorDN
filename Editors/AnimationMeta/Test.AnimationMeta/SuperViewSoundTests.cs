@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.AnimationMeta;
+using Shared.Core.Games;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Windows;
@@ -10,6 +13,7 @@ using Editors.Audio.SoundTriggers;
 using Editors.Shared.Core.Common;
 using Editors.Shared.Core.Common.BaseControl;
 using Microsoft.Xna.Framework;
+using Game = Shared.Core.Games.Game;
 using Moq;
 using NAudio.Wave;
 using Shared.Core.Commands;
@@ -96,7 +100,7 @@ namespace Test.AnimationMeta
             _bank.Tag("Derpy_Slot", SlotLeaf);
             _bank.Tag("Derpy_PersistSnd", PersistSndLeaf);
 
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             _superView = Open();
@@ -104,7 +108,7 @@ namespace Test.AnimationMeta
             {
                 Mesh = _runner.PackFileService.FindFile(ThrotVmd)!,
                 FragmentName = ThrotTable,
-                AnimationSlot = DefaultAnimationSlotTypeHelper.GetfromValue("ATTACK_5")
+                AnimationSlot = AnimationSlots.For(Game.Warhammer2).GetfromValue("ATTACK_5")
             });
             Assert.That(_superView.SlotGrid.SelectedRow?.Slot.SlotName, Is.EqualTo("ATTACK_5"), "Throt ATTACK_5 did not load");
             Assert.That(_superView.PersistentMetaEditor.ParsedFile, Is.Not.Null, "Throt's persistent meta");

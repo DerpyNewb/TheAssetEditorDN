@@ -28,7 +28,7 @@ namespace Editors.GltfImportExport.Blender
         {
             var list = Build(title, result);
             if (list.HasData)
-                CommonControls.BaseDialogs.ErrorListDialog.ErrorListWindow.ShowDialog(title, list, false);
+                global::Shared.Ui.BaseDialogs.ErrorListDialog.ErrorListWindow.ShowDialog(title, list, false);
         }
     }
 }

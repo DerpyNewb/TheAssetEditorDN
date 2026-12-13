@@ -1,13 +1,14 @@
+using Moq;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using CommonControls.Editors.BoneMapping.View;
+using Editors.Shared.Core.Editors.BoneMapping.View;
 using Shared.Core.Services;
 using Shared.Ui.Common.ValueConverters;
-using Shared.Ui.Editors.BoneMapping;
+using Editors.Shared.Core.Editors.BoneMapping;
 
 namespace Test.Editors.Shared.Core.BoneMapping
 {
@@ -37,7 +38,7 @@ namespace Test.Editors.Shared.Core.BoneMapping
             foreach (var bone in new[] { _targetRoot, _head })     // as CreateFromSkeleton marks a target skeleton's bones
                 bone.IsUsedByCurrentModel.Value = true;
 
-            _viewModel = new BoneMappingViewModel(new LocalizationManager());
+            _viewModel = new BoneMappingViewModel(new LocalizationManager(), Mock.Of<IStandardDialogs>());
             _viewModel.Initialize(new RemappedAnimatedBoneConfiguration
             {
                 MeshSkeletonName = "source",

@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using AssetEditor.Services;
 using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -114,6 +115,13 @@ namespace AssetEditor.ViewModels
             }
         }
 
+        public static void DeleteCacheDirectory()
+        {
+            var cacheDirectory = DirectoryHelper.CacheDirectory;
+            if (Directory.Exists(cacheDirectory))
+                Directory.Delete(cacheDirectory, true);
+        }
+
         public static void InstallOnExit(string releaseDirectory)
         {
             var mainWindow = Application.Current.MainWindow;
@@ -122,6 +130,15 @@ namespace AssetEditor.ViewModels
             mainWindow.Close();
             if (!closed)
                 return;
+
+            try
+            {
+                DeleteCacheDirectory();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Logging.Create<UpdaterViewModel>().Warning($"The cache was not cleared: {exception.Message}");
+            }
 
             var startInfo = new ProcessStartInfo(Path.Combine(releaseDirectory, UpdateInstaller.UpdaterExe))
             {

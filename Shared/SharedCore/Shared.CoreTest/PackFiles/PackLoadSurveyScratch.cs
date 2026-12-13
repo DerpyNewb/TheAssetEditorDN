@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+﻿using Shared.Core.Games;
+using System.Collections.Concurrent;
 using System.Text;
 using Shared.Core.PackFiles.Serialization;
 using Shared.Core.PackFiles.Utility;
@@ -25,7 +26,7 @@ namespace Shared.CoreTest.PackFiles
                 {
                     using var stream = File.OpenRead(path);
                     using var reader = new BinaryReader(stream, Encoding.ASCII);
-                    var pack = PackFileSerializerLoader.Load(path, stream.Length, reader, new CaPackDuplicateFileResolver());
+                    var pack = PackFileSerializerLoader.Load(path, stream.Length, reader, new CaPackDuplicateFileResolver(), Game.Warhammer3);
                     Interlocked.Add(ref files, pack.GetFileCount());
                     if (pack.DamagedFiles.Count != 0)
                         damaged.Add($"{path}: {pack.DamagedFiles.Count} damaged, first {pack.DamagedFiles[0]}");

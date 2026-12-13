@@ -24,6 +24,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Editors.PortraitSettingsEditor\Editors.PortraitSettingsEditor.csproj" />
+        <!-- The typed-text tests commit through the main window, as the app does. -->
+        <ProjectReference Include="..\..\..\AssetEditor\AssetEditor.csproj" />
         <ProjectReference Include="..\..\..\Testing\Shared\Test.TestingUtility.csproj" />
     </ItemGroup>
 

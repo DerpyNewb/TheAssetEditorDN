@@ -1,3 +1,6 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.AnimationMeta;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -175,7 +178,7 @@ namespace Test.AnimationMeta
             Assume.That(data != null && Directory.Exists(data), "set WH3_DATA to the game's data folder");
             var output = Environment.GetEnvironmentVariable("SOUND_TIMING_OUT") ?? Path.Combine(Path.GetTempPath(), "sound_timing");
             Directory.CreateDirectory(output);
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
             foreach (var pack in new[] { "db.pack", "audio_base_bnk.pack", "audio_base.pack", "audio_en_bnk.pack", "audio_en.pack", "anim.pack", "anim2.pack", "anim_3.pack" })
             {

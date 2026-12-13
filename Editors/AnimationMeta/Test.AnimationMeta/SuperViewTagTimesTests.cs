@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.AnimationMeta;
+using Shared.Core.Games;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -42,7 +45,7 @@ namespace Test.AnimationMeta
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             _superView = (SuperViewViewModel)_runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.SuperView_Editor);
@@ -50,7 +53,7 @@ namespace Test.AnimationMeta
             {
                 Mesh = _runner.PackFileService.FindFile(@"variantmeshes\variantmeshdefinitions\skv_throt.variantmeshdefinition")!,
                 FragmentName = @"animations/database/battle/bin/hu17_dlc16_throt.bin",
-                AnimationSlot = DefaultAnimationSlotTypeHelper.GetfromValue("ATTACK_5")
+                AnimationSlot = AnimationSlots.For(Game.Warhammer2).GetfromValue("ATTACK_5")
             });
             Assert.That(Length, Is.GreaterThan(0.5f), "Throt ATTACK_5 did not load");
         }

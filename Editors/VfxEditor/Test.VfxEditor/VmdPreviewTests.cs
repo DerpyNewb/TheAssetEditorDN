@@ -1,3 +1,6 @@
+using Editors.SuperView;
+using Editors.KitbasherEditor;
+using Editors.VfxEditor;
 using Editors.Shared.Core.Common.BaseControl;
 using Editors.VfxEditor.VariantMesh;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +18,7 @@ namespace Test.VfxEditor
 
         static (AssetEditorTestRunner Runner, VmdEditorViewModel Editor) Open()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin(), new KitbasherPlugin(), new SuperViewPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var editor = runner.CommandFactory.Create<OpenEditorCommand>().Execute<VmdEditorViewModel>(runner.PackFileService.FindFile(ThrotVmd)!, EditorEnums.VariantMesh_Editor);

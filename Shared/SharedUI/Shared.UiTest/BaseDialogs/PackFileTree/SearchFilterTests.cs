@@ -1,6 +1,8 @@
-﻿using Shared.Core.PackFiles;
+﻿using Shared.Core.PackFiles.Models.Containers;
+using Shared.Core.Games;
+using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
-using Shared.Core.PackFiles.Models.Containers;
+using Shared.TestUtility;
 using Shared.Core.PackFiles.Utility;
 using Shared.Ui.BaseDialogs.PackFileTree;
 
@@ -76,7 +78,7 @@ namespace Shared.UiTest.BaseDialogs.PackFileTree
             var files = new[] { "bst_minotaur.dds", "bst-minotaur.dds" }
                 .Select((name, i) => ($"variantmeshes\\{name}", name, (long)i * 10, 10L, false, false, CompressionFormat.None, 0u))
                 .ToArray();
-            _packFileService.AddContainer(CachedPackFileContainer.CreateFromFileList("All Game Packs", files, useInMemoryDb: true,
+            _packFileService.AddContainer(CachedPackFileContainer.CreateFromFileList("All Game Packs", files, useInMemoryDb: true, game: Game.Warhammer3,
                 systemFilePath: @"c:\game\data", sourcePackFilePath: @"c:\game\data\pack1.pack"));
             var vm = CreateBrowser();
 
@@ -247,7 +249,7 @@ namespace Shared.UiTest.BaseDialogs.PackFileTree
             vm.Filter.FilterText = "hero";
 
             // Act - add a new container
-            var container2 = PackFileContainer.CreatePackFile("mod2", "c:\\mod2.pack");
+            var container2 = PackFileServiceTestHelper.CreatePackFile("mod2", "c:\\mod2.pack");
             var file1 = PackFile.CreateFromASCII("hero_shield.dds", "data");
             var file2 = PackFile.CreateFromASCII("enemy.dds", "data");
             container2.AddOrUpdateFile("textures\\hero_shield.dds", file1);

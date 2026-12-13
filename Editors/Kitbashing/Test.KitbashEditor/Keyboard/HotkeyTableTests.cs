@@ -1,10 +1,12 @@
-﻿using System.Reflection;
+﻿using Editors.KitbasherEditor.Core.MenuSystem;
+using Editors.KitbasherEditor;
+using System.Reflection;
 using System.Windows.Input;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Gizmo;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
-using KitbasherEditor.ViewModels.MenuBarViews;
+using Editors.KitbasherEditor.Core.MenuBarViews;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Commands;
 using Shared.Ui.Common.MenuSystem;
@@ -25,7 +27,7 @@ namespace Test.KitbashEditor.Keyboard
         [SetUp]
         public void OpenKarl()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(TestFiles.KarlPackFile, true);
             _runner.CommandFactory.Create<OpenEditorCommand>().Execute(_runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);
@@ -72,7 +74,7 @@ namespace Test.KitbashEditor.Keyboard
         public void SettingsListsEveryHotkeyTheMenuHas_WithTheDefaultTheBuiltCommandGives()
         {
             var built = Actions().ToDictionary(x => MenuBarViewModel.HotkeyId(x.Key),
-                x => ((Editors.KitbasherEditor.Core.MenuBarViews.IKitbasherUiCommand)x.Value.GetType().GetField("_instance", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(x.Value)!).HotKey)
+                x => ((Editors.KitbasherEditor.Core.MenuSystem.IKitbasherUiCommand)x.Value.GetType().GetField("_instance", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(x.Value)!).HotKey)
                 .Where(x => x.Value != null).ToDictionary();
             var listed = _runner.ServiceProvider.GetRequiredService<HotkeyService>().Definitions.Where(x => x.Group == "Hotkeys.Group.Kitbash").ToDictionary(x => x.Id, x => x.Default);
 

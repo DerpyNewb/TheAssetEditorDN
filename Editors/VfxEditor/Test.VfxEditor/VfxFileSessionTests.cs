@@ -1,13 +1,12 @@
-using Editors.VfxEditor.Document;
-using System.Text;
-using Editors.VfxEditor;
+﻿using Editors.VfxEditor;
 using Moq;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.FileSources;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.Settings;
+using Editors.VfxEditor.Document;
+using System.Text;
 using Test.TestingUtility.TestUtility;
 using Shared.TestUtility;
 
@@ -22,15 +21,15 @@ namespace Test.VfxEditor
         [SetUp]
         public void Setup()
         {
-            _packFileService = TestPackFileService.Create(enforceGameFilesMustBeLoaded: false);
-            var source = _packFileService.CreateNewPackFileContainer("source", PackFileVersion.PFH5, PackFileCAType.MOD);
+            _packFileService = PackFileServiceTestHelper.Create(enforceGameFilesMustBeLoaded: false);
+            var source = _packFileService.CreateNewPackFileContainer("source", PackFileCAType.MOD);
             _packFileService.AddFilesToPack(source, [
                 new NewPackFileEntry("vfx", PackFile.CreateFromBytes("fx.xml", Fixtures.Utf16(Fixtures.Default))),
                 new NewPackFileEntry("vfx", PackFile.CreateFromBytes("lib.xml", Fixtures.Utf16(Fixtures.Effect(emitters: Fixtures.Emitters("t1", "t2"))))),
                 new NewPackFileEntry("vfx\\materials", PackFile.CreateFromBytes("m.xml", "<PROPERTY_SET/>"u8.ToArray())),
                 new NewPackFileEntry("vfx", PackFile.CreateFromBytes("broken.xml", "<vfx>"u8.ToArray()))]);
-            _output = _packFileService.CreateNewPackFileContainer("output", PackFileVersion.PFH5, PackFileCAType.MOD, setEditablePack: true);
-            _session = new VfxFileSession(_packFileService, new FileSaveService(_packFileService, new Mock<IStandardDialogs>().Object, MockScopedLogger.Create()));
+            _output = _packFileService.CreateNewPackFileContainer("output", PackFileCAType.MOD, setEditablePack: true);
+            _session = new VfxFileSession(_packFileService, new FileSaveService(_packFileService, Mock.Of<IPackFileDialogs>(), Mock.Of<IMessageDialogs>(), MockScopedLogger.Create()));
         }
 
         PackFile File(string path) => _packFileService.FindFile(path)!;
@@ -189,7 +188,7 @@ namespace Test.VfxEditor
         [TestCase(true)]
         public void Cas_files_are_read_only_for_an_effect_that_is_one_of_cas(bool casEffect)
         {
-            var ca = _packFileService.CreateNewPackFileContainer("ca", PackFileVersion.PFH5, PackFileCAType.MOD);
+            var ca = _packFileService.CreateNewPackFileContainer("ca", PackFileCAType.MOD);
             Add(ca, "cas_user.xml", Uses("lib", "t1"));
             if (casEffect)
                 Add(ca, "lib.xml", Fixtures.Effect(emitters: Fixtures.Emitters("t1", "t2")));

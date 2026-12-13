@@ -209,7 +209,7 @@ namespace Test.PortraitSettingsEditor
         public void CaFiles_RoundTripByteForByte()
         {
             _ = VanillaPacks.DataFolder;
-            using var runner = new AssetEditorTestRunner();
+            using var runner = new AssetEditorTestRunner([new PortraitSettingsEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             VanillaPacks.AddTo(runner, "ui.pack", "ui_3.pack");
 

@@ -1,3 +1,4 @@
+using Shared.Core.Services;
 using Moq;
 using Shared.Core.Events;
 using Shared.Ui.Common;
@@ -16,7 +17,7 @@ namespace Shared.UiTest.Common
         [SetUp]
         public void Setup()
         {
-            _commands = new CommandManager(new Mock<IEventHub>().Object, MockScopedLogger.Create());
+            _commands = new CommandManager(new Mock<IEventHub>().Object, MockScopedLogger.Create(), Mock.Of<IStandardDialogs>());
             _undo = new ValueUndo(_commands);
             _value = 1;
             _set.Clear();

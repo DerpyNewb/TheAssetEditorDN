@@ -1,9 +1,9 @@
-using Shared.Core.PackFiles.Models.FileSources;
-using Editors.TextureImportExport.Importing.Importers.PngToDds;
-using Shared.Core.Settings;
-using Shared.GameFormats.RigidModel.Types;
 using System.Drawing;
 using System.Drawing.Imaging;
+using Editors.TextureImportExport.Importing.Importers.PngToDds;
+using Shared.Core.Games;
+using Shared.Core.PackFiles.Models.FileSources;
+using Shared.GameFormats.RigidModel.Types;
 
 namespace Test.GltfImportExport.Importing.Importers.GltfImporterTest;
 
@@ -21,7 +21,7 @@ public class EmbeddedTextureImportTests
         var packFile = PngToDdsImporter.Import(
             imageStream,
             TextureType.Diffuse,
-            GameTypeEnum.Warhammer3,
+            Game.Warhammer3,
             "embedded.dds");
 
         // Read from the stream: a DDS named for the pack, with nothing on disk behind it

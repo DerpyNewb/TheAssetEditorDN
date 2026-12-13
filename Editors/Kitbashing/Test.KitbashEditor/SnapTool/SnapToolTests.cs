@@ -1,3 +1,5 @@
+using Editors.KitbasherEditor.Core.RootScene;
+using Editors.KitbasherEditor;
 using Editors.KitbasherEditor.ChildEditors.SnapTool;
 using Editors.KitbasherEditor.Core;
 using GameWorld.Core.Animation;
@@ -30,7 +32,7 @@ namespace Test.KitbashEditor.SnapTool
         [SetUp]
         public void OpenKarl()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(TestFiles.KarlPackFile, true);
             _runner.CommandFactory.Create<OpenEditorCommand>().Execute(_runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);

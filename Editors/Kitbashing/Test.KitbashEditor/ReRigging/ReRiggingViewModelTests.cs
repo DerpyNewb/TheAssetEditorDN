@@ -3,7 +3,7 @@ using GameWorld.Core.SceneNodes;
 using Moq;
 using Shared.Core.Events;
 using Shared.Core.Services;
-using Shared.Ui.Editors.BoneMapping;
+using Editors.Shared.Core.Editors.BoneMapping;
 
 namespace Test.KitbashEditor.ReRigging
 {
@@ -28,7 +28,7 @@ namespace Test.KitbashEditor.ReRigging
             targetRoot.Children.Add(_targetHead);
 
             // Strict: refusing OK must not reach the command that remaps the meshes.
-            _viewModel = new ReRiggingViewModel(new Mock<IUiCommandFactory>(MockBehavior.Strict).Object, new LocalizationManager());
+            _viewModel = new ReRiggingViewModel(new Mock<IUiCommandFactory>(MockBehavior.Strict).Object, new LocalizationManager(), Mock.Of<IStandardDialogs>(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>()) == ShowMessageBoxResult.Cancel));
             _viewModel.Initialize(new List<Rmv2MeshNode>(), new RemappedAnimatedBoneConfiguration
             {
                 MeshSkeletonName = "source",

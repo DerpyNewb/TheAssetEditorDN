@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.IO;
 using System.Text;
 using GameWorld.Core.Rendering.Materials.Serialization;
@@ -15,17 +16,17 @@ namespace GameWorld.Core.Services.SceneSaving.Material
     public static class RmvWsModelWriter
     {
         /// <summary>The material each game's imported meshes get. A game missing here has no wsmodel template.</summary>
-        static CapabilityMaterialsEnum? MaterialFor(GameTypeEnum game) => game switch
+        static CapabilityMaterialsEnum? MaterialFor(Game game) => game switch
         {
-            GameTypeEnum.Warhammer3 or GameTypeEnum.ThreeKingdoms => CapabilityMaterialsEnum.MetalRoughPbr_Default,
-            GameTypeEnum.Warhammer2 or GameTypeEnum.Troy or GameTypeEnum.Pharaoh => CapabilityMaterialsEnum.SpecGlossPbr_Default,
+            Game.Warhammer3 or Game.ThreeKingdoms => CapabilityMaterialsEnum.MetalRoughPbr_Default,
+            Game.Warhammer2 or Game.Troy or Game.Pharaoh => CapabilityMaterialsEnum.SpecGlossPbr_Default,
             _ => null,
         };
 
-        public static bool Supports(GameTypeEnum game) => MaterialFor(game) != null;
+        public static bool Supports(Game game) => MaterialFor(game) != null;
 
         /// <returns>Each file to add, by pack path: the .wsmodel beside the model, its materials in "materials/" beside it.</returns>
-        public static List<(string PackPath, byte[] Bytes)> Create(RmvFile rmv, string rmvPackPath, GameTypeEnum game)
+        public static List<(string PackPath, byte[] Bytes)> Create(RmvFile rmv, string rmvPackPath, Game game)
         {
             var type = MaterialFor(game) ?? throw new Exception($"No wsmodel template for {game}");
             var modelPath = Normalise(rmvPackPath);
@@ -66,7 +67,7 @@ namespace GameWorld.Core.Services.SceneSaving.Material
         static string Normalise(string path) => path.Replace('\\', '/').TrimStart('/').ToLowerInvariant();
 
         /// <summary>Kitbash's MaterialToWsMaterialSerializer without the save: one file per distinct material.</summary>
-        class InMemoryMaterialSerializer(GameTypeEnum game) : IMaterialToWsMaterialSerializer
+        class InMemoryMaterialSerializer(Game game) : IMaterialToWsMaterialSerializer
         {
             public Dictionary<string, string> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
 

@@ -26,7 +26,7 @@ namespace Test.Ipc
         [SetUp]
         public void OpenMeta()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new IpcPlugin(), new MetaEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             _editor = _runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(_runner.PackFileService.FindFile(MetaPath)!, MetaEditorPlugin.MetaEditor)!;

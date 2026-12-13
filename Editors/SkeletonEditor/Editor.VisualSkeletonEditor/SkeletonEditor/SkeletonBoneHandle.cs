@@ -1,3 +1,4 @@
+using GameWorld.Core.Rendering;
 using Editors.Shared.Core.Common;
 using GameWorld.Core.Animation;
 using GameWorld.Core.Components;

@@ -3,12 +3,10 @@
   "MenuBar.Tools.AnimationPack_Editor": "Animation Pack Editor",
   "MenuBar.Tools.XML_Anim_Editor": "Animation Text Viewer",
   "MenuBar.Tools.XML_InvBoneEditor": "Inverse Bone Matrix Viewer",
-
   "AnimationBatchExporter.PackfilesToConvert": "Packfiles to convert:",
   "AnimationBatchExporter.OutputFormat": "Output format:",
   "AnimationBatchExporter.Buttons.Apply": "Apply",
   "AnimationBatchExporter.Messages.CannotBatchActivePackfile": "Note: Can not batch process the active packfile",
-
   "AnimationPack.Menu.File": "_File",
   "AnimationPack.Menu.Open": "Open",
   "AnimationPack.Menu.Save": "Save",
@@ -24,5 +22,13 @@
   "MenuBar.File.NewAnimPackWh3": "New AnimPack (Warhammer III)",
   "MenuBar.File.NewAnimPack3K": "New AnimPack (Three Kingdoms)",
   "MenuBar.Reports.MetaJsons": "Meta Jsons",
-  "AnimationPack.Menu.Edit": "Edit"
+  "AnimationPack.Menu.Edit": "Edit",
+  "AnimPackEditor.LoseTypedText": "The selected file has text that is not applied, and it will be lost. Continue?",
+  "AnimPackEditor.SaveWithoutTypedText": "The selected file has text that is not applied, so it won't be saved. Save the AnimPack without it?",
+  "AnimPackEditor.NoFileOpen": "Open an AnimPack first; there is nothing to save to.",
+  "AnimPackEditor.FileExists": "There is already a file at {0}. Choose another name.",
+  "AnimationBatchExporter.ConfirmReplaceTitle": "Replace files",
+  "AnimationBatchExporter.ConfirmReplace": "Files in the editable pack with the same names as the converted ones will be replaced. Continue?",
+  "MetaJsonsReport.DoneTitle": "Report finished",
+  "MetaJsonsReport.Done": "The files were written to:\n{0}"
 }

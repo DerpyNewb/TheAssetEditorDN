@@ -1,10 +1,10 @@
 ﻿using CommunityToolkit.Diagnostics;
 using Editors.AnimationMeta.Presentation;
 using Shared.Core.Events;
-using Shared.Core.Events.Scoped;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
+using Shared.Core.ToolCreation;
 using Shared.Core.Settings;
 using Shared.GameFormats.AnimationMeta.Parsing;
 
@@ -17,18 +17,20 @@ namespace Editors.AnimationMeta.MetaEditor.Commands
         private readonly IEventHub _eventHub;
         private readonly IFileSaveService _packFileSaveService;
         private readonly IStandardDialogs _standardDialogs;
+        private readonly IPackFileDialogs _packFileDialogs;
         private readonly MetaDataFileParser _metaDataFileParser;
         private readonly ApplicationSettingsService _settings;
 
         void IAeCommand.Execute() => throw new NotSupportedException("Use Execute(MetaDataEditorViewModel) instead.");
 
-        public SaveCommand(IPackFileService packFileService, IEventHub eventHub, IFileSaveService packFileSaveService, IStandardDialogs standardDialogs, MetaDataFileParser metaDataFileParser, ApplicationSettingsService settings)
+        public SaveCommand(IPackFileService packFileService, IEventHub eventHub, IFileSaveService packFileSaveService, IStandardDialogs standardDialogs, IPackFileDialogs packFileDialogs, MetaDataFileParser metaDataFileParser, ApplicationSettingsService settings)
         {
             _settings = settings;
             _packFileService = packFileService;
             _eventHub = eventHub;
             _packFileSaveService = packFileSaveService;
             _standardDialogs = standardDialogs;
+            _packFileDialogs = packFileDialogs;
             _metaDataFileParser = metaDataFileParser;
         }
 
@@ -50,12 +52,12 @@ namespace Editors.AnimationMeta.MetaEditor.Commands
             }
 
             // Save the file
-            var path = _packFileService.GetFullPath(controller.CurrentFile);
+            var path = _packFileService.TryGetFullPath(controller.CurrentFile);
 
             // A path the editable pack does not have yet is someone else's file: saved there, the copy overrides it for every bin
             // that names it. Without an editable pack the save fails below, as it always has, so there is nothing to ask.
             var editable = _packFileService.GetEditablePack();
-            if (editable != null && _packFileService.FindFile(path, editable) == null)
+            if (path != null && editable != null && _packFileService.FindFile(path, editable) == null)
             {
                 var source = CustomMeta.Source(_packFileService, path);
                 var (whose, from) = source switch
@@ -71,7 +73,7 @@ namespace Editors.AnimationMeta.MetaEditor.Commands
                     return controller.SaveAsCustom();
                 if (choice == 0)
                 {
-                    var custom = CustomMeta.Ask(_standardDialogs, _packFileService, _settings, path, CustomMeta.Offered(path, CustomMeta.Prefix(_settings)));
+                    var custom = CustomMeta.Ask(_packFileDialogs, _packFileService, _settings, path, CustomMeta.Offered(path, CustomMeta.Prefix(_settings)));
                     if (custom == null)
                         return false;
                     path = custom;
@@ -81,23 +83,25 @@ namespace Editors.AnimationMeta.MetaEditor.Commands
                     return false;
                 }
             }
-            _logger.Here().Information("Creating metadata file. TagCount=" + controller.Tags.Count + " " + path);
+            _logger.Here().Information("Creating metadata file. TagCount=" + controller.Tags.Count + " " + (path ?? controller.CurrentFile.Name));
 
             var bytes = _metaDataFileParser.GenerateBytes(controller.MetaDataFileVersion, controller.ParsedFile);
             _logger.Here().Information("Saving");
-            var res = _packFileSaveService.Save(path, bytes, false);
-            if (res != null)
-            {
-                controller.CurrentFile = res;
-                controller.DisplayName = res.Name;
-                controller.HasUnsavedChanges = false;
-            }
+            var res = path == null
+                ? _packFileSaveService.SaveOpenFile(controller.CurrentFile, System.IO.Path.GetExtension(controller.CurrentFile.Name), bytes)
+                : _packFileSaveService.Save(path, bytes, false);
+            if (res == null)
+                return false;
+
+            controller.CurrentFile = res;
+            controller.DisplayName = res.Name;
+            controller.HasUnsavedChanges = false;
 
             _logger.Here().Information("Creating metadata file complete");
             var saveEvent = new ScopedFileSavedEvent()
             {
                 FileOwner = controller,
-                NewPath = path,
+                NewPath = _packFileService.GetFullPath(res),
             };
             _eventHub.Publish(saveEvent);
             

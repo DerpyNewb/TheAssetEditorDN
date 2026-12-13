@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.AnimationMeta;
+using Shared.Core.Games;
 using Editors.AnimationMeta.MetaEditor.Check;
 using Editors.Audio.SoundTriggers;
 using Editors.SuperView;
@@ -139,7 +142,7 @@ namespace Test.AnimationMeta
         [Test]
         public void AVfxFileNoLoadedPackHas_IsAnError()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             Pack(runner, true, ("vfx/present.xml", [1]));
             var tags = new ParsedMetadataAttribute[]
             {
@@ -164,7 +167,7 @@ namespace Test.AnimationMeta
         [Test]
         public void WithNoGamePacks_VfxFilesAreNotChecked()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             Pack(runner, false, ("vfx/present.xml", [1]));
 
             var result = MetaChecker.Check(File(Effect(0, 0, "missing")), s_database, null, runner.PackFileService);
@@ -176,7 +179,7 @@ namespace Test.AnimationMeta
         [Test]
         public void ClickingAProblem_SelectsItsTag()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var editor = Open(runner, Effect(0, 0), Effect(0.5f, 0.2f), Effect(0, 0));
             var command = runner.CommandFactory.Create<CheckMetaCommand>(x => x.Configure(editor));
             var window = new MetaCheckViewModel(editor, () => command.Check(editor));
@@ -191,7 +194,7 @@ namespace Test.AnimationMeta
         [Test]
         public void TheCheckButton_IsOnlyLiveWithAFileOpen()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var editor = Open(runner, Effect(0, 0));
             Assert.That(editor.CheckActionCommand.CanExecute(null), Is.True);
 
@@ -205,7 +208,7 @@ namespace Test.AnimationMeta
         [Test]
         public void InSuperView_TheAnimationTabIsCheckedAgainstTheClip_AndThePersistentTabIsNot()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var superView = (SuperViewViewModel)runner.ServiceProvider.GetRequiredService<IEditorManager>().Create(EditorEnums.SuperView_Editor)!;
@@ -213,7 +216,7 @@ namespace Test.AnimationMeta
             {
                 Mesh = runner.PackFileService.FindFile(@"variantmeshes\variantmeshdefinitions\skv_throt.variantmeshdefinition")!,
                 FragmentName = @"animations/database/battle/bin/hu17_dlc16_throt.bin",
-                AnimationSlot = DefaultAnimationSlotTypeHelper.GetfromValue("ATTACK_5"),
+                AnimationSlot = AnimationSlots.For(Game.Warhammer2).GetfromValue("ATTACK_5"),
             });
             var clip = superView.SceneObjects[0].Data.Player.AnimationClip!.PlayTimeInSec;
             Assert.That(clip, Is.GreaterThan(0));

@@ -1,3 +1,5 @@
+using GameWorld.Core.Rendering;
+using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Gizmo;
 using GameWorld.Core.Components.Input;

@@ -1,4 +1,5 @@
-using Editors.KitbasherEditor.ViewModels.SceneNodeEditor.Nodes.MeshNode.Mesh.WsMaterial.Emissive;
+using Shared.Core.Services;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material.Tint;
 using GameWorld.Core.Rendering.Materials.Capabilities;
 using Microsoft.Xna.Framework;
 using Moq;
@@ -16,7 +17,7 @@ namespace Test.KitbashEditor
         [Test]
         public void TintVariationDrag_And_TintColour_Undo()
         {
-            var commands = new CommandManager(new Mock<IEventHub>().Object, MockScopedLogger.Create());
+            var commands = new CommandManager(new Mock<IEventHub>().Object, MockScopedLogger.Create(), Mock.Of<IStandardDialogs>());
             var tint = new TintCapability { DiffuseTintVariation = 0.5f, DiffuseTintColour = new Vector3(0.2f) };
             var panel = new TintViewModel(tint, new ValueUndo(commands));
 

@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using GameWorld.Core.Services.SceneSaving.Material;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
@@ -20,7 +21,7 @@ public class RmvWsModelWriterTests
         var rmv = ModelFactory.Create().Load(ca.FindFile(rmvPath)!.DataSource.ReadData());
         var caWsModel = new WsModelFile(ca.FindFile(Path.ChangeExtension(rmvPath, ".wsmodel"))!);
 
-        var files = RmvWsModelWriter.Create(rmv, rmvPath, GameTypeEnum.Warhammer3).ToDictionary(x => x.PackPath, x => x.Bytes);
+        var files = RmvWsModelWriter.Create(rmv, rmvPath, Game.Warhammer3).ToDictionary(x => x.PackPath, x => x.Bytes);
 
         Assert.That(files.Keys, Has.All.Matches<string>(p => p == p.ToLowerInvariant() && !p.Contains('\\') && !p.Contains(' ')), "pack paths are lower case, forward-slashed, without spaces");
         var ours = new WsModelFile(PackFile.CreateFromBytes("x.wsmodel", files[Normalise(Path.ChangeExtension(rmvPath, ".wsmodel"))]));
@@ -49,8 +50,8 @@ public class RmvWsModelWriterTests
         var ca = RmvToBlenderExportTests.KarlPack();
         var rmv = ModelFactory.Create().Load(ca.FindFile(RmvToBlenderExportTests.KarlBody)!.DataSource.ReadData());
 
-        var a = RmvWsModelWriter.Create(rmv, "test/a.rigid_model_v2", GameTypeEnum.Warhammer3).Select(x => x.PackPath);
-        var b = RmvWsModelWriter.Create(rmv, "test/b.rigid_model_v2", GameTypeEnum.Warhammer3).Select(x => x.PackPath);
+        var a = RmvWsModelWriter.Create(rmv, "test/a.rigid_model_v2", Game.Warhammer3).Select(x => x.PackPath);
+        var b = RmvWsModelWriter.Create(rmv, "test/b.rigid_model_v2", Game.Warhammer3).Select(x => x.PackPath);
 
         Assert.That(a.Intersect(b), Is.Empty);
     }

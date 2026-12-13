@@ -1,7 +1,7 @@
 ﻿using Editors.KitbasherEditor.ChildEditors.PinTool;
 using WindowHandling;
 
-namespace Editors.KitbasherEditor.ViewModels.PinTool
+namespace Editors.KitbasherEditor.ChildEditors.PinTool.Presentation
 {
     public partial class PinToolWindow : AssetEditorWindow
     {

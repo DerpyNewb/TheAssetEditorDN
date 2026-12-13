@@ -1,5 +1,6 @@
+using Editors.KitbasherEditor.Core.MenuSystem;
+using Editors.KitbasherEditor.Core;
 using Editors.KitbasherEditor.Core.MenuBarViews;
-using Editors.KitbasherEditor.ViewModels;
 using Editors.Shared.Core.Common.BaseControl;
 using GameWorld.Core.Commands.Object;
 using GameWorld.Core.Components;

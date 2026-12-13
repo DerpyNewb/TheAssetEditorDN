@@ -1,4 +1,5 @@
-﻿using Moq;
+﻿using Shared.Core.Games;
+using Moq;
 using Shared.ByteParsing;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles.ErrorHandling;
@@ -18,7 +19,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
     // very file the save replaces.
     internal class PackFileContainerTests_SaveInPlace
     {
-        static readonly GameInformation Wh3 = GameInformationDatabase.GetGameById(GameTypeEnum.Warhammer3);
+        static readonly GameInformation Wh3 = GameInformationDatabase.GetGameById(Game.Warhammer3);
         string _dir = null!;
         string _path = null!;
 
@@ -38,7 +39,8 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         {
             var dialogs = new Mock<IStandardDialogs>();
             dialogs.Setup(d => d.ShowWaitCursor()).Returns(new Mock<IWaitCursor>().Object);
-            var loader = new PackFileContainerLoader(new ApplicationSettingsService(GameTypeEnum.Warhammer3), dialogs.Object, new LocalizationManager(), new InMemoryPackFileContainerCacheHelper(), new FolderSnapshotContainerFactory());
+            var settings = new ApplicationSettingsService(Game.Warhammer3);
+            var loader = new PackFileContainerLoader(settings, dialogs.Object, new LocalizationManager(), new InMemoryPackFileContainerCacheHelper(), new FolderSnapshotContainerFactory(settings));
             return (PackFileContainer)loader.CreateFromPackFile(PackFileContainerType.Normal, _path, false);
         }
 

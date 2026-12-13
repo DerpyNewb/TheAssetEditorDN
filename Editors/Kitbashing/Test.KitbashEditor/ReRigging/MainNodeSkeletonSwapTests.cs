@@ -1,6 +1,8 @@
+using Editors.KitbasherEditor.Core.RootScene;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.MainEditable;
+using Editors.KitbasherEditor;
 using System.IO;
 using Editors.KitbasherEditor.Core;
-using Editors.KitbasherEditor.ViewModels.SceneExplorer.Nodes;
 using GameWorld.Core.Components;
 using GameWorld.Core.SceneNodes;
 using Shared.Core.Commands;
@@ -19,7 +21,7 @@ namespace Test.KitbashEditor.ReRigging
         [Test]
         public void PickingASkeletonAfterTypingAFilter_RebuildsTheAttachmentPoints_AndReopeningKeepsThem()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(TestFiles.KarlPackFile, true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);

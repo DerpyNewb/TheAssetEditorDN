@@ -12,8 +12,8 @@ using Editors.VfxEditor.Vocabulary;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Grid;
 using GameWorld.Core.Components.Rendering;
-using GameWorld.Core.Utility;
-using GameWorld.Core.Utility.RenderSettingsDialog;
+using GameWorld.Core.Rendering;
+using Editors.Shared.Core.Common.RenderSettingsDialog;
 using GameWorld.Core.WpfWindow;
 using Serilog;
 using Shared.Core.Commands;
@@ -42,7 +42,9 @@ namespace Editors.VfxEditor.ViewModels
         readonly IUiCommandFactory _commands;
         readonly IEditorManager _editors;
         readonly IStandardDialogs _dialogs;
-        readonly IGlobalEventHub _globalEventHub;
+        readonly UnsavedChangesGuard _unsavedChanges;
+        readonly IPackFileDialogs _packFileDialogs;
+        readonly IEventHub _eventHub;
         readonly Dictionary<string, ImageSource?> _thumbnails = new(StringComparer.OrdinalIgnoreCase);
         VfxVocabulary? _vocabulary;
         readonly VfxPreviewComponent _preview;
@@ -52,21 +54,24 @@ namespace Editors.VfxEditor.ViewModels
         readonly DispatcherTimer _previewTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
         int _shownLines;
 
-        public VfxEditorViewModel(IPackFileService packFileService, IFileSaveService fileSaveService, IStandardDialogs dialogs, IUiCommandFactory commands,
+        public VfxEditorViewModel(IPackFileService packFileService, IFileSaveService fileSaveService, IStandardDialogs dialogs, UnsavedChangesGuard unsavedChanges, IPackFileDialogs packFileDialogs, IUiCommandFactory commands,
             IWpfGame gameWorld, IComponentInserter componentInserter, VfxVocabularyService vocabularyService, VfxPreviewComponent preview, GridComponent grid,
-            IGlobalEventHub globalEventHub, RenderEngineComponent renderEngine, SceneRenderParametersStore sceneParameters, IEditorManager editors)
+            IEventHub eventHub, RenderEngineComponent renderEngine, SceneRenderParametersStore sceneParameters, IEditorManager editors)
         {
             _editors = editors;
             _renderEngine = renderEngine;
             _sceneParameters = sceneParameters;
-            _globalEventHub = globalEventHub;
-            globalEventHub.Register<PackFileContainerFilesAddedEvent>(this, x => OnPackFilesChanged(x.AddedFiles));
-            globalEventHub.Register<PackFileContainerFilesUpdatedEvent>(this, x => OnPackFilesChanged(x.ChangedFiles));
+            _eventHub = eventHub;
+            eventHub.Register<PackFileContainerFilesAddedEvent>(this, x => OnPackFilesChanged(x.AddedFiles));
+            eventHub.Register<PackFileContainerFilesUpdatedEvent>(this, x => OnPackFilesChanged(x.ChangedFiles));
+            eventHub.Register<PackFileContainerReloadedEvent>(this, x => OnPathsChanged(x.Container.GetAllFiles().Keys));
             _grid = grid;
             _packFileService = packFileService;
             _commands = commands;
             _session = new VfxFileSession(packFileService, fileSaveService);
             _dialogs = dialogs;
+            _unsavedChanges = unsavedChanges;
+            _packFileDialogs = packFileDialogs;
             Scene = gameWorld;
             componentInserter.Execute();
             _preview = preview;
@@ -537,7 +542,7 @@ namespace Editors.VfxEditor.ViewModels
                 return;
             var extension = row.Value.EndsWith(".xml.material", StringComparison.OrdinalIgnoreCase) ? ".xml.material"
                 : System.IO.Path.GetExtension(row.Value) is { Length: > 0 } named ? named : ".dds";
-            var picked = _dialogs.DisplayBrowseDialog([extension]);
+            var picked = _packFileDialogs.DisplayBrowseDialog([extension]);
             if (picked.Result && picked.File != null)
                 row.Value = _packFileService.GetFullPath(picked.File);
         }
@@ -645,7 +650,7 @@ namespace Editors.VfxEditor.ViewModels
         void NewFile()
         {
             FlushPendingEdits?.Invoke();
-            if (HasUnsavedChanges && _dialogs.ShowYesNoBox($"{DisplayName} has edits that are not saved. Start a new effect and lose them?", "Unsaved edits") != ShowMessageBoxResult.OK)
+            if (!_unsavedChanges.MayReplace(this))
                 return;
             if (_session.Document != null)
                 _session.Document.Changed -= OnDocumentChanged;
@@ -797,7 +802,7 @@ namespace Editors.VfxEditor.ViewModels
         [RelayCommand]
         void LoadModel()
         {
-            var picked = _dialogs.DisplayBrowseDialog([".rigid_model_v2"]);
+            var picked = _packFileDialogs.DisplayBrowseDialog([".rigid_model_v2"]);
             if (!picked.Result || picked.File == null)
                 return;
             _preview.LoadModel(picked.File);
@@ -822,10 +827,12 @@ namespace Editors.VfxEditor.ViewModels
 
         // A texture, model or animation the effect may draw, or an effect it references, changed in a pack (replaced, exported
         // over, saved): let go of what the rows and the preview decoded and show the new one, without the tab being reopened.
-        void OnPackFilesChanged(List<PackFile> files)
+        // Looked up in any pack: SaveFile names the pack being edited even for a file that lives in another.
+        void OnPackFilesChanged(List<PackFile> files) => OnPathsChanged(files.Select(x => _packFileService.GetFullPath(x)));
+
+        void OnPathsChanged(IEnumerable<string> changed)
         {
-            // Any pack: SaveFile names the pack being edited even for a file that lives in another.
-            var paths = files.Select(x => _packFileService.GetFullPath(x))
+            var paths = changed
                 .Where(x => x.StartsWith("vfx", StringComparison.OrdinalIgnoreCase) || s_reloaded.Any(e => x.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
             if (paths.Count == 0)
@@ -870,9 +877,9 @@ namespace Editors.VfxEditor.ViewModels
         void OpenFile()
         {
             FlushPendingEdits?.Invoke();
-            if (HasUnsavedChanges && _dialogs.ShowYesNoBox($"{DisplayName} has edits that are not saved. Open another file and lose them?", "Unsaved edits") != ShowMessageBoxResult.OK)
+            if (!_unsavedChanges.MayReplace(this))
                 return;
-            var picked = _dialogs.DisplayBrowseDialog([".xml"]);
+            var picked = _packFileDialogs.DisplayBrowseDialog([".xml"]);
             if (picked.Result && picked.File != null)
                 LoadFile(picked.File);
         }
@@ -923,7 +930,7 @@ namespace Editors.VfxEditor.ViewModels
         public void Dispose()
         {
             _previewTimer.Stop();
-            _globalEventHub.UnRegister(this);
+            _eventHub.UnRegister(this);
             _preview.TimeChanged -= OnPreviewTimeChanged;
             if (_session.Document != null)
                 _session.Document.Changed -= OnDocumentChanged;

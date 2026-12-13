@@ -1,3 +1,5 @@
+using E2EVerification;
+using AssetEditor.Themes;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,7 +26,7 @@ namespace Test.E2EVerification
         public void Render()
         {
             _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var loc = (LocalizationManager)runner.ServiceProvider.GetService(typeof(LocalizationManager))!;
             Assert.That(File.Exists(Path.Combine(AppContext.BaseDirectory, "Language_en.json")), "no Language_en.json beside the tests");
             loc.LoadLanguage(Environment.GetEnvironmentVariable("SCRATCH_LANG") ?? "en");
@@ -71,7 +73,7 @@ namespace Test.E2EVerification
         public void RenderStartPanel()
         {
             _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var loc = (LocalizationManager)runner.ServiceProvider.GetService(typeof(LocalizationManager))!;
             loc.LoadLanguage(Environment.GetEnvironmentVariable("SCRATCH_LANG") ?? "en");
             var app = new ScratchApp { ServiceProvider = runner.ServiceProvider };
@@ -80,12 +82,12 @@ namespace Test.E2EVerification
 
             var settings = (ApplicationSettingsService)runner.ServiceProvider.GetService(typeof(ApplicationSettingsService))!;
             var recentCount = int.Parse(Environment.GetEnvironmentVariable("SCRATCH_RECENT") ?? "0");
-            var samples = new (string, Shared.Core.PackFiles.Models.PackFileContainerType, bool)[]
+            var samples = new (string, Shared.Core.Games.PackFileContainerType, bool)[]
             {
-                (@"G:\Modding for resources\Modding Files\Modpacks\derpy_units_vraznak.pack", Shared.Core.PackFiles.Models.PackFileContainerType.Normal, false),
-                (@"F:\SteamLibrary\steamapps\workshop\content\1142710\3312345678\derpy_units_vraznak.pack", Shared.Core.PackFiles.Models.PackFileContainerType.Normal, true),
-                (@"G:\Modding for resources\Modding Files\projects\hashut_lords", Shared.Core.PackFiles.Models.PackFileContainerType.SystemFolder, false),
-                (@"F:\SteamLibrary\steamapps\common\Total War WARHAMMER III\data\!aa_derpy_hashut_legendary_lords.pack", Shared.Core.PackFiles.Models.PackFileContainerType.Normal, false),
+                (@"G:\Modding for resources\Modding Files\Modpacks\derpy_units_vraznak.pack", Shared.Core.Games.PackFileContainerType.Normal, false),
+                (@"F:\SteamLibrary\steamapps\workshop\content\1142710\3312345678\derpy_units_vraznak.pack", Shared.Core.Games.PackFileContainerType.Normal, true),
+                (@"G:\Modding for resources\Modding Files\projects\hashut_lords", Shared.Core.Games.PackFileContainerType.SystemFolder, false),
+                (@"F:\SteamLibrary\steamapps\common\Total War WARHAMMER III\data\!aa_derpy_hashut_legendary_lords.pack", Shared.Core.Games.PackFileContainerType.Normal, false),
             };
             for (var i = 0; i < recentCount; i++)
                 settings.CurrentSettings.RecentPackFiles.Add(new RecentPackFileInfo(samples[i % samples.Length].Item1 + (i < samples.Length ? "" : $"_{i}"), samples[i % samples.Length].Item2, samples[i % samples.Length].Item3));
@@ -110,7 +112,7 @@ namespace Test.E2EVerification
         public void RenderThemeSwitch()
         {
             _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var loc = (LocalizationManager)runner.ServiceProvider.GetService(typeof(LocalizationManager))!;
             loc.LoadLanguage("en");
             var app = new ScratchApp { ServiceProvider = runner.ServiceProvider, ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -140,7 +142,7 @@ namespace Test.E2EVerification
         public void RenderTextEditor()
         {
             _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var app = new ScratchApp { ServiceProvider = runner.ServiceProvider, ShutdownMode = ShutdownMode.OnExplicitShutdown };
             foreach (var dict in new[] { "Themes/ColourDictionaries/DarkTheme.xaml", "Themes/ControlColours.xaml", "Themes/Controls.xaml" })
                 app.Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(new Uri($"/AssetEditor;component/{dict}", UriKind.Relative)));
@@ -153,10 +155,10 @@ namespace Test.E2EVerification
             };
             foreach (var background in new[] { BackgroundColour.DarkGrey, BackgroundColour.Black, BackgroundColour.White, BackgroundColour.ChromaBlue })
             {
-                global::Shared.Ui.Editors.TextEditor.TextEditorTheme.Apply(background);
+                global::Editors.Shared.Core.Editors.TextEditor.TextEditorTheme.Apply(background);
                 foreach (var (syntax, text) in samples)
                 {
-                    var view = new CommonControls.Editors.TextEditor.TextEditorView { DataContext = new global::Shared.Ui.Editors.TextEditor.SimpleTextEditorViewModel { Text = text } };
+                    var view = new global::Editors.Shared.Core.Editors.TextEditor.TextEditorView { DataContext = new global::Editors.Shared.Core.Editors.TextEditor.SimpleTextEditorViewModel { Text = text } };
                     var window = new Window { Content = view, Width = 640, Height = 260, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false };
                     window.Show();
                     view.SetSyntaxHighlighting(syntax);

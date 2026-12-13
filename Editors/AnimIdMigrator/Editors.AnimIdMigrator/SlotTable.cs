@@ -1,6 +1,6 @@
+using Shared.Core.Games;
 using System.IO;
 using System.Text.RegularExpressions;
-using Shared.EmbeddedResources;
 using Shared.GameFormats.AnimationPack;
 
 namespace Editors.AnimIdMigrator
@@ -20,9 +20,15 @@ namespace Editors.AnimIdMigrator
             FromResource("Launch list (AssetEditor)", "Warhammer3AnimationSlots.txt"),
         ];
 
-        public static SlotTable Current { get; } = new("9.0 table (current)", AnimationSlotTypeHelperWh3.Values.ToDictionary(x => x.Id, x => x.Value));
+        public static SlotTable Current { get; } = new("9.0 table (current)", AnimationSlots.For(Game.Warhammer3).Values.ToDictionary(x => x.Id, x => x.Value));
 
-        static SlotTable FromResource(string displayName, string file) => Parse(displayName, ResourceLoader.LoadString("Resources.AnimationSlots." + file));
+        static SlotTable FromResource(string displayName, string file)
+        {
+            var name = "Shared.GameFormats.Resources.AnimationSlots." + file;
+            using var stream = typeof(AnimationSlots).Assembly.GetManifestResourceStream(name) ?? throw new InvalidOperationException($"Embedded resource '{name}' doesn't exist");
+            using var reader = new StreamReader(stream);
+            return Parse(displayName, reader.ReadToEnd());
+        }
 
         public static SlotTable Parse(string displayName, string text)
         {

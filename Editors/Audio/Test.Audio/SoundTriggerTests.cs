@@ -1383,7 +1383,7 @@ namespace Test.Audio
         // The RMS of each channel over the first frames of the WEM, decoded the way SoundEngine does it.
         static double[] DecodedChannelRms(byte[] wem, int frames)
         {
-            using var reader = new NAudio.Vorbis.VorbisWaveReader(new MemoryStream(Shared.GameFormats.Audio.Containers.Ogg.OggFile.CreateFromWemBytes(wem).WriteData(), writable: false));
+            using var reader = new NAudio.Vorbis.VorbisWaveReader(new MemoryStream(WemConverter.ToOgg(wem).WriteData(), writable: false));
             var channels = reader.WaveFormat.Channels;
             var buffer = new float[frames * channels];
             Assert.That(reader.Read(buffer, 0, buffer.Length), Is.EqualTo(buffer.Length));

@@ -22,7 +22,6 @@ namespace Editors.VfxEditor
         {
             serviceCollection.AddTransient<VfxEditorView>();
             serviceCollection.AddScoped<VfxEditorViewModel>();
-            serviceCollection.AddScoped<IEditorInterface, VfxEditorViewModel>();
             serviceCollection.AddSingleton<VfxVocabularyService>();
 
             serviceCollection.AddTransient<VmdEditorView>();

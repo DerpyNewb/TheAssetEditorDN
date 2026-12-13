@@ -1,4 +1,5 @@
-﻿using Editors.KitbasherEditor.Core.MenuBarViews;
+﻿using Editors.KitbasherEditor.Core.MenuSystem;
+using Editors.KitbasherEditor.Core.MenuBarViews;
 using GameWorld.Core.Animation;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;

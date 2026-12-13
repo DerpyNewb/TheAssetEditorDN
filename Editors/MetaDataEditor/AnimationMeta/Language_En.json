@@ -16,7 +16,6 @@
   "MetadataEditor.Entry.HeaderPrefix": "Meta Data (v",
   "MetadataEditor.Entry.HeaderSuffix": ") Entries:",
   "MetadataEditor.Attribute.Description": "Description:",
-
   "MetadataEditor.NewEntryWindow.Title": "Create MetaData entry",
   "MetadataEditor.Buttons.SetStartToNow": "Set start to now",
   "MetadataEditor.Buttons.SetStartToNow.Tooltip": "Sets the selected tag's Start Time to the player's current time.",
@@ -42,5 +41,6 @@
   "MetadataEditor.NewEntryWindow.Warhammer3Column": "Vanilla WH3 uses",
   "MetadataEditor.NewEntryWindow.SuperViewColumn": "SuperView",
   "MetadataEditor.NewEntryWindow.Ok": "Add",
-  "MetadataEditor.NewEntryWindow.Cancel": "Cancel"
+  "MetadataEditor.NewEntryWindow.Cancel": "Cancel",
+  "NewMetaDataEntryWindow.NothingSelected": "Select the type of entry to add first."
 }

@@ -1,4 +1,4 @@
-﻿using AnimationEditor.Common.ReferenceModel;
+﻿using Editors.Shared.Core.Common.ReferenceModel;
 using Editors.UnitSimulator;
 using Editors.Shared.Core.Common.ReferenceModel;
 using Test.TestingUtility.Shared;
@@ -13,7 +13,7 @@ namespace Test.UnitSimulator
         [Test, Apartment(ApartmentState.STA)]
         public void TheXBesideBrowse_TakesThePartsModelOutOfTheScene_AndKeepsItsSkeleton()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var sim = UnitSimulatorAppTests.Open(runner);

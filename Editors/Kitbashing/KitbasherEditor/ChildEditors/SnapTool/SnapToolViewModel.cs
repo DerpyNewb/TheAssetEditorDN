@@ -1,3 +1,4 @@
+using Editors.KitbasherEditor.Core.RootScene;
 using CommunityToolkit.Mvvm.Input;
 using Editors.KitbasherEditor.Core;
 using Editors.KitbasherEditor.Events;

@@ -1,3 +1,5 @@
+using Shared.TestUtility;
+using Shared.Core.Games;
 using System.IO;
 using Editors.GltfImportExport.Blender;
 using Editors.GltfImportExport.Exporting.Exporters.RmvToBlender;
@@ -16,8 +18,8 @@ public class BlenderImportTests
 
     static (PackFileService Pfs, IPackFileContainer Container) Destination()
     {
-        var pfs = new PackFileService(null);
-        var container = pfs.CreateNewPackFileContainer("dest", PackFileVersion.PFH5, PackFileCAType.MOD, setEditablePack: true);
+        var pfs = PackFileServiceTestHelper.Create();
+        var container = pfs.CreateNewPackFileContainer("dest", PackFileCAType.MOD, setEditablePack: true);
         return (pfs, container);
     }
 
@@ -103,7 +105,7 @@ public class BlenderImportTests
         var blend = ExportHammerBlend(runner, out _);
         var (pfs, container) = Destination();
 
-        var outcome = new BlenderImporter(pfs, runner).Import(blend, container, "test", null, 0, false, _ => false, GameTypeEnum.Warhammer3);
+        var outcome = new BlenderImporter(pfs, runner).Import(blend, container, "test", null, 0, false, _ => false, Game.Warhammer3);
 
         Assert.That(outcome.Result.Ok, Is.True, outcome.Result.Error);
         var model = outcome.AddedPackPaths.Single(p => p.EndsWith(".rigid_model_v2"));
@@ -115,7 +117,7 @@ public class BlenderImportTests
         Assert.That(wsModel.MaterialList, Has.Count.EqualTo(rmv.ModelList.Sum(lod => lod.Length)));
         Assert.That(wsModel.MaterialList.All(m => pfs.FindFile(m.MaterialPath, container) != null), Is.True, "every material it names is in the pack");
 
-        var again = new BlenderImporter(pfs, runner).Import(blend, container, "test", null, 0, false, _ => false, GameTypeEnum.Warhammer3);
+        var again = new BlenderImporter(pfs, runner).Import(blend, container, "test", null, 0, false, _ => false, Game.Warhammer3);
         Assert.That(again.AddedPackPaths, Has.Count.EqualTo(1), "the second import keeps the wsmodel the first one wrote");
     }
 
@@ -229,7 +231,7 @@ public class BlenderImportTests
         Assert.That(outcome.AddedPackPaths, Is.EqualTo(new[] { @"test\karl body.rigid_model_v2" }));
     }
 
-    sealed class GarbageRunner(string file) : BlenderRunner(new ApplicationSettingsService(GameTypeEnum.Warhammer3))
+    sealed class GarbageRunner(string file) : BlenderRunner(new ApplicationSettingsService(Game.Warhammer3))
     {
         public override BlenderResult Run(BlenderJob job, string jobFolder) =>
             new(true, null, [new BlenderOutput(file, "broken.rigid_model_v2", 1, null)], []);

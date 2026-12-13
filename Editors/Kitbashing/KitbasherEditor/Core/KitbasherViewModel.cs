@@ -2,25 +2,25 @@
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Editors.KitbasherEditor.ChildEditors.SaveDialog;
-using Editors.KitbasherEditor.EventHandlers;
+using Editors.KitbasherEditor.Core.Animation;
+using Editors.KitbasherEditor.Core.MenuBarViews;
+using Editors.KitbasherEditor.Core.SceneExplorer;
+using Editors.KitbasherEditor.Core.SceneNodeEditor;
+using Editors.KitbasherEditor.Events.Handlers;
+using Editors.KitbasherEditor.Interactions;
 using Editors.KitbasherEditor.Services;
 using Editors.KitbasherEditor.UiCommands;
-using Editors.KitbasherEditor.ViewModels.SceneExplorer;
-using Editors.KitbasherEditor.ViewModels.SceneNodeEditor;
+using GameWorld.Core.Components.Navigation;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Selection;
-using GameWorld.Core.Services;
 using GameWorld.Core.WpfWindow;
-using KitbasherEditor.ViewModels.MenuBarViews;
-using Shared.Core.Commands;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
-using Shared.Core.Events.Scoped;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.ToolCreation;
 using Shared.Ui.Common;
 
-namespace Editors.KitbasherEditor.ViewModels
+namespace Editors.KitbasherEditor.Core
 {
     public partial class KitbasherViewModel : ObservableObject, 
         IEditorInterface, 
@@ -35,7 +35,10 @@ namespace Editors.KitbasherEditor.ViewModels
         private readonly FocusSelectableObjectService _focusSelectableObjectComponent;
         private readonly SkeletonChangedHandler _skeletonChangedHandler;
         private readonly IEventHub _eventHub;
-        private readonly IUiCommandFactory _commands;
+
+        private readonly KitbashInteractionHost _interactionHost;
+        public FrameworkElement? ViewportWidget => _interactionHost.ViewportWidget;
+        public string? ViewportStatusText => _interactionHost.ViewportStatusText;
 
         public IWpfGame Scene { get; set; }
         public SceneExplorerViewModel SceneExplorer { get; set; }
@@ -63,13 +66,17 @@ namespace Editors.KitbasherEditor.ViewModels
             KitbashSceneCreator kitbashSceneCreator,
             FocusSelectableObjectService focusSelectableObjectComponent,
             IComponentInserter componentInserter,
-            SkeletonChangedHandler skeletonChangedHandler, 
+            SkeletonChangedHandler skeletonChangedHandler,
             SceneNodeEditorViewModel sceneNodeEditorView,
             SelectionComponent selectionComponent,
             BonePicker bonePicker,
-            IUiCommandFactory commands)
+            IUiCommandFactory uiCommandFactory,
+            KitbashInteractionHost interactionHost)
         {
-            _commands = commands;
+            _uiCommandFactory = uiCommandFactory;
+            _interactionHost = interactionHost;
+            _interactionHost.WidgetChanged += ViewportWidgetChanged;
+            _interactionHost.StatusChanged += ViewportStatusChanged;
             _logger = scopedLogger.ForContext<KitbasherViewModel>();
 
             _dropHandler = dropHandler;
@@ -81,6 +88,7 @@ namespace Editors.KitbasherEditor.ViewModels
             Animation = animationControllerViewModel;
             SceneExplorer = sceneExplorerViewModel;
             MenuBar = menuBarViewModel;
+            MenuBar.InteractionHost = interactionHost;
             SceneNodeEditor = sceneNodeEditorView;
             
             // Events
@@ -89,13 +97,16 @@ namespace Editors.KitbasherEditor.ViewModels
             eventHub.Register<UiCommands.KitbashOpenModelRequestedEvent>(this, OnOpenModelRequested);
             skeletonChangedHandler.Subscribe(eventHub);
             
+            // Ensure all game components are added to the editor
+            componentInserter.Execute();
+
             // Kitbash poses no bones: its toolbar knows object, face and vertex mode, and a click in bone mode asks for an animation
             selectionComponent.AllowBoneSelection = false;
             // While the sidebar's pick mode is on, a click picks a bone of the skeleton instead of selecting.
             selectionComponent.ClickHandler = bonePicker.OnClick;
 
-            // Ensure all game components are added to the editor
-            componentInserter.Execute();
+            // A tab opened from the Tools menu has no model, but its commands still need the scene's standard nodes
+            _kitbashSceneCreator.EnsureSceneNodes();
         }
 
         public void LoadFile(PackFile fileToLoad)
@@ -116,8 +127,10 @@ namespace Editors.KitbasherEditor.ViewModels
             }
         }
 
+        readonly IUiCommandFactory _uiCommandFactory;
+
         /// <summary>The toolbar's Save, with its dialog and check; false when either was cancelled.</summary>
-        public bool Save() => _commands.Create<SaveCommand>().ExecuteWithResult() != null;
+        public bool Save() => _uiCommandFactory.Create<SaveCommand>().ExecuteWithResult() != null;
 
         // File > Open: a tab opened from the Tools menu has no model yet and loads it; one that has opens it in a new tab
         void OnOpenModelRequested(UiCommands.KitbashOpenModelRequestedEvent request)
@@ -125,14 +138,19 @@ namespace Editors.KitbasherEditor.ViewModels
             if (_inputFileReference == null)
                 LoadFile(request.File);
             else
-                _commands.Create<global::Shared.Core.Commands.OpenEditorCommand>().Execute(request.File, KitbasherPlugin.KitbashEditor);
+                _uiCommandFactory.Create<global::Shared.Core.Commands.OpenEditorCommand>().Execute(request.File, KitbasherPlugin.KitbashEditor);
         }
 
         public void Close()
         {
             _eventHub.UnRegister(this);
             _skeletonChangedHandler.Unsubscribe();
+            _interactionHost.WidgetChanged -= ViewportWidgetChanged;
+            _interactionHost.StatusChanged -= ViewportStatusChanged;
         }
+
+        private void ViewportWidgetChanged() => OnPropertyChanged(nameof(ViewportWidget));
+        private void ViewportStatusChanged() => OnPropertyChanged(nameof(ViewportStatusText));
 
         public bool HasUnsavedChanges
         {
@@ -151,7 +169,7 @@ namespace Editors.KitbasherEditor.ViewModels
                 || string.Equals(file.Extension, ".variantmeshdefinition", StringComparison.InvariantCultureIgnoreCase);
         }
 
-        public void Import(PackFile file) => _commands.Create<ImportReferenceMeshCommand>(x => x.Configure(file)).Execute();
+        public void Import(PackFile file) => _uiCommandFactory.Create<ImportReferenceMeshCommand>(x => x.Configure(file)).Execute();
 
         public bool AllowDrop(PackFile node, PackFile targeNode = null) => _dropHandler.AllowDrop(node, targeNode);
         public bool Drop(PackFile node, PackFile targeNode = null) => _dropHandler.Drop(node);

@@ -1,3 +1,5 @@
+using Shared.TestUtility;
+using Shared.Core.Games;
 using Editors.GltfImportExport.Blender;
 using Editors.Shared.Core.ImportExport;
 using Editors.GltfImportExport.Exporting;
@@ -23,8 +25,8 @@ public class EntryPointTests
 {
     static (RootTreeNode Root, TreeNode Rmv2, TreeNode Dds, TreeNode Folder) Tree(bool isCa)
     {
-        var pfs = new PackFileService(null);
-        var container = pfs.CreateNewPackFileContainer("tree", PackFileVersion.PFH5, PackFileCAType.MOD);
+        var pfs = PackFileServiceTestHelper.Create();
+        var container = pfs.CreateNewPackFileContainer("tree", PackFileCAType.MOD);
         pfs.AddFilesToPack(container, [
             new NewPackFileEntry("models", PackFile.CreateFromBytes("thing.rigid_model_v2", [0])),
             new NewPackFileEntry("models", PackFile.CreateFromBytes("thing.dds", [0])),
@@ -42,8 +44,8 @@ public class EntryPointTests
 
     static ExportToCommand ExportTo()
     {
-        var runner = new BlenderRunner(new ApplicationSettingsService(GameTypeEnum.Warhammer3));
-        var exporter = new RmvToBlenderExporter(new PackFileService(null), runner);
+        var runner = new BlenderRunner(new ApplicationSettingsService(Game.Warhammer3));
+        var exporter = new RmvToBlenderExporter(PackFileServiceTestHelper.Create(), runner);
         IExporterViewModel[] all =
         [
             new RmvToBlenderExporterViewModel(exporter),
@@ -72,7 +74,7 @@ public class EntryPointTests
         var helper = new Mock<IImportFileContextMenuHelper>().Object;
         var (root, rmv2, _, folder) = Tree(isCa: false);
         var (caRoot, _, _, caFolder) = Tree(isCa: true);
-        var command = new AdvancedImportCommand(new PackFileService(null), helper);
+        var command = new AdvancedImportCommand(PackFileServiceTestHelper.Create(), helper);
 
         Assert.That(command.ShouldAdd(folder), Is.True);
         Assert.That(command.ShouldAdd(root), Is.True);

@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using Editors.SuperView.Visualisation;
 using GameWorld.Core.Animation;
 using GameWorld.Core.SceneNodes;
@@ -49,7 +52,7 @@ namespace Test.AnimationMeta
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _player = new AnimationPlayer();
             _skeleton = Skeleton(_player);

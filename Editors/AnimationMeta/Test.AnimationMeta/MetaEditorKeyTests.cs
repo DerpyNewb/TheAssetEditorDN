@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -23,7 +26,7 @@ namespace Test.AnimationMeta
         public void TheTagKeys_ActOnTheSelectedTags_ButAValueBoxKeepsThem()
         {
             AppResources.Load();
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var editor = runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(runner.PackFileService.FindFile(FilePath)!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);

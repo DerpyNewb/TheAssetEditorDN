@@ -13,7 +13,7 @@ namespace GameWorld.CoreTest.Rendering
     {
         static readonly Exception Thrown = new InvalidOperationException("a frame went wrong");
 
-        class ThrowingGame(IStandardDialogs dialogs) : WpfGame(null!, dialogs, null!, null!)
+        class ThrowingGame(IStandardDialogs dialogs) : WpfGame(null!, dialogs, null!, null!, new LocalizationManager())
         {
             protected override void Update(GameTime gameTime) => throw Thrown;
             public void Frame() => Render(new GameTime());

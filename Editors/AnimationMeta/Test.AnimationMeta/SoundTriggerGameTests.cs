@@ -1,3 +1,7 @@
+using Shared.Core.PackFiles;
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.AnimationMeta;
 using System.Diagnostics;
 using System.IO;
 using Editors.SuperView;
@@ -41,7 +45,7 @@ namespace Test.AnimationMeta
             var data = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(data != null && Directory.Exists(data), "set WH3_DATA to the game's data folder");
 
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = _runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
             // db.pack first: the first CA pack names the audio cache file.
             foreach (var pack in Packs)
@@ -129,7 +133,7 @@ namespace Test.AnimationMeta
                 };
                 superView.SoundOn = true;
                 ui.Settle(superView);
-                _runner.Dialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>(), It.IsAny<Func<string, bool>?>())).Returns(new BrowseDialogResultFile(true, file.File));
+                _runner.PackFileDialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>(), It.IsAny<Func<string, bool>?>())).Returns(new BrowseDialogResultFile(true, file.File));
                 var memory = GC.GetTotalMemory(true);
 
                 var onThisThread = Stopwatch.StartNew();

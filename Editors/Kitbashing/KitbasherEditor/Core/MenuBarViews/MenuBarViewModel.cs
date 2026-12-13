@@ -8,18 +8,18 @@ using Editors.KitbasherEditor.ChildEditors.ReRiggingTool;
 using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using Editors.KitbasherEditor.ChildEditors.SnapTool;
 using Editors.KitbasherEditor.ChildEditors.VertexDebugger;
-using Editors.KitbasherEditor.Core.MenuBarViews;
+using Editors.KitbasherEditor.Core.MenuBarViews.Helpers;
 using Editors.KitbasherEditor.Services;
 using Editors.KitbasherEditor.UiCommands;
+using Editors.KitbasherEditor.Interactions;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.Services;
-using KitbasherEditor.ViewModels.MenuBarViews.Helpers;
 using Shared.Core.Events;
 using Shared.Core.Services;
 using Shared.EmbeddedResources;
-using Shared.Ui.Common.MenuSystem;
+using Editors.KitbasherEditor.Core.MenuSystem;
 
-namespace KitbasherEditor.ViewModels.MenuBarViews
+namespace Editors.KitbasherEditor.Core.MenuBarViews
 {
     public class MenuBarViewModel : IKeyboardHandler
     {
@@ -27,16 +27,17 @@ namespace KitbasherEditor.ViewModels.MenuBarViews
         public ObservableCollection<MenuBarButton> CustomButtons { get; set; } = new ObservableCollection<MenuBarButton>();
         public ObservableCollection<MenuBarButton> SidebarButtons { get; set; } = new ObservableCollection<MenuBarButton>();
         public TransformToolViewModel TransformTool { get; set; }
+        internal KitbashInteractionHost? InteractionHost { get; set; }
 
         private readonly IUiCommandFactory _uiCommandFactory;
-        private readonly Shared.Core.Events.CommandManager _commandExecutor;
+        private readonly global::Shared.Core.Events.CommandManager _commandExecutor;
         private readonly MenuItemVisibilityRuleEngine _menuItemVisibilityRuleEngine;
         private readonly ActionHotkeyHandler _hotKeyHandler = new ActionHotkeyHandler();
         private readonly LocalizationManager _localizationManager;
         private readonly HotkeyService _hotkeys;
         private readonly Dictionary<Type, MenuAction> _uiCommands = new();
 
-        public MenuBarViewModel(Shared.Core.Events.CommandManager commandExecutor, IEventHub eventHub, MenuItemVisibilityRuleEngine menuItemVisibilityRuleEngine, TransformToolViewModel transformToolViewModel, IUiCommandFactory uiCommandFactory, LocalizationManager localizationManager, BonePicker bonePicker, HotkeyService hotkeys)
+        public MenuBarViewModel(global::Shared.Core.Events.CommandManager commandExecutor, IEventHub eventHub, MenuItemVisibilityRuleEngine menuItemVisibilityRuleEngine, TransformToolViewModel transformToolViewModel, IUiCommandFactory uiCommandFactory, LocalizationManager localizationManager, BonePicker bonePicker, HotkeyService hotkeys)
         {
             _hotkeys = hotkeys;
             _commandExecutor = commandExecutor;
@@ -287,7 +288,7 @@ namespace KitbasherEditor.ViewModels.MenuBarViews
         void UpdateUndoRedo()
         {
             GetMenuAction<UndoCommand>().IsActionEnabled.Value = _commandExecutor.CanUndo();
-            GetMenuAction<RedoCommand>().IsActionEnabled.Value = _commandExecutor.CanRedo();
+            GetMenuAction<RedoCommand>().IsActionEnabled.Value = _commandExecutor.CanRedo;
         }
 
         void OnSelectionChanged(SelectionChangedEvent notification)
@@ -300,6 +301,11 @@ namespace KitbasherEditor.ViewModels.MenuBarViews
                 GetMenuAction<FaceSelectionModeCommand>().TriggerAction();
             else if (state.Mode == GeometrySelectionMode.Vertex)
                 GetMenuAction<VertexSelectionModeCommand>().TriggerAction();
+            else if (state.Mode == GeometrySelectionMode.Edge)
+            {
+                foreach (var button in SidebarButtons.OfType<MenuBarGroupButton>().Where(button => button.GroupName == "SelectionMode"))
+                    button.IsChecked.Value = false;
+            }
             else
                 throw new NotImplementedException("Unknown state");
 

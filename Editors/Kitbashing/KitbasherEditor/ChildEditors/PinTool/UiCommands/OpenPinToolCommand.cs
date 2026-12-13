@@ -1,8 +1,7 @@
-﻿using Editors.KitbasherEditor.Core.MenuBarViews;
-using Editors.KitbasherEditor.ViewModels.PinTool;
+﻿using Editors.KitbasherEditor.ChildEditors.PinTool.Presentation;
 using GameWorld.Core.SceneNodes;
 using Shared.Core.Misc;
-using Shared.Ui.Common.MenuSystem;
+using Editors.KitbasherEditor.Core.MenuSystem;
 
 namespace Editors.KitbasherEditor.ChildEditors.PinTool.UiCommands
 {

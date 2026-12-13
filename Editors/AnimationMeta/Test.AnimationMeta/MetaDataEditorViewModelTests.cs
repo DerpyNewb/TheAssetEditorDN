@@ -1,4 +1,6 @@
-﻿using Editors.AnimationMeta;
+﻿using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using Editors.AnimationMeta.Presentation;
 using Shared.Core.Commands;
 using Shared.Ui.Common.Behaviors;
@@ -101,7 +103,7 @@ namespace Test.AnimationMeta
         [Test]
         public void MetaDataEditor_OrientationZBoxAt180_TurnsTheTagHalfwayAboutZ()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var metaPackFile = runner.PackFileService.FindFile(@"animations/battle/humanoid17/throt_whip_catcher/attacks/hu17_whip_catcher_attack_05.anm.meta");
@@ -125,7 +127,7 @@ namespace Test.AnimationMeta
         [Test]
         public void MetaDataEditor_EveryChangeIsUnsavedUntilSaved()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.AnswersOverride();
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
@@ -325,7 +327,7 @@ namespace Test.AnimationMeta
         [Test]
         public void MetaDataEditor_OnlyNumberFieldsScrub()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var metaPackFile = runner.PackFileService.FindFile(@"animations/battle/humanoid17/throt_whip_catcher/attacks/hu17_whip_catcher_attack_05.anm.meta");
@@ -343,7 +345,7 @@ namespace Test.AnimationMeta
         [Test, Apartment(ApartmentState.STA)]
         public void MetaDataEditor_DraggingANumberBoxWritesTheTag()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var metaPackFile = runner.PackFileService.FindFile(@"animations/battle/humanoid17/throt_whip_catcher/attacks/hu17_whip_catcher_attack_05.anm.meta");

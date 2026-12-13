@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
@@ -17,7 +21,7 @@ namespace Test.AnimationMeta
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(dataFolder != null && Directory.Exists(dataFolder), "set WH3_DATA");
 
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var database = new MetaDataDatabase();
             var parser = new MetaDataFileParser(database);

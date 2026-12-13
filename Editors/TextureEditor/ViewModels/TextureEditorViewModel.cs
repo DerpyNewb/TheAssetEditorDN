@@ -24,6 +24,7 @@ namespace Editors.TextureEditor.ViewModels
         private readonly IPackFileService _pfs;
         private readonly TextureBuilder _textureBuilder;
         private readonly IStandardDialogs _dialogs;
+        private readonly IPackFileDialogs _packFileDialogs;
         private readonly IFileSaveService _fileSaveService;
         private readonly ApplicationSettingsService _settings;
 
@@ -35,7 +36,7 @@ namespace Editors.TextureEditor.ViewModels
 
         void Open()
         {
-            var result = _dialogs.DisplayBrowseDialog([".dds", ".png", ".jpeg"]);
+            var result = _packFileDialogs.DisplayBrowseDialog([".dds", ".png", ".jpeg"]);
             if (result.Result && result.File != null)
                 LoadFile(result.File);
         }
@@ -67,11 +68,12 @@ namespace Editors.TextureEditor.ViewModels
         public NotifyAttr<bool> ReplaceMipmaps { get; } = new(true);
         public NotifyAttr<bool> ReplaceConvert { get; } = new(true);
 
-        public TextureEditorViewModel(IPackFileService pfs, TextureBuilder textureBuilder, IStandardDialogs dialogs, IFileSaveService fileSaveService, ApplicationSettingsService settings)
+        public TextureEditorViewModel(IPackFileService pfs, TextureBuilder textureBuilder, IStandardDialogs dialogs, IPackFileDialogs packFileDialogs, IFileSaveService fileSaveService, ApplicationSettingsService settings)
         {
             _pfs = pfs;
             _textureBuilder = textureBuilder;
             _dialogs = dialogs;
+            _packFileDialogs = packFileDialogs;
             _fileSaveService = fileSaveService;
             _settings = settings;
             ReplaceFormat.Value = ReplaceFormats[0];
@@ -88,7 +90,7 @@ namespace Editors.TextureEditor.ViewModels
             var viewModel = new TexturePreviewViewModel();
             viewModel.ImagePath.Value = _pfs.GetFullPath(_packFile);
 
-            _textureBuilder.Build(viewModel, _pfs.GetFullPath(_packFile));
+            _textureBuilder.Build(viewModel, _packFile);
             ViewModel = viewModel;
         }
 
@@ -137,7 +139,8 @@ namespace Editors.TextureEditor.ViewModels
                 LoadFile(saved);
         }
 
-        public void Close() => Dispose();
+        // The scope disposes this editor straight after
+        public void Close() { }
 
         public void Dispose()
         {

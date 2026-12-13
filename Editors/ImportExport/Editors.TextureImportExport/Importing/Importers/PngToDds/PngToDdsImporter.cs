@@ -4,9 +4,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using DirectXTexNet;
 using Editors.TextureImportExport.Importing.Importers.PngToDds.Helpers;
+using Shared.Core.Games;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.FileSources;
-using Shared.Core.Settings;
 using Shared.GameFormats.RigidModel.Types;
 
 namespace Editors.TextureImportExport.Importing.Importers.PngToDds
@@ -18,11 +18,11 @@ namespace Editors.TextureImportExport.Importing.Importers.PngToDds
     /// </summary>
     public static class PngToDdsImporter
     {
-        public static PackFile Import(string inputPath, TextureType textureType, GameTypeEnum gameType, string outFileName, bool convert = true) =>
+        public static PackFile Import(string inputPath, TextureType textureType, Game gameType, string outFileName, bool convert = true) =>
             Import(File.ReadAllBytes(inputPath), textureType, gameType, outFileName, convert);
 
         /// <summary>An image with no file of its own, such as a texture embedded in a .glb.</summary>
-        public static PackFile Import(Stream image, TextureType textureType, GameTypeEnum gameType, string outFileName, bool convert = true, float? alphaCutoff = null)
+        public static PackFile Import(Stream image, TextureType textureType, Game gameType, string outFileName, bool convert = true, float? alphaCutoff = null)
         {
             using var bytes = new MemoryStream();
             image.CopyTo(bytes);
@@ -34,7 +34,7 @@ namespace Editors.TextureImportExport.Importing.Importers.PngToDds
         /// <param name="format">A block-compressed format to write; the one the game uses for <paramref name="textureType"/> when left out.</param>
         /// <param name="mipmaps">A full mip chain, as CA's textures have, or the top level alone.</param>
         /// <param name="alphaCutoff">A glTF alpha-mask cutoff: alpha at or above it becomes opaque, below it transparent, as glTF draws it.</param>
-        public static PackFile Import(byte[] image, TextureType textureType, GameTypeEnum gameType, string outFileName, bool convert = true, DXGI_FORMAT? format = null, bool mipmaps = true, float? alphaCutoff = null)
+        public static PackFile Import(byte[] image, TextureType textureType, Game gameType, string outFileName, bool convert = true, DXGI_FORMAT? format = null, bool mipmaps = true, float? alphaCutoff = null)
         {
             var (pixels, width, height) = Decode(image);
             if (convert)

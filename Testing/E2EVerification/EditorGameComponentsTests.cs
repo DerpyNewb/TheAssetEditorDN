@@ -2,6 +2,9 @@ using Editors.BmdEditor;
 using Editors.BmdEditor.Services;
 using Editors.CscEditor;
 using Editors.CscEditor.Services;
+using Editors.KitbasherEditor;
+using Editors.KitbasherEditor.Interactions;
+using Editors.SuperView;
 using Editors.Shared.Core.Common.BaseControl;
 using Editors.VfxEditor;
 using Editors.VfxEditor.Preview;
@@ -43,6 +46,7 @@ namespace E2EVerification
 
         static IEnumerable<TestCaseData> EditorsWithOwnComponents() =>
         [
+            new(KitbasherPlugin.KitbashEditor, typeof(KitbashInteractionHost)),
             new(BmdEditorPlugin.BmdEditor, typeof(BmdGizmoComponent)),
             new(CscEditorPlugin.CscEditor, typeof(CscAnimationComponent)),
             new(CscEditorPlugin.CscEditor, typeof(CscGizmoComponent)),
@@ -56,10 +60,20 @@ namespace E2EVerification
             Assert.That(components.Select(x => x.GetType()), Does.Contain(component));
         }
 
+        static IEnumerable<EditorId> EditorsWithoutKitbashHost() =>
+            [BmdEditorPlugin.BmdEditor, CscEditorPlugin.CscEditor, SuperViewPlugin.SuperViewEditor];
+
+        [TestCaseSource(nameof(EditorsWithoutKitbashHost))]
+        public void NonKitbashEditorsDoNotCreateTheInteractionHost(EditorId editor)
+        {
+            var (_, components) = Open(editor);
+            Assert.That(components.OfType<KitbashInteractionHost>(), Is.Empty);
+        }
+
         // The runner stays open until the test ends, so the caller can inspect the editor and its components
         (IEditorInterface Editor, List<IGameComponent> Components) Open(EditorId editor)
         {
-            var runner = _runner = new AssetEditorTestRunner();
+            var runner = _runner = new AppTestRunner();
             runner.CreateCaContainer();
             var opened = runner.CommandFactory.Create<OpenEditorCommand>().Execute(editor);
             var game = (WpfGameMock)runner.ScopeRepository.GetRequiredService<IWpfGame>(opened);

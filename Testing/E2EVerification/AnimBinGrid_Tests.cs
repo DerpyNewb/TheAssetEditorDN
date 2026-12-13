@@ -1,5 +1,7 @@
+using E2EVerification;
+using Shared.Core.Games;
 using Microsoft.Extensions.DependencyInjection;
-using CommonControls.Editors.AnimationPack;
+using Editors.AnimationFragmentEditor.AnimationPack;
 using Editors.AnimationFragmentEditor.AnimationPack.BinGrid;
 using Moq;
 using Shared.Core.Commands;
@@ -27,7 +29,7 @@ namespace Test.E2EVerification
 
         static AnimationBinEntry Row(string slot, params (string Anim, string Meta, string Sound)[] refs) => new()
         {
-            AnimationId = (uint)AnimationSlotTypeHelperWh3.GetfromValue(slot).Id,
+            AnimationId = (uint)AnimationSlots.For(Game.Warhammer3).GetfromValue(slot).Id,
             BlendIn = 0.3f,
             SelectionWeight = 1f,
             WeaponBools = 0,
@@ -53,7 +55,7 @@ namespace Test.E2EVerification
         // that opens no findings window. derpy_3k: a Three Kingdoms table (version 2), which keeps the XML view.
         static Opened Open()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var a = Table("derpy_a");
             a.AnimationTableEntries.Add(Row("STAND", (KarlAnim, "", "")));
             a.AnimationTableEntries.Add(Row("WALK_1", (KarlAnim, "", ""), (KarlAnim, "", "")));
@@ -291,7 +293,7 @@ namespace Test.E2EVerification
         {
             var (_, table, grid, _) = Grid();
             RowOf(grid, "STAND").Slot = "STAND_IDLE_1";
-            Assert.That(table.AnimationTableEntries[0].AnimationId, Is.EqualTo((uint)AnimationSlotTypeHelperWh3.GetfromValue("STAND_IDLE_1").Id));
+            Assert.That(table.AnimationTableEntries[0].AnimationId, Is.EqualTo((uint)AnimationSlots.For(Game.Warhammer3).GetfromValue("STAND_IDLE_1").Id));
         }
 
         [Test]
@@ -467,7 +469,7 @@ namespace Test.E2EVerification
 
         // Slots, clipboard, find and replace
 
-        static List<string> SlotNames(AnimationBinWh3 table) => table.AnimationTableEntries.Select(x => AnimationSlotTypeHelperWh3.GetInstance().TryGetFromId((int)x.AnimationId)?.Value ?? x.AnimationId.ToString()).ToList();
+        static List<string> SlotNames(AnimationBinWh3 table) => table.AnimationTableEntries.Select(x => AnimationSlots.For(Game.Warhammer3).TryGetFromId((int)x.AnimationId)?.Value ?? x.AnimationId.ToString()).ToList();
 
         [Test]
         public void AddSlot_GoesInIdOrder_WithTheSurveyDefaults()
@@ -841,7 +843,7 @@ namespace Test.E2EVerification
         {
             var asked = new List<(List<string>, Func<string, bool>?)>();
             var file = path == null ? null : opened.Runner.PackFileService.FindFile(path);
-            opened.Runner.Dialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>(), It.IsAny<Func<string, bool>?>()))
+            opened.Runner.PackFileDialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>(), It.IsAny<Func<string, bool>?>()))
                 .Callback<List<string>, Func<string, bool>?>((extensions, filter) => asked.Add((extensions, filter)))
                 .Returns(new BrowseDialogResultFile(file != null, file!));
             return asked;

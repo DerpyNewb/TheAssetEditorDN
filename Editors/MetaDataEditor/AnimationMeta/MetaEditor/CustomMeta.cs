@@ -39,7 +39,7 @@ namespace Editors.AnimationMeta.MetaEditor
         /// when cancelled. The path is made to end in <paramref name="extension"/>. For an .anm.meta any path ending in .meta is kept;
         /// for another extension (a .snd.meta) a trailing .anm.meta or .meta is replaced, and any other ending is added to. A file name
         /// of the form prefix_name, name being <paramref name="original"/>'s, makes that prefix the one offered next time.</summary>
-        public static string? Ask(IStandardDialogs dialogs, IPackFileService pfs, ApplicationSettingsService settings, string original, string offered, string extension = Extension)
+        public static string? Ask(IPackFileDialogs dialogs, IPackFileService pfs, ApplicationSettingsService settings, string original, string offered, string extension = Extension)
         {
             var pick = dialogs.DisplaySaveDialog(pfs, [extension], offered);
             if (pick == null || !pick.Result || string.IsNullOrWhiteSpace(pick.SelectedFilePath))

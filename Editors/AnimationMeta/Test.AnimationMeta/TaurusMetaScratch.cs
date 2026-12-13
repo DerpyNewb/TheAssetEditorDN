@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using System.Text;
 using Shared.Core.PackFiles.Models;
@@ -15,7 +19,7 @@ namespace Test.AnimationMeta
         [Test, Explicit]
         public void Scratch_EffectSizes()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var type = typeof(IPackFileContainer).Assembly.GetType("Shared.Core.PackFiles.Models.Containers.CachedPackFileContainer")!;
             var ca = (IPackFileContainer)Activator.CreateInstance(type, "ca", Environment.GetEnvironmentVariable("CA_CACHE_DB")!)!;
             type.GetProperty("IsCaPackFile")!.SetValue(ca, true);
@@ -45,7 +49,7 @@ namespace Test.AnimationMeta
         [Test, Explicit]
         public void Scratch_EffectTagsOf()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var type = typeof(IPackFileContainer).Assembly.GetType("Shared.Core.PackFiles.Models.Containers.CachedPackFileContainer")!;
             var ca = (IPackFileContainer)Activator.CreateInstance(type, "ca", Environment.GetEnvironmentVariable("CA_CACHE_DB")!)!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
@@ -68,7 +72,7 @@ namespace Test.AnimationMeta
         public void Scratch_TaurusEffects()
         {
             var data = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             var needle = Encoding.ASCII.GetBytes("bale_taurus");

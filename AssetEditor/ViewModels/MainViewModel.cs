@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Collections.ObjectModel;
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
@@ -6,11 +7,14 @@ using AssetEditor.Services;
 using AssetEditor.UiCommands;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Commands;
 using Shared.Core.Events;
+using Shared.Core.Games;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Events;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.Plugins;
 using Shared.Core.Services;
 using Shared.Core.Settings;
 using Shared.Core.ToolCreation;
@@ -27,6 +31,8 @@ namespace AssetEditor.ViewModels
         private readonly HotkeyService _hotkeys;
         private readonly ApplicationSettingsService _settingsService;
         private readonly LocalizationManager _localizationManager;
+        private readonly IMessageDialogs _messageDialogs;
+        private readonly IPackFileService _packFileService;
 
         public PackFileBrowserViewModel FileTree { get; private set; }
         public MenuBarViewModel MenuBar { get; set; }
@@ -36,9 +42,25 @@ namespace AssetEditor.ViewModels
         [ObservableProperty] public partial bool IsClosingWithoutPrompt { get; set; }
         [ObservableProperty] public partial string ApplicationTitle { get; set; }
         [ObservableProperty] public partial string CurrentGame { get; set; }
+        /// <summary>Says that AssetEditor was started without the user's plugins (Shift held, or --no-plugins), so that
+        /// it doesn't look broken. Null when it wasn't, or there were none to leave out.</summary>
+        public string? SafeModeText { get; }
+        public string? SafeModeToolTip { get; }
+        public bool IsSafeMode => SafeModeText != null;
         [ObservableProperty] public partial string EditablePackFile { get; set; }
         [ObservableProperty] public partial bool IsPackFileExplorerVisible { get; set; } = true;
         [ObservableProperty] public partial GridLength FileTreeColumnWidth { get; set; } = new GridLength(0.28, GridUnitType.Star);
+
+        /// <summary>Every plugin side panel, in registration order, shown or not: the View menu lists them all.</summary>
+        public IReadOnlyList<PluginPanelViewModel> Panels { get; }
+        /// <summary>The panels shown below the pack tree, one tab each.</summary>
+        public ObservableCollection<PluginPanelViewModel> VisiblePanels { get; } = [];
+        [ObservableProperty] public partial bool HasVisiblePanels { get; set; }
+        /// <summary>The height of the panels below the pack tree. The splitter above them sets it too, so it comes back
+        /// at the user's size after they hide and show the panels.</summary>
+        [ObservableProperty] public partial GridLength PanelAreaHeight { get; set; } = new GridLength(0, GridUnitType.Pixel);
+        [ObservableProperty] public partial PluginPanelViewModel? SelectedPanel { get; set; }
+        private GridLength _shownPanelAreaHeight = new(0.6, GridUnitType.Star);
 
 
         public MainViewModel(
@@ -51,12 +73,17 @@ namespace AssetEditor.ViewModels
                 IEventHub eventHub,
                 ApplicationSettingsService applicationSettingsService,
                 HotkeyService hotkeys,
-                LocalizationManager localizationManager)
+                LocalizationManager localizationManager,
+                IMessageDialogs messageDialogs,
+                PanelRegistry panelRegistry,
+                IServiceProvider serviceProvider)
         {
             _hotkeys = hotkeys;
             MenuBar = menuViewModel;
             _settingsService = applicationSettingsService;
             _localizationManager = localizationManager;
+            _messageDialogs = messageDialogs;
+            _packFileService = packfileService;
 
             EditorManager = editorManager;
             _uiCommandFactory = uiCommandFactory;
@@ -68,8 +95,19 @@ namespace AssetEditor.ViewModels
 
             ToolsFactory = toolFactory;
 
+            var hidden = applicationSettingsService.CurrentSettings.HiddenPanels;
+            Panels = panelRegistry.Panels
+                .Select(x => new PluginPanelViewModel(x, localizationManager.Get(x.LanguageKey), hidden.Contains(x.Id) == false, serviceProvider, OnPanelVisibilityChanged))
+                .ToList();
+            UpdateVisiblePanels();
+
             // "DN v1.1" marks this fork's build and its own version apart from the main repo's; the upstream number stays numeric for the updater's comparison.
-            ApplicationTitle = $"AssetEditor v{VersionChecker.GetCurrentVersion()} - DN v{ForkRelease.Current}";
+            ApplicationTitle = $"AssetEditor v{ApplicationVersion.GetCurrent()} - DN v{ForkRelease.Current}";
+            if (serviceProvider.GetService<PluginCatalog>()?.Plugins.Any(x => x.Message == SafeStart.NotLoadedReason) == true)
+            {
+                SafeModeText = localizationManager.Get("MainWindow.SafeMode");
+                SafeModeToolTip = localizationManager.Get("MainWindow.SafeMode.ToolTip");
+            }
             CurrentGame = $"Current game: {GameInformationDatabase.GetGameById(applicationSettingsService.CurrentSettings.CurrentGame).DisplayName}";
         }
 
@@ -91,23 +129,64 @@ namespace AssetEditor.ViewModels
             return true;
         }
 
-        public void OpenFile(PackFile file) => _uiCommandFactory.Create<OpenEditorCommand>().Execute(file);
-
         public void OpenPack(string path) => _uiCommandFactory.Create<OpenPackForEditingCommand>().Open(path);
-
-        [RelayCommand] private void Closing(IEditorInterface editor) 
+        [RelayCommand] private void TogglePackFileExplorer()
         {
-            var hasUnsavedPackFiles = FileTree.Files.Any(node => node.UnsavedChanges.HasChanges);
-            if (EditorManager.ShouldBlockCloseCommand(editor, hasUnsavedPackFiles))
+            IsPackFileExplorerVisible = !IsPackFileExplorerVisible;
+            FileTreeColumnWidth = IsPackFileExplorerVisible ? new GridLength(0.28, GridUnitType.Star) : new GridLength(0, GridUnitType.Pixel);
+        }
+
+        void OnPanelVisibilityChanged(PluginPanelViewModel panel)
+        {
+            var hidden = _settingsService.CurrentSettings.HiddenPanels;
+            hidden.Remove(panel.Id);
+            if (panel.IsVisible == false)
+                hidden.Add(panel.Id);
+            _settingsService.Save();
+
+            UpdateVisiblePanels();
+            if (panel.IsVisible)
+                SelectedPanel = panel;
+        }
+
+        void UpdateVisiblePanels()
+        {
+            var selected = SelectedPanel;
+            VisiblePanels.Clear();
+            foreach (var panel in Panels.Where(x => x.IsVisible))
+                VisiblePanels.Add(panel);
+            SelectedPanel = selected != null && VisiblePanels.Contains(selected) ? selected : VisiblePanels.FirstOrDefault();
+
+            var hadPanels = HasVisiblePanels;
+            HasVisiblePanels = VisiblePanels.Count != 0;
+            if (hadPanels && HasVisiblePanels == false && PanelAreaHeight.Value > 0)
+                _shownPanelAreaHeight = PanelAreaHeight;
+            PanelAreaHeight = HasVisiblePanels ? (hadPanels ? PanelAreaHeight : _shownPanelAreaHeight) : new GridLength(0, GridUnitType.Pixel);
+        }
+
+        public void OpenFile(PackFile file)
+        {
+            var path = _packFileService.GetFullPath(file);
+            if (ToolsFactory.HasEditorFor(path))
+                _uiCommandFactory.Create<OpenEditorCommand>().Execute(file);
+            else
+                _messageDialogs.ShowDialogBox(string.Format(_localizationManager.Get("MainWindow.NoEditorForFile"), path), _localizationManager.Get("MainWindow.NoEditorForFileTitle"));
+        }
+
+        [RelayCommand] private void Closing()
+        {
+            // The packs themselves, and the tree's marks: a project's are for what its .pack doesn't have yet
+            var hasUnsavedPackFiles = _packFileService.GetAllPackfileContainers().Any(x => !x.IsReadOnly && _packFileService.HasUnsavedChanges(x))
+                || FileTree.Files.Any(node => node.UnsavedChanges.HasChanges);
+            if (!hasUnsavedPackFiles && !EditorManager.HasUnsavedChanges())
             {
                 IsClosingWithoutPrompt = true;
                 return;
             }
 
-            IsClosingWithoutPrompt = MessageBox.Show(
-                "You have unsaved changes. Do you want to quit without saving?",
-                "Quit Without Saving",
-                MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            IsClosingWithoutPrompt = _messageDialogs.ShowYesNoBox(
+                _localizationManager.Get("MainWindow.QuitWithoutSaving"),
+                _localizationManager.Get("MainWindow.QuitWithoutSavingTitle")) == ShowMessageBoxResult.OK;
         }
 
         [RelayCommand] void CloseTool(IEditorInterface tool) => EditorManager.CloseTool(tool);
@@ -130,8 +209,7 @@ namespace AssetEditor.ViewModels
             }
 
             // Editing a .pack in place: say so, which game's rules a save follows, and when there is no backup
-            var gameType = container.PackFileSettings.GameVersion ?? _settingsService.CurrentSettings.CurrentGame;
-            var gameName = GameInformationDatabase.GetGameById(gameType).DisplayName;
+            var gameName = GameInformationDatabase.GetGameById(container.PackFileSettings.Game).DisplayName;
             var text = string.Format(_localizationManager.Get("MainWindow.StatusBar.DirectPack"), container.Name, gameName);
             // Either backup counts: the fork's copy to the backup folder or upstream's .pack1
             var settings = _settingsService.CurrentSettings;

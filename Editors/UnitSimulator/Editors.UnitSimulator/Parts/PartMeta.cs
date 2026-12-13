@@ -1,10 +1,10 @@
+using Shared.Core.ToolCreation;
 using System.ComponentModel;
 using Editors.AnimationMeta.Presentation;
 using Editors.SuperView.Visualisation;
 using Editors.Shared.Core.Common;
 using Editors.Shared.Core.Common.ReferenceModel;
 using Shared.Core.Events;
-using Shared.Core.Events.Scoped;
 using Shared.Core.PackFiles;
 using Shared.GameFormats.AnimationMeta.Parsing;
 

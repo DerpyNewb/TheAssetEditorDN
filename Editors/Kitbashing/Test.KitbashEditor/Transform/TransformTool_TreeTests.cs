@@ -1,15 +1,16 @@
-﻿using Editors.KitbasherEditor.Events;
+﻿using Editors.KitbasherEditor.Core.SceneExplorer;
+using Editors.KitbasherEditor;
+using Editors.KitbasherEditor.Events;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Services;
-using KitbasherEditor.ViewModels.MenuBarViews;
-using KitbasherEditor.Views;
+using Editors.KitbasherEditor.Core.MenuBarViews;
 using Shared.Core.Commands;
 using Shared.Core.Events;
 using Test.KitbashEditor.LoadAndSave;
 using Test.TestingUtility.Shared;
-using static KitbasherEditor.ViewModels.MenuBarViews.TransformToolViewModel;
+using static Editors.KitbasherEditor.Core.MenuBarViews.TransformToolViewModel;
 
 namespace Test.KitbashEditor.Transform
 {
@@ -21,7 +22,7 @@ namespace Test.KitbashEditor.Transform
         [Test, Apartment(ApartmentState.STA)]
         public void AScrubStep_LeavesTheTreeQuiet_AndADifferentSelectionStillReachesIt()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(TestFiles.KarlPackFile, true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);
@@ -29,7 +30,7 @@ namespace Test.KitbashEditor.Transform
 
             var hub = Service<IEventHub>();
             var selection = Service<SelectionManager>();
-            _ = new MultiSelectTreeView { SceneManager = Service<SceneManager>(), SelectionManager = selection, EventHub = hub };
+            _ = new SceneExplorerTreeView { SceneManager = Service<SceneManager>(), SelectionManager = selection, EventHub = hub };
             var announced = new List<List<ISceneNode>>();
             hub.Register<SceneNodeSelectedEvent>(announced, x => announced.Add(x.SelectedObjects));
 

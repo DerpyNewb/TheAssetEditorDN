@@ -2,7 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using AnimationEditor.Common.BaseControl;
+using Editors.Shared.Core.Common.BaseControl;
 using AvalonDock;
 using AvalonDock.Controls;
 using AvalonDock.Layout;
@@ -18,7 +18,7 @@ namespace Test.UnitSimulator
     {
         internal static UnitSimulatorViewModel Open()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             return UnitSimulatorAppTests.Open(runner);
@@ -27,7 +27,7 @@ namespace Test.UnitSimulator
         // An editor with no panes of its own, so the host's single editor panel is there: the host's own behaviour.
         internal static Editors.Shared.Core.Common.BaseControl.EditorHostBase OpenPlain()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             return (Editors.Shared.Core.Common.BaseControl.EditorHostBase)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.VisualSkeletonEditor);
         }
@@ -204,30 +204,41 @@ namespace Test.UnitSimulator
             Assert.That(shown.Document.Content, Is.SameAs(game));
         }
 
-        // D3D11Host hooks the nearest TabControl above the 3D view to know when its app tab is hidden. The dock's panes are
-        // TabControls too; the lookup must still land on the app's, before and after a pane has moved.
+        // D3D11Host draws only while WPF calls the 3D view visible. The dock's panes are TabControls too; hiding the app's tab
+        // must still hide the view, before and after a pane has moved.
         [Test, Apartment(ApartmentState.STA)]
-        public void TheGameViewsTabControl_IsTheAppsNotTheDocks()
+        public void TheGameView_IsHiddenWithItsAppTab()
         {
             AppResources.Load();
             var view = new EditorHostView { Layouts = new(TempFolder()) };
             var appTabs = new TabControl();
             appTabs.Items.Add(new TabItem { Header = "editor", Content = view });
+            appTabs.Items.Add(new TabItem { Header = "other" });
             appTabs.SelectedIndex = 0;
             var window = new Window { Content = appTabs, Width = 1600, Height = 900, ShowInTaskbar = false, WindowStyle = WindowStyle.None, Left = -10000, Top = 0 };
             view.DataContext = OpenPlain();
             window.Show();
             using var shown = new Shown(view, window);
             shown.Lay();
-            var game = (DependencyObject)shown.View.FindName("GameView");
-            Assert.That(GameWorld.Core.WpfWindow.Internals.LogicalTreeHelperEx.FindParent<TabControl>(game), Is.SameAs(appTabs));
+            var game = (UIElement)shown.View.FindName("GameView");
+            HiddenWithTheAppTab("");
 
             var panel = shown.Pane("EditorPanel");
             var scenePane = (LayoutAnchorablePane)shown.Pane("SceneContent").Parent;
             ((ILayoutContainer)panel.Parent).RemoveChild(panel);
             scenePane.Children.Add(panel);
             shown.Lay();
-            Assert.That(GameWorld.Core.WpfWindow.Internals.LogicalTreeHelperEx.FindParent<TabControl>(game), Is.SameAs(appTabs), "after a pane moved");
+            HiddenWithTheAppTab(" after a pane moved");
+
+            void HiddenWithTheAppTab(string when)
+            {
+                Assert.That(game.IsVisible, Is.True, "shown" + when);
+                appTabs.SelectedIndex = 1;
+                shown.Lay();
+                Assert.That(game.IsVisible, Is.False, "app tab hidden" + when);
+                appTabs.SelectedIndex = 0;
+                shown.Lay();
+            }
         }
 
         internal static string TempFolder() => Directory.CreateTempSubdirectory("docklayout").FullName;
@@ -278,7 +289,7 @@ namespace Test.UnitSimulator
         public void TheMountTool_OpensWithTheDefaultLayout_AndKeepsItsOwn()
         {
             var folder = TempFolder();
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var mount = (Shared.Core.ToolCreation.IEditorInterface)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.MountTool_Editor);
             using (var shown = Show(mount, new EditorHostView { Layouts = new(folder) }))
@@ -352,7 +363,7 @@ namespace Test.UnitSimulator
         [Test, Apartment(ApartmentState.STA)]
         public void AnEditorThatDeclaresNoPanes_KeepsTheSingleEditorPanel()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var skeleton = runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.VisualSkeletonEditor);
             using var shown = Show(skeleton);
@@ -364,7 +375,7 @@ namespace Test.UnitSimulator
         public void AUnitSimulatorLayoutSavedBeforeItsPanes_LoadsTheDefault()
         {
             var folder = TempFolder();
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var mount = runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.MountTool_Editor);
             using (var old = Show(mount))

@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Text.Json;
 using Shared.Core.Settings;
 
@@ -9,7 +10,7 @@ namespace Shared.CoreTest.Settings
         [Test]
         public void KitbashSaveChoices_SurviveTheSettingsFile()
         {
-            var choices = new KitbashSaveChoices(GameTypeEnum.Warhammer3, "Rmv7", "WsModel_Warhammer3", "Lod0ForAll", false, false);
+            var choices = new KitbashSaveChoices(Game.Warhammer3, "Rmv7", "WsModel_Warhammer3", "Lod0ForAll", false, false);
             var json = JsonSerializer.Serialize(new ApplicationSettings { KitbashSaveChoices = choices }, new JsonSerializerOptions { WriteIndented = true });
 
             var loaded = JsonSerializer.Deserialize<ApplicationSettings>(json)!;

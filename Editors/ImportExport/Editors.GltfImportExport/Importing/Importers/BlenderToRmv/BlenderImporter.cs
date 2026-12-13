@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.IO;
 using Editors.GltfImportExport.Blender;
 using GameWorld.Core.Services.SceneSaving.Material;
@@ -29,7 +30,7 @@ namespace Editors.GltfImportExport.Importing.Importers.BlenderToRmv
         /// <param name="wsModelGame">Writes a .wsmodel and its materials for this game beside each model that has none in any loaded
         /// pack; null writes none. A model that already has one, as a round trip to CA's path does, keeps it.</param>
         public BlenderImportOutcome Import(string diskFile, IPackFileContainer container, string packFolder, string? skeletonName, int version, bool autoLods,
-            Func<string, bool>? replaceOriginal = null, GameTypeEnum? wsModelGame = null)
+            Func<string, bool>? replaceOriginal = null, Game? wsModelGame = null)
         {
             var jobFolder = BlenderRunner.NewJobFolder(Path.GetFileNameWithoutExtension(diskFile));
             var job = new BlenderJob("to_rmv2", Path.GetFullPath(diskFile), Path.Combine(jobFolder, "out"),

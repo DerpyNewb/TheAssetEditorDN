@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinWh3Converter;
 using Shared.GameFormats.AnimationPack;
 using Shared.GameFormats.AnimationPack.AnimPackFileTypes.Wh3;
@@ -9,7 +10,7 @@ namespace Test.AnimationMeta
     // paste both go through it, so a row copied from one pastes into the other.
     public class BinXmlTests
     {
-        static readonly BaseAnimationSlotHelper Slots = AnimationSlotTypeHelperWh3.GetInstance();
+        static readonly BaseAnimationSlotHelper Slots = AnimationSlots.For(Game.Warhammer3);
 
         static Wh3Entry Row(uint id, int weapons, bool unk, params string[] anims) => new()
         {

@@ -1,3 +1,4 @@
+using Editor.VisualSkeletonEditor;
 using Editor.VisualSkeletonEditor.SkeletonEditor;
 using Moq;
 using Shared.Core.PackFiles;
@@ -18,7 +19,7 @@ namespace Test.SkeletonEditor
 
         static (AssetEditorTestRunner, SkeletonEditorViewModel) Open()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new SkeletonEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile(Karl)!, EditorEnums.VisualSkeletonEditor);
@@ -31,7 +32,7 @@ namespace Test.SkeletonEditor
         public void SaveAs_WritesTheSkeletonAndItsMatricesToThePickedPath_AndCarriesOnThere()
         {
             var (runner, editor) = Open();
-            runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>())).Returns(new SaveDialogResult(true, null, @"animations\skeletons\derpy_copy"));
+            runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>())).Returns(new SaveDialogResult(true, null, @"animations\skeletons\derpy_copy"));
 
             editor.SaveSkeletonAsAction();
 
@@ -49,7 +50,7 @@ namespace Test.SkeletonEditor
         {
             var (runner, editor) = Open();
             var editableFiles = runner.PackFileService.GetEditablePack()!.GetFileCount();
-            runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>())).Returns(new SaveDialogResult(false, null, null));
+            runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>())).Returns(new SaveDialogResult(false, null, null));
 
             editor.SaveSkeletonAsAction();
 

@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.IO;
 using Editors.GltfImportExport.Blender;
 using Editors.GltfImportExport.Exporting.Exporters.RmvToBlender;
@@ -16,7 +17,7 @@ public class RmvToBlenderExportTests
     internal const string KarlHammer = @"variantmeshes\wh_variantmodels\hu1\emp\emp_props\emp_karl_franz_hammer_2h_01.rigid_model_v2";
 
     internal static IPackFileService KarlPack() =>
-        PackFileSerivceTestHelper.CreateFromPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"));
+        PackFileServiceTestHelper.CreateFromPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"));
 
     internal static string OutFolder(string name) => Directory.CreateTempSubdirectory($"ae_{name}_").FullName;
 
@@ -66,8 +67,8 @@ public class RmvToBlenderExportTests
     {
         var runner = BlenderRunnerTests.RealRunner();
         var bytes = KarlPack().FindFile(KarlBody)!.DataSource.ReadData();
-        var pfs = new PackFileService(null);
-        var container = pfs.CreateNewPackFileContainer("bare", PackFileVersion.PFH5, PackFileCAType.MOD);
+        var pfs = PackFileServiceTestHelper.Create();
+        var container = pfs.CreateNewPackFileContainer("bare", PackFileCAType.MOD);
         pfs.AddFilesToPack(container, [new NewPackFileEntry(Path.GetDirectoryName(KarlBody)!, PackFile.CreateFromBytes("emp_karl_franz.rigid_model_v2", bytes))]);
         var input = pfs.FindFile(KarlBody)!;
         var output = Path.Combine(OutFolder("bare"), "karl.blend");

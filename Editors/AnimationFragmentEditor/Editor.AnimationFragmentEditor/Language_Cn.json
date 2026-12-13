@@ -3,12 +3,10 @@
   "MenuBar.Tools.AnimationPack_Editor": "动画包编辑器",
   "MenuBar.Tools.XML_Anim_Editor": "动画文本查看器",
   "MenuBar.Tools.XML_InvBoneEditor": "骨骼逆矩阵查看器",
-
   "AnimationBatchExporter.PackfilesToConvert": "要转换的 Pack 文件:",
   "AnimationBatchExporter.OutputFormat": "输出格式:",
   "AnimationBatchExporter.Buttons.Apply": "应用",
   "AnimationBatchExporter.Messages.CannotBatchActivePackfile": "注意：无法批量处理当前 Pack 文件",
-
   "AnimationPack.Menu.File": "_文件",
   "AnimationPack.Menu.Open": "打开",
   "AnimationPack.Menu.Save": "保存",
@@ -24,5 +22,13 @@
   "MenuBar.File.NewAnimPackWh3": "新建 AnimPack (战锤 III)",
   "MenuBar.File.NewAnimPack3K": "新建 AnimPack (三国)",
   "MenuBar.Reports.MetaJsons": "元数据 Json",
-  "AnimationPack.Menu.Edit": "编辑"
+  "AnimationPack.Menu.Edit": "编辑",
+  "AnimPackEditor.LoseTypedText": "所选文件中有尚未应用的文本，继续将丢失这些文本。要继续吗？",
+  "AnimPackEditor.SaveWithoutTypedText": "所选文件中有尚未应用的文本，这些文本不会被保存。仍要保存 AnimPack 吗？",
+  "AnimPackEditor.NoFileOpen": "请先打开一个 AnimPack；当前没有可保存的文件。",
+  "AnimPackEditor.FileExists": "{0} 已存在。请使用其他名称。",
+  "AnimationBatchExporter.ConfirmReplaceTitle": "替换文件",
+  "AnimationBatchExporter.ConfirmReplace": "可编辑 Pack 中与转换后文件同名的文件将被替换。要继续吗？",
+  "MetaJsonsReport.DoneTitle": "报告已完成",
+  "MetaJsonsReport.Done": "文件已写入：\n{0}"
 }

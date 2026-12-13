@@ -1,3 +1,5 @@
+using E2EVerification;
+using Shared.Core.Games;
 using System.Collections;
 using Editors.CscEditor.Data;
 using Microsoft.Extensions.DependencyInjection;
@@ -83,7 +85,7 @@ namespace Test.E2EVerification
         public void RoundTripTheGamesCscFiles()
         {
             var data = Environment.GetEnvironmentVariable("CSC_DATA") ?? @"F:\SteamLibrary\steamapps\common\Total War WARHAMMER III\data";
-            var loader = new AssetEditorTestRunner().ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
+            var loader = new AppTestRunner(forceValidateServiceScopes: false).ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
             var files = new SortedDictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             foreach (var path in Directory.EnumerateFiles(data, "*.pack").Order(StringComparer.OrdinalIgnoreCase))
                 foreach (var (name, file) in loader.CreateFromPackFile(PackFileContainerType.Normal, path, true).GetAllFiles())

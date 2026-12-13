@@ -1,6 +1,7 @@
+using Editors.KitbasherEditor;
 using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using GameWorld.Core.SceneNodes;
-using GameWorld.Core.Services.SceneSaving;
+using Editors.KitbasherEditor.Services.SceneSaving;
 using Shared.Core.Commands;
 using Shared.Core.Events;
 using Shared.GameFormats.RigidModel;
@@ -20,7 +21,7 @@ namespace Test.KitbashEditor.LoadAndSave
         [TestCase(true, ModelMaterialEnum.weighted, TestName = "KitbashSave_DropsThePhysicsBlock_WhenTheVerticesChanged")]
         public void KitbashSave_PhysicsMesh(bool deleteFaces, ModelMaterialEnum expectedType)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var outputPackFile = runner.LoadPackFile(TestFiles.KarlPackFile, true);
 

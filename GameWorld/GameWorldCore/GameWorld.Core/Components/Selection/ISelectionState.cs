@@ -7,11 +7,12 @@ namespace GameWorld.Core.Components.Selection
         Object,
         Face,
         Vertex,
-        Bone
+        Bone,
+        Edge
     };
 
 
-    public delegate void SelectionStateChanged(ISelectionState state, bool sendEvent);
+    public delegate void SelectionStateChanged(ISelectionState state);
     public interface ISelectionState
     {
         ISelectionState Clone();

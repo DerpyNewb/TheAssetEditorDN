@@ -23,7 +23,7 @@ namespace Editors.Shared.Core.Common.ReferenceModel
                         continue;
                 }
 
-                var animPackFile = AnimationPackSerializer.Load(animPack, pfs);
+                var animPackFile = AnimationPackSerializer.Load(animPack.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animPack));
                 var fragments = animPackFile.GetGenericAnimationSets(skeletonName);
                 foreach (var fragment in fragments)
                     outputFragments.Add(fragment);
@@ -32,7 +32,7 @@ namespace Editors.Shared.Core.Common.ReferenceModel
             // A campaign set is a loose file, not in an animpack, and the only set some skeletons have (Glottkin's). Each path
             // once, the copy the game would load.
             // ponytail: reads every set's string table on each skeleton change, 0.2 s for vanilla's 761; cache by file if it shows.
-            var campaignSets = PackFileServiceUtility.FindAllWithExtentionIncludePaths(pfs, ".bin")
+            var campaignSets = pfs.FindAllWithExtention(".bin")
                 .Select(x => PathNormalization.NormalizeFileName(x.FileName))
                 .Where(x => x.StartsWith(CampaignSetFolder))
                 .Distinct();

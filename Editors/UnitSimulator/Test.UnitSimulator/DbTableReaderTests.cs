@@ -1,3 +1,4 @@
+using Editors.UnitSimulator;
 using System.IO;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
@@ -79,7 +80,7 @@ namespace Test.UnitSimulator
         [Test]
         public void TheCopyTheGameKeeps_ComesFirst()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             Pack(runner, "zzz_dbtest_z", ("aaa_dbtest_cross", [Row("u2", "z_aaa")]), ("dbtest_samepath", [Row("u4", "z_samepath"), Row("u5", "z_samepath")]));
             Pack(runner, "!!dbtest_a", ("aaa_dbtest_samepack", [Row("u1", "a_aaa")]), ("zzz_dbtest_samepack", [Row("u1", "a_zzz")]),
                 ("zzz_dbtest_cross", [Row("u2", "a_zzz")]), ("dbtest_samepath", [Row("u4", "a_samepath")]));

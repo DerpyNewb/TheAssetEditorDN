@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using Shared.GameFormats.AnimationPack;
 using Shared.GameFormats.AnimationPack.AnimPackFileTypes.Wh3;
 
@@ -64,7 +65,7 @@ namespace Editors.UnitSimulator.Pairing
         static List<(string Name, string? Anim)> Slots(IAnimationBinGenericFormat table)
         {
             var slots = table is AnimationBinWh3 wh3
-                ? wh3.AnimationTableEntries.Select(x => (AnimationSlotTypeHelperWh3.GetFromId((int)x.AnimationId).Value, x.AnimationRefs.FirstOrDefault()?.AnimationFile))
+                ? wh3.AnimationTableEntries.Select(x => (AnimationSlots.For(Game.Warhammer3).GetFromId((int)x.AnimationId).Value, x.AnimationRefs.FirstOrDefault()?.AnimationFile))
                 : table.Entries.Select(x => (x.SlotName, (string?)x.AnimationFile));
             return slots.GroupBy(x => x.Item1).Select(x => x.First()).ToList();
         }

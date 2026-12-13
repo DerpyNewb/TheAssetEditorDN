@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Automation.Peers;
-using KitbasherEditor.Views.EditorViews;
+using Editors.KitbasherEditor.Core.Animation;
 using Shared.Core.Services;
 using Shared.Ui.Common.ValueConverters;
 
@@ -38,7 +38,7 @@ namespace Test.KitbashEditor.Animation
                 window.Close();
             }
 
-            var english = new LocalizationManager([new LanguageResources("kitbash", typeof(Editors.KitbasherEditor.KitbasherPlugin).Assembly)]);
+            var english = new LocalizationManager([new LanguageResources("kitbash", typeof(Editors.KitbasherEditor.KitbasherPlugin).Assembly)], null);
             english.LoadLanguage("en");
             Assert.That(s_transport.Select(x => english.Get("KitbashTool.AnimationView." + x)), Is.EqualTo(new[] { "First frame", "Previous frame", "Play or pause", "Next frame", "Last frame" }));
         }

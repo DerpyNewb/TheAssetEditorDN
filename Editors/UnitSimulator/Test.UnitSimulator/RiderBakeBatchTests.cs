@@ -1,8 +1,10 @@
+using Shared.Core.Games;
 using Editors.Shared.Core.Common;
 using Editors.Shared.Core.Services.RiderBake;
 using GameWorld.Core.Animation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
+using Game = Shared.Core.Games.Game;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
@@ -86,7 +88,7 @@ namespace Test.UnitSimulator
         {
             var horse = VanillaGame.Tables(VanillaGame.Load().PackFileService)[VanillaGame.WarhorseTable];
             var ids = horse.AnimationTableEntries.Select(x => (int)x.AnimationId).Distinct().ToList();
-            var wrong = ids.Count(id => DefaultAnimationSlotTypeHelper.GetInstance().TryGetFromId(id)?.Value != AnimationSlotTypeHelperWh3.GetFromId(id).Value);
+            var wrong = ids.Count(id => AnimationSlots.For(Game.Warhammer2).TryGetFromId(id)?.Value != AnimationSlots.For(Game.Warhammer3).GetFromId(id).Value);
             TestContext.Out.WriteLine($"{wrong} of the warhorse's {ids.Count} slot ids have another name, or none, in the Warhammer 2 list");
             Assert.That(wrong, Is.GreaterThan(0));
         }

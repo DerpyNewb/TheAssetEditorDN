@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using Shared.ByteParsing;
 using Shared.Core.PackFiles;
@@ -24,10 +27,11 @@ namespace Test.AnimationMeta
             built.AddFile(new UnknownAnimFile(@"animations\matched_combat\hu1\hu1_kill_01.anim", EmptyTable));
             built.AddFile(new UnknownAnimFile(@"animations\matched_combat\hu1\hu1_kill_01.anm.meta", EmptyTable));
 
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var pack = runner.CreateOutputPack();
             runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"animations\animation_culture_packs", PackFile.CreateFromBytes("test.animpack", AnimationPackSerializer.ConvertToBytes(built)))]);
-            var loaded = AnimationPackSerializer.Load(runner.PackFileService.FindFile(@"animations\animation_culture_packs\test.animpack", pack)!, runner.PackFileService).Files.ToList();
+            var animPackFile = runner.PackFileService.FindFile(@"animations\animation_culture_packs\test.animpack", pack)!;
+            var loaded = AnimationPackSerializer.Load(animPackFile.DataSource.ReadDataAsChunk(), runner.PackFileService.GetFullPath(animPackFile)).Files.ToList();
 
             Assert.That(loaded.Select(x => x.GetType()), Is.EqualTo(new[] { typeof(MatchedAnimFile), typeof(UnknownAnimFile), typeof(UnknownAnimFile) }));
             Assert.That(loaded.Select(x => x.ToByteArray()), Is.All.EqualTo(EmptyTable), "every entry saves back as it came");

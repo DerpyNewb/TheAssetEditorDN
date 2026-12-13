@@ -1,29 +1,52 @@
-﻿using Shared.Core.ErrorHandling;
+﻿using System.Windows;
+using Shared.Core.ErrorHandling;
+using Shared.Core.Services;
 
 namespace Shared.Core.Events
 {
     public record CommandStackChangedEvent(string HintText, bool IsMutation);
     public record CommandStackUndoEvent(string HintText);
     public record CommandStackRedoEvent(string HintText);
+    public record CommandReplayFailedEvent(string Operation, string HintText, string Reason);
+
+    /// <summary>A command whose committed result can be applied again after Undo.</summary>
+    /// <remarks>An Undo or Redo that throws must leave everything as it was. Its entry stays for a retry. Throw
+    /// <see cref="CommandHistoryMismatchException"/> when a retry can never work.</remarks>
+    public interface IRedoableCommand : IAeUndoCommandCommand
+    {
+        new void Redo();
+    }
+
+    /// <summary>The document no longer has what the command changed. The entry is dropped, so that it doesn't block
+    /// the history before it.</summary>
+    public class CommandHistoryMismatchException(string message) : Exception(message);
 
     public class CommandManager
     {
         protected ILogger _logger;
         private readonly Stack<IAeUndoCommandCommand> _commands = new Stack<IAeUndoCommandCommand>();
         // Undone steps, for redo; a new step clears it.
-        private readonly Stack<IAeUndoCommandCommand> _undone = new Stack<IAeUndoCommandCommand>();
+        private readonly Stack<IAeUndoCommandCommand> _redo = new();
         private readonly IEventHub _eventHub;
+        private readonly IStandardDialogs _standardDialogs;
+        private bool _replaying;
 
-        public CommandManager(IEventHub eventHub, IScopedLogger scopedLogger)
+        public CommandManager(IEventHub eventHub, IScopedLogger scopedLogger, IStandardDialogs standardDialogs)
         {
+            _standardDialogs = standardDialogs;
             _logger = scopedLogger.ForContext<CommandManager>();
             _eventHub = eventHub;
         }
 
+        /// <summary>Runs the command and, unless told otherwise, keeps it for Undo. One that fails is shown to the user and
+        /// not kept.</summary>
         public void ExecuteCommand(IAeUndoCommandCommand command, bool isUndoable = true)
         {
             if (command == null)
                 throw new ArgumentNullException("Command is null");
+            if (_replaying)
+                throw new InvalidOperationException("Cannot execute a new command while replaying history.");
+
             _logger.Here().Information($"Executing {command.GetType().Name}");
             try
             {
@@ -34,15 +57,29 @@ namespace Shared.Core.Events
                 // Not recorded: a step that stopped part way has nothing reliable to undo, and undoing what it never did
                 // (a divide that never removed the mesh it divides) adds a second copy.
                 _logger.Here().Error($"Failed to execute command : {e}");
+                ShowError(e);
                 return;
             }
 
+            _redo.Clear();
             if (isUndoable)
             {
                 _commands.Push(command);
-                _undone.Clear();
                 _eventHub.Publish(new CommandStackChangedEvent(command.HintText, command.IsMutation));
             }
+        }
+
+        /// <summary>Records an already applied change. A no-op leaves both stacks intact.</summary>
+        public bool TryRegisterApplied(IRedoableCommand command, bool hasChanges)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            if (!hasChanges || _replaying)
+                return false;
+
+            _redo.Clear();
+            _commands.Push(command);
+            _eventHub.Publish(new CommandStackChangedEvent(command.HintText, command.IsMutation));
+            return true;
         }
 
         public bool CanUndo() => _commands.Count != 0;
@@ -50,54 +87,123 @@ namespace Shared.Core.Events
         /// <summary>The step the next undo takes back, so an edit still under way can fold into it rather than add another.</summary>
         public IAeUndoCommandCommand? Peek() => _commands.Count == 0 ? null : _commands.Peek();
 
-        public bool CanRedo() => _undone.Count != 0;
+        public bool CanRedo => _redo.Count != 0;
+
+        public void Redo() => TryRedo();
+
+        public bool TryRedo()
+        {
+            if (_replaying || !_redo.TryPeek(out var command))
+                return false;
+
+            if (command is IRedoableCommand redoable)
+            {
+                if (!TryReplay(redoable, "Redo", redoable.Redo))
+                    return false;
+                _redo.Pop();
+            }
+            else
+            {
+                _redo.Pop();
+                _logger.Here().Information($"Redoing {command.GetType().Name}");
+                try
+                {
+                    command.Redo();
+                }
+                catch (Exception e)
+                {
+                    _logger.Here().Error($"Failed to redo command : {e}");
+                    _redo.Clear();
+                    ShowError(e);
+                    _eventHub.Publish(new CommandStackChangedEvent(command.HintText, command.IsMutation));
+                    return false;
+                }
+            }
+
+            _commands.Push(command);
+            _eventHub.Publish(new CommandStackChangedEvent(command.HintText, command.IsMutation));
+            _eventHub.Publish(new CommandStackRedoEvent(command.HintText));
+            return true;
+        }
 
         /// <param name="keepForRedo">False for an undo that takes back a preview about to be replaced, which is no step to redo.</param>
-        public void Undo(bool keepForRedo = true)
+        public void Undo(bool keepForRedo = true) => TryUndo(keepForRedo);
+
+        public bool TryUndo(bool keepForRedo = true)
         {
-            if (CanUndo())
+            if (_replaying || !_commands.TryPeek(out var command))
+                return false;
+
+            var succeeded = true;
+            if (command is IRedoableCommand redoable)
             {
-                var command = _commands.Pop();
+                if (!TryReplay(redoable, "Undo", redoable.Undo))
+                    return false;
+                _commands.Pop();
+                if (keepForRedo)
+                    _redo.Push(redoable);
+            }
+            else
+            {
+                // An undo that fails consumes its entry, and redoing over a half-undone step would apply it twice
+                _commands.Pop();
                 _logger.Here().Information($"Undoing {command.GetType().Name}");
                 try
                 {
                     command.Undo();
-                    // Only a clean undo can be redone; redoing over a half-undone step would apply it twice.
                     if (keepForRedo)
-                        _undone.Push(command);
+                        _redo.Push(command);
                 }
                 catch (Exception e)
                 {
-                    _logger.Here().Error($"Failed to Undoing command : {e}");
-                    _undone.Clear();
+                    _logger.Here().Error($"Failed to undo command : {e}");
+                    _redo.Clear();
+                    ShowError(e);
+                    succeeded = false;
                 }
-
-                _eventHub.Publish(new CommandStackUndoEvent(command.HintText));
             }
+
+            _eventHub.Publish(new CommandStackUndoEvent(command.HintText));
+            return succeeded;
         }
 
-        public void Redo()
+        private bool TryReplay(IRedoableCommand command, string operation, Action replay)
         {
-            if (!CanRedo())
-                return;
-
-            var command = _undone.Pop();
-            _logger.Here().Information($"Redoing {command.GetType().Name}");
+            _logger.Here().Information("{Operation} {Command}", operation, command.GetType().Name);
+            _replaying = true;
             try
             {
-                command.Redo();
+                replay();
+                return true;
             }
             catch (Exception e)
             {
-                _logger.Here().Error($"Failed to redo command : {e}");
-                _undone.Clear();
-                _eventHub.Publish(new CommandStackChangedEvent(command.HintText, command.IsMutation));
-                return;
+                _logger.Here().Error(e, "{Operation} failed for {Command}", operation, command.HintText);
+                if (e is CommandHistoryMismatchException)
+                {
+                    // The commands left to redo came after this one, so they go with it.
+                    if (_commands.TryPeek(out var latest) && ReferenceEquals(latest, command))
+                        _commands.Pop();
+                    _redo.Clear();
+                }
+                ShowError(e);
+                _eventHub.Publish(new CommandReplayFailedEvent(operation, command.HintText, e.Message));
+                return false;
             }
-            _commands.Push(command);
+            finally
+            {
+                _replaying = false;
+            }
+        }
 
-            _eventHub.Publish(new CommandStackChangedEvent(command.HintText, command.IsMutation));
-            _eventHub.Publish(new CommandStackRedoEvent(command.HintText));
+        // Viewport input runs commands while a frame is drawn, and a dialog there would let WPF start drawing another one.
+        // Posted to the UI thread's dispatcher: a command run on another thread has one that never runs.
+        private void ShowError(Exception e)
+        {
+            if (Application.Current?.Dispatcher is { } dispatcher)
+                dispatcher.BeginInvoke(() => _standardDialogs.ShowExceptionWindow(e));
+            else
+                _standardDialogs.ShowExceptionWindow(e);
         }
 
         public string GetUndoHint()

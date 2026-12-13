@@ -1,3 +1,6 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.AnimationMeta;
 using System.IO;
 using Editors.SuperView;
 using GameWorld.Core.Components;
@@ -26,7 +29,7 @@ namespace Test.AnimationMeta
             var output = Environment.GetEnvironmentVariable("VFX_PREVIEW_OUT")!;
             var slotWanted = Environment.GetEnvironmentVariable("TAURUS_SLOT") ?? "STAND";
             Directory.CreateDirectory(output);
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var caDb = Environment.GetEnvironmentVariable("CA_CACHE_DB");
             if (caDb != null)
             {

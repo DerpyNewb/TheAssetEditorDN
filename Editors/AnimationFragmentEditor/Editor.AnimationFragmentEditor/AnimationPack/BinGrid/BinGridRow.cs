@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinWh3Converter;
@@ -35,7 +36,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.BinGrid
 
         public string Slot
         {
-            get => BinXml.SlotName(AnimationSlotTypeHelperWh3.GetInstance(), Row.AnimationId);
+            get => BinXml.SlotName(AnimationSlots.For(Game.Warhammer3), Row.AnimationId);
             set => _owner.SetSlot(this, value);
         }
 

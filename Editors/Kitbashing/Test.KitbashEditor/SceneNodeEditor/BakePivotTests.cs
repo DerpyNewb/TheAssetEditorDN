@@ -1,4 +1,5 @@
-using Editors.KitbasherEditor.ViewModels.SceneExplorer.Nodes.Rmv2;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Geometry;
+using Editors.KitbasherEditor;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Rendering;
@@ -18,7 +19,7 @@ namespace Test.KitbashEditor.SceneNodeEditor
         [Test]
         public void BakePivot_DrawsTheMeshWhereItWas_AndUndoes()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(TestFiles.KarlPackFile, true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);

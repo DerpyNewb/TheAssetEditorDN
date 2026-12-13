@@ -1,9 +1,8 @@
-﻿using System.ComponentModel;
-using System.Windows;
-using CommonControls.SelectionListDialog;
+﻿using System.Windows;
 using GameWorld.Core.Services;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Misc;
+using Shared.Core.PackFiles;
 using Shared.Core.Services;
 using Shared.GameFormats.AnimationPack;
 using Shared.Ui.BaseDialogs.SelectionListDialog;
@@ -14,16 +13,20 @@ namespace Editors.AnimatioReTarget.Editor.Saving
     {
         private readonly SaveSettings _settings;
         private readonly IStandardDialogs _standardDialogs;
+        private readonly IPackFileDialogs _packFileDialogs;
         private readonly LocalizationManager _loc;
+        private readonly ILongRunningTaskRunner _taskRunner;
         private SaveManager _saveManager;
-        private CancellationTokenSource? _batchCancellation;
 
-        public SaveWindow(SaveSettings viewModel, IStandardDialogs standardDialogs, LocalizationManager localizationManager)
+        public SaveWindow(SaveSettings viewModel, IStandardDialogs standardDialogs, IPackFileDialogs packFileDialogs, LocalizationManager localizationManager,
+            ILongRunningTaskRunner taskRunner)
         {
             InitializeComponent();
             _settings = viewModel;
             _standardDialogs = standardDialogs;
+            _packFileDialogs = packFileDialogs;
             _loc = localizationManager;
+            _taskRunner = taskRunner;
             DataContext = viewModel;
         }
 
@@ -47,15 +50,9 @@ namespace Editors.AnimatioReTarget.Editor.Saving
 
         private void BrowseButtonClick(object sender, RoutedEventArgs e)
         {
-            var result = _standardDialogs.DisplayBrowseFolderDialog();
+            var result = _packFileDialogs.DisplayBrowseFolderDialog();
             if (result.Result)
                 _settings.BatchTargetFolder = result.Folder;
-        }
-
-        private void CancelBatchButtonClick(object sender, RoutedEventArgs e)
-        {
-            _batchCancellation?.Cancel();
-            CancelBatchButton.IsEnabled = false;
         }
 
         private void BatchButtonClick(object sender, RoutedEventArgs e)
@@ -141,45 +138,20 @@ namespace Editors.AnimatioReTarget.Editor.Saving
                 _settings.BatchTargetFolder,
                 _settings.BatchOverwriteExisting);
 
-            BatchAnimationRetargetResult? result = null;
-            _batchCancellation = new CancellationTokenSource();
-            SetBatchRunning(true, selected.Count);
-            try
-            {
-                var progress = new Progress<BatchProgress>(ApplyProgress);
-                result = await _saveManager.ExecuteBatchAsync(request, progress, _batchCancellation.Token);
-            }
-            catch (Exception exception)
-            {
-                _standardDialogs.ShowExceptionWindow(exception, _loc.Get("AnimationReTarget.Batch.Error.Failed"));
-            }
-            finally
-            {
-                _batchCancellation.Dispose();
-                _batchCancellation = null;
-                SetBatchRunning(false, 0);
-            }
+            // Cancelling stops the batch between animations; the ones left are listed as not processed
+            var status = _loc.Get("AnimationReTarget.Batch.Progress");
+            var run = await _taskRunner.RunAsync(_loc.Get("AnimationReTarget.Batch.Title"), (progress, token) =>
+                _saveManager.ExecuteBatchAsync(request, new TaskProgressAdapter(progress, status), token));
 
-            if (result != null)
-                ShowBatchResult(result);
+            if (run.Status == TaskRunStatus.Failed)
+                _standardDialogs.ShowExceptionWindow(run.Exception!, _loc.Get("AnimationReTarget.Batch.Error.Failed"));
+            else if (run.Value != null)
+                ShowBatchResult(run.Value);
         }
 
-        void SetBatchRunning(bool isRunning, int total)
+        sealed class TaskProgressAdapter(IProgress<TaskProgress> progress, string status) : IProgress<BatchProgress>
         {
-            OptionsPanel.IsEnabled = !isRunning;
-            CloseButton.IsEnabled = !isRunning;
-            ProgressPanel.Visibility = isRunning ? Visibility.Visible : Visibility.Collapsed;
-            CancelBatchButton.IsEnabled = isRunning;
-            BatchProgressBar.Maximum = Math.Max(1, total);
-            BatchProgressBar.Value = 0;
-            ProgressText.Text = string.Empty;
-        }
-
-        void ApplyProgress(BatchProgress progress)
-        {
-            BatchProgressBar.Maximum = Math.Max(1, progress.Total);
-            BatchProgressBar.Value = progress.Completed;
-            ProgressText.Text = $"{progress.Completed} / {progress.Total}  {progress.CurrentFile}";
+            public void Report(BatchProgress value) => progress.Report(new TaskProgress(status, value.CurrentFile, value.Completed, value.Total));
         }
 
         void ShowBatchResult(BatchAnimationRetargetResult result)
@@ -208,18 +180,6 @@ namespace Editors.AnimatioReTarget.Editor.Saving
             var title = string.Format(_loc.Get("AnimationReTarget.Batch.Result.Title"),
                 result.SuccessCount, result.SkippedCount, result.FailureCount, result.NotProcessedCount);
             _standardDialogs.ShowErrorViewDialog(title, items);
-        }
-
-        protected override void OnClosing(CancelEventArgs e)
-        {
-            // The batch reads the bone settings in the background; closing mid-run would hide its result
-            if (_batchCancellation != null)
-            {
-                e.Cancel = true;
-                return;
-            }
-
-            base.OnClosing(e);
         }
     }
 }

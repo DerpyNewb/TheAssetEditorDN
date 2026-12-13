@@ -1,7 +1,9 @@
+using AssetEditor.Hosting;
+using AssetEditor.Hosting.Plugins;
 using AssetEditor.Services;
-using AssetEditor.Services.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Moq;
 using Shared.Core.Events;
 using Shared.Core.Plugins;
 using Shared.Core.Services;
@@ -15,6 +17,9 @@ namespace E2EVerification
     {
         public interface ICoreService { }
         class CoreService : ICoreService { }
+        public interface IExtensionPoint { }
+        class CoreExtension : IExtensionPoint { }
+        class PluginExtension : IExtensionPoint { }
         class PluginService : ICoreService { }
         class PluginOnlyService { }
 
@@ -32,6 +37,7 @@ namespace E2EVerification
         {
             var services = new ServiceCollection();
             services.AddSingleton<ICoreService, CoreService>();
+            services.AddSingleton<IExtensionPoint, CoreExtension>();
             return services;
         }
 
@@ -64,9 +70,54 @@ namespace E2EVerification
         [Test]
         public void A_help_page_is_a_web_address_or_a_path_in_the_plugins_folder()
         {
-            Assert.That(PluginLoader.ResolveHelpPage("https://example.com/help", @"c:\plugins"), Is.EqualTo("https://example.com/help"));
-            Assert.That(PluginLoader.ResolveHelpPage(@"..\..\docs\a.html", @"c:\app\Plugins\a"), Is.EqualTo(@"c:\app\docs\a.html"));
-            Assert.That(PluginLoader.ResolveHelpPage(" ", @"c:\plugins"), Is.Null);
+            Assert.That(PluginLoader.ResolveHelpPage("https://example.com/help", @"c:\plugins\a"), Is.EqualTo("https://example.com/help"));
+            Assert.That(PluginLoader.ResolveHelpPage(@"docs\help.md", @"c:\plugins\a"), Is.EqualTo(@"c:\plugins\a\docs\help.md"));
+            Assert.That(PluginLoader.ResolveHelpPage(@"..\..\docs\a.html", @"c:\app\Plugins\a", allowedRoot: @"c:\app"), Is.EqualTo(@"c:\app\docs\a.html"));
+            Assert.That(PluginLoader.ResolveHelpPage(" ", @"c:\plugins\a"), Is.Null);
+        }
+
+        // Settings > Plugins opens it with the shell, and a plugin that's turned off would otherwise get to run a program
+        [TestCase(@"help.exe")]
+        [TestCase(@"help.html.lnk")]
+        [TestCase(@"..\other\help.html")]
+        [TestCase(@"c:\windows\help.html")]
+        [TestCase(@"\\server\share\help.html")]
+        [TestCase(@"file:///c:/windows/system32/calc.exe")]
+        [TestCase(@"ms-settings:privacy")]
+        [TestCase(@"search-ms:query=x")]
+        public void A_help_page_that_isnt_a_document_in_the_plugins_folder_is_dropped(string helpPage)
+        {
+            Assert.That(PluginLoader.ResolveHelpPage(helpPage, @"c:\plugins\a"), Is.Null);
+        }
+
+        [Test]
+        public void A_withdrawn_plugin_isnt_loaded_and_the_plugins_that_need_it_are_turned_off()
+        {
+            var loaded = new List<string>();
+            var loader = Loader(CoreServices(), loaded: loaded);
+
+            loader.RegisterFolderPlugins([Candidate("bad"), Candidate("needs-bad", "bad"), Candidate("fine")], new HashSet<string> { "bad" },
+                revokedReason: x => x.Id == "bad" ? "Sends your tokens somewhere" : null);
+
+            Assert.That(loaded, Is.EqualTo(new[] { "fine" }));
+            var bad = loader.Records.Single(x => x.Id == "bad");
+            Assert.That(bad.Status, Is.EqualTo(PluginStatus.Revoked), "withdrawn wins over turned off");
+            Assert.That(bad.Message, Does.Contain("Sends your tokens somewhere"));
+            var needsBad = loader.Records.Single(x => x.Id == "needs-bad");
+            Assert.That(needsBad.Status, Is.EqualTo(PluginStatus.Disabled));
+            Assert.That(needsBad.Message, Does.Contain("withdrawn"));
+        }
+
+        [Test]
+        public void Started_without_plugins_none_of_them_loads_and_each_says_why()
+        {
+            var loaded = new List<string>();
+            var loader = Loader(CoreServices(), loaded: loaded);
+
+            loader.RegisterFolderPlugins([Candidate("a"), Candidate("b", "a")], new HashSet<string>(), notLoadedReason: "Started without plugins");
+
+            Assert.That(loaded, Is.Empty);
+            Assert.That(loader.Records.Select(x => (x.Status, x.Message)), Is.EqualTo(new[] { (PluginStatus.Disabled, "Started without plugins"), (PluginStatus.Disabled, "Started without plugins") }));
         }
 
         class DescribedCommand : IAeCommand { public void Execute() { } }
@@ -79,7 +130,7 @@ namespace E2EVerification
             {
                 loaded?.Add(candidate.Id);
                 return folderPlugins != null && folderPlugins.TryGetValue(candidate.Id, out var plugin) ? plugin : new TestPlugin(candidate.Id);
-            });
+            }, extensionPoints: [typeof(IExtensionPoint)]);
 
         [Test]
         public void A_plugin_that_throws_is_rolled_back_and_the_next_one_still_registers()
@@ -147,6 +198,58 @@ namespace E2EVerification
             Assert.That(services, Has.Count.EqualTo(countAfterFirst), "EditorB's view model registration is rolled back");
         }
 
+        class PanelA { }
+        class PanelB { }
+
+        [Test]
+        public void A_plugin_reusing_a_panel_id_fails_and_the_first_keeps_it()
+        {
+            var services = CoreServices();
+            var loader = Loader(services);
+
+            var first = loader.RegisterBuiltIn(new TestPlugin("first", register: r => r.AddPanel<PanelA, System.Windows.Controls.UserControl>("shared-panel", "Key.A")));
+            var countAfterFirst = services.Count;
+            var second = loader.RegisterBuiltIn(new TestPlugin("second", register: r => r.AddPanel<PanelB, System.Windows.Controls.UserControl>("shared-panel", "Key.B")));
+
+            Assert.That(first.Panels.Select(x => x.ViewModelType), Is.EqualTo(new[] { typeof(PanelA) }));
+            Assert.That(second.Status, Is.EqualTo(PluginStatus.Failed));
+            Assert.That(second.Message, Does.Contain("shared-panel"));
+            Assert.That(services, Has.Count.EqualTo(countAfterFirst), "PanelB and its registration are rolled back");
+        }
+
+        [Test]
+        public void A_shortcut_wpf_cant_bind_fails_the_plugin()
+        {
+            var services = CoreServices();
+            var loader = Loader(services);
+
+            var record = loader.RegisterBuiltIn(new TestPlugin("bad-key", register: r => r.AddMenuItem<DescribedCommand>(MainMenu.Reports, "MenuBar.Reports.Bad", shortcut: "Ctrl+Nonsense")));
+
+            Assert.That(record.Status, Is.EqualTo(PluginStatus.Failed));
+            Assert.That(record.Message, Does.Contain("Ctrl+Nonsense"));
+        }
+
+        [Test]
+        public void A_shortcut_core_or_an_earlier_plugin_has_loads_with_a_warning()
+        {
+            var services = CoreServices();
+            var loader = Loader(services);
+
+            var first = loader.RegisterBuiltIn(new TestPlugin("first", register: r => r.AddMenuItem<DescribedCommand>(MainMenu.Reports, "MenuBar.First", shortcut: "Ctrl+Shift+H")));
+            var second = loader.RegisterBuiltIn(new TestPlugin("second", register: r =>
+            {
+                r.AddMenuItem<DescribedCommand>(MainMenu.Reports, "MenuBar.Second", shortcut: "Ctrl+Shift+H");
+                r.AddMenuItem<DescribedCommand>(MainMenu.Reports, "MenuBar.Search", shortcut: "Ctrl+Shift+F");
+                r.AddMenuItem<DescribedCommand>(MainMenu.Reports, "MenuBar.Free", shortcut: "Ctrl+Shift+J");
+            }));
+
+            Assert.That(first.Warnings, Is.Empty);
+            Assert.That(second.Status, Is.EqualTo(PluginStatus.Loaded), "the items still work, without the keys");
+            Assert.That(second.Warnings, Has.Count.EqualTo(2));
+            Assert.That(second.Warnings[0], Does.Contain("MenuBar.Second").And.Contain("MenuBar.First"));
+            Assert.That(second.Warnings[1], Does.Contain("MenuBar.Search").And.Contain("AssetEditor uses itself"));
+        }
+
         [Test]
         public void Replacing_a_core_service_loads_with_a_warning()
         {
@@ -157,6 +260,28 @@ namespace E2EVerification
 
             Assert.That(record.Status, Is.EqualTo(PluginStatus.Loaded));
             Assert.That(record.Warnings, Has.One.Contains(typeof(ICoreService).FullName));
+        }
+
+        [Test]
+        public void Replacing_a_service_of_a_plugin_inside_the_exe_loads_with_a_warning()
+        {
+            var loader = Loader(CoreServices());
+            loader.RegisterBuiltIn(new TestPlugin("shared", configure: s => s.AddSingleton<PluginOnlyService>()));
+
+            loader.TreatRegisteredAsCore();
+            var record = loader.RegisterBuiltIn(new TestPlugin("replacer", configure: s => s.AddSingleton(new PluginOnlyService())));
+
+            Assert.That(record.Warnings, Has.One.Contains(nameof(PluginOnlyService)));
+        }
+
+        [Test]
+        public void Replacing_one_of_the_hosts_services_loads_with_a_warning()
+        {
+            var replacer = new TestPlugin("replacer", configure: s => s.AddSingleton(Mock.Of<IEditorManager>()));
+            var config = new DependencyInjectionConfig(null, false, [replacer]);
+            using var provider = (IDisposable)config.Build(false);
+
+            Assert.That(config.Catalog.Plugins.Single().Warnings, Has.One.Contains(typeof(IEditorManager).FullName));
         }
 
         // Registering the class core registers, with core's lifetime, changes nothing
@@ -189,7 +314,11 @@ namespace E2EVerification
             var loader = Loader(services);
 
             var record = loader.RegisterBuiltIn(new TestPlugin("adder",
-                configure: s => s.AddSingleton<PluginOnlyService>(),
+                configure: s =>
+                {
+                    s.AddSingleton<PluginOnlyService>();
+                    s.AddSingleton<IExtensionPoint, PluginExtension>();
+                },
                 register: r =>
                 {
                     r.AddEditor<EditorA, object>(new EditorId("Editor_A"), "A");
@@ -204,14 +333,23 @@ namespace E2EVerification
         [Test]
         public void The_built_in_plugins_replace_no_core_service()
         {
-            var config = new DependencyInjectionConfig(false);
-            using var provider = (ServiceProvider)config.Build(false);
+            var config = new DependencyInjectionConfig(AssetEditorHost.CreateSetup(), false);
+            using var provider = (IDisposable)config.Build(false);
 
             Assert.That(config.Catalog.Plugins, Is.Not.Empty);
             Assert.That(config.Catalog.Plugins.Where(x => x.Status != PluginStatus.Loaded), Is.Empty);
             Assert.That(config.Catalog.Plugins.SelectMany(x => x.Warnings.Select(w => $"{x.Id}: {w}")), Is.Empty);
             Assert.That(config.Catalog.Plugins.Select(x => x.Source), Has.All.EqualTo(PluginSource.BuiltIn));
-            Assert.That(config.Catalog.Plugins.Select(x => x.Version), Has.All.EqualTo(DependencyInjectionConfig.AssetEditorVersion));
+            Assert.That(config.Catalog.Plugins.Select(x => x.Version), Has.All.EqualTo(AssetEditorHost.Version));
+        }
+
+        // With the app's own dialogs, which the test runner replaces: they and the pack-file layer must not need each other
+        [Test]
+        public void The_apps_own_registrations_resolve()
+        {
+            var config = new DependencyInjectionConfig(AssetEditorHost.CreateSetup(), false);
+
+            Assert.That(() => ((IDisposable)config.Build(true)).Dispose(), Throws.Nothing);
         }
 
         [Test]

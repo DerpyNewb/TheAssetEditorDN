@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
@@ -24,7 +27,7 @@ namespace Test.AnimationMeta
         {
             var output = Environment.GetEnvironmentVariable("RENDER_OUT")!;
             Directory.CreateDirectory(output);
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var type = typeof(IPackFileContainer).Assembly.GetType("Shared.Core.PackFiles.Models.Containers.CachedPackFileContainer")!;
             var ca = (IPackFileContainer)Activator.CreateInstance(type, "All Game Packs - Warhammer III", Environment.GetEnvironmentVariable("CA_CACHE_DB")!)!;
             type.GetProperty("IsCaPackFile")!.SetValue(ca, true);

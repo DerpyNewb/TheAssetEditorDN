@@ -1,4 +1,5 @@
-﻿using Editors.AnimatioReTarget.Editor;
+﻿using Editors.AnimatioReTarget;
+using Editors.AnimatioReTarget.Editor;
 using Editors.AnimatioReTarget.Editor.BoneHandling;
 using Editors.AnimatioReTarget.Editor.Saving;
 using Editors.Shared.Core.Common;
@@ -29,7 +30,7 @@ namespace Test.AnimatioReTarget
         [SetUp]
         public void Open()
         {
-            var runner = _runner = new AssetEditorTestRunner();
+            var runner = _runner = new AssetEditorTestRunner([new AnimationRetargetPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             _output = runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true)!;
             _editor = (AnimationRetargetEditor)runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationRetarget_Editor);

@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Shared.Core.Misc;

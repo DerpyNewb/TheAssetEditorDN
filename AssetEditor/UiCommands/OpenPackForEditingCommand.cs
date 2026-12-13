@@ -1,8 +1,8 @@
 using System.IO;
 using Shared.Core.Events;
+using Shared.Core.Games;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles;
-using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.Core.Settings;

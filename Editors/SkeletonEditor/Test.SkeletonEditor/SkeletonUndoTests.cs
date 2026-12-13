@@ -1,4 +1,5 @@
-﻿using Editor.VisualSkeletonEditor.SkeletonEditor;
+﻿using Editor.VisualSkeletonEditor;
+using Editor.VisualSkeletonEditor.SkeletonEditor;
 using GameWorld.Core.Animation;
 using Shared.Core.Commands;
 using Shared.Core.ToolCreation;
@@ -18,7 +19,7 @@ namespace Test.SkeletonEditor
         [Test]
         public void EachEdit_IsUndoneAndRedoneInTurn()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new SkeletonEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile("animations\\skeletons\\humanoid01.anim"), EditorEnums.VisualSkeletonEditor);
@@ -57,7 +58,7 @@ namespace Test.SkeletonEditor
         [Test]
         public void PickingABone_IsNoStep()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new SkeletonEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile("animations\\skeletons\\humanoid01.anim"), EditorEnums.VisualSkeletonEditor);

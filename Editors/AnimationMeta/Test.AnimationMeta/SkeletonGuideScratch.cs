@@ -1,3 +1,5 @@
+using Editors.AnimationFragmentEditor;
+using Editors.AnimationMeta;
 using System.IO;
 using Editors.SuperView;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +18,7 @@ namespace Test.AnimationMeta
         [Test, Explicit]
         public void Render()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             var vmd = runner.PackFileService.FindFile(@"variantmeshes\variantmeshdefinitions\skv_throt.variantmeshdefinition")!;

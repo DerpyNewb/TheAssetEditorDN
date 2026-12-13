@@ -7,11 +7,11 @@ using Shared.Ui.BaseDialogs.PackFileTree.Utility;
 
 namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
 {
-    public class CopyToEditablePackCommand(IPackFileService packFileService, IStandardDialogs standardDialogs, IScopedLogger scopedLogger) : IContextMenuCommand
+    public class CopyToEditablePackCommand(IPackFileService packFileService, IStandardDialogs standardDialogs, LocalizationManager localization, IScopedLogger scopedLogger) : IContextMenuCommand
     {
         private readonly ILogger _logger = scopedLogger.ForContext<CopyToEditablePackCommand>();
 
-        public string GetDisplayName(TreeNode node) => "Copy to active project";
+        public string GetDisplayName(TreeNode node) => localization.Get("PackFileTree.ContextMenu.CopyToActiveProject");
         public bool ShouldAdd(TreeNode node)
         {
             var container = TreeNodeHelper.GetPackFileContainer(node);
@@ -33,21 +33,21 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
             if (editablePack == null)
             {
                 _logger.Here().Warning($"Copy to editable pack requested for '{CommandLoggingHelper.DescribeNode(_node)}' but no editable pack is selected");
-                standardDialogs.ShowDialogBox("No editable pack selected!");
+                standardDialogs.ShowDialogBox(localization.Get("PackFileTree.NoActiveProject"), localization.Get("Dialog.ErrorTitle"));
                 return;
             }
 
-            var container = TreeNodeHelper.GetPackFileContainer(_node);
+            var container = NodePack.Find(_node, standardDialogs, localization, _logger);
             if (container == null)
-            {
-                _logger.Here().Warning($"Copy to editable pack blocked because no container was resolved for '{CommandLoggingHelper.DescribeNode(_node)}'");
-                standardDialogs.ShowDialogBox("Unable to resolve selected packfile");
                 return;
-            }
+
+            var files = _node.GetAllChildFileNodes();
+            if (ReplaceFilesQuestion.MayReplace(editablePack, files.Select(x => x.GetFullPath()), standardDialogs, localization) == false)
+                return;
 
             using (standardDialogs.ShowWaitCursor())
             {
-                var paths = _node.GetAllChildFileNodes().Select(x => x.GetFullPath()).ToList();
+                var paths = files.Select(x => x.GetFullPath()).ToList();
                 // A model's textures come from the .wsmodel beside it (WsModelMaterialProvider finds it by the model's path); the
                 // paths stored in the model can be stale. So a copied model brings that .wsmodel, unless the editable pack has one.
                 foreach (var model in paths.Where(x => x.EndsWith(".rigid_model_v2", StringComparison.OrdinalIgnoreCase)).ToList())

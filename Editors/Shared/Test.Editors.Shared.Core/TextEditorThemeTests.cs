@@ -1,6 +1,6 @@
 using ICSharpCode.AvalonEdit.Highlighting;
 using Shared.Core.Settings;
-using Shared.Ui.Editors.TextEditor;
+using Editors.Shared.Core.Editors.TextEditor;
 using Xna = Microsoft.Xna.Framework;
 
 namespace Test.Editors.Shared.Core

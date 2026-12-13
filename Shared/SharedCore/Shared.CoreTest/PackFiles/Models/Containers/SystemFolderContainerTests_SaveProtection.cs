@@ -1,4 +1,6 @@
-﻿using Moq;
+﻿using Shared.TestUtility;
+using Shared.Core.Games;
+using Moq;
 using Shared.Core.Events;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
@@ -14,7 +16,6 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
     // pack half written, and must never be written over a pack the editor is still reading files from.
     internal class SystemFolderContainerTests_SaveProtection
     {
-        static readonly GameInformation Wh3 = GameInformationDatabase.GetGameById(GameTypeEnum.Warhammer3);
         string _dir = null!;
         string _output = null!;
 
@@ -33,13 +34,8 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
 
         (PackFileService Pfs, SystemFolderContainer Project) Open()
         {
-            var project = new SystemFolderContainer(Path.Combine(_dir, "project"), new FileSystemAccess(), new Mock<IFileSystemWatcher>().Object);
-            project.PackFileSettings.GameVersion = GameTypeEnum.Warhammer3;
-            var pfs = new PackFileService(new Mock<IGlobalEventHub>().Object)
-            {
-                MessageBoxProvider = new Mock<ISimpleMessageBox>().Object,
-                EnforceGameFilesMustBeLoaded = false
-            };
+            var project = new SystemFolderContainer(Path.Combine(_dir, "project"), Game.Warhammer3, new FileSystemAccess(), new Mock<IFileSystemWatcher>().Object);
+            var pfs = PackFileServiceTestHelper.Create(new Mock<IGlobalEventHub>().Object, enforceGameFilesMustBeLoaded: false, messageDialogs: new Mock<IMessageDialogs>().Object);
             pfs.AddContainer(project, true);
             return (pfs, project);
         }
@@ -51,17 +47,17 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         {
             using var stream = File.OpenRead(pack);
             using var reader = new BinaryReader(stream);
-            return PackFileSerializerLoader.Load(pack, stream.Length, reader, new CaPackDuplicateFileResolver()).GetAllFiles().Keys.Order().ToList();
+            return PackFileSerializerLoader.Load(pack, stream.Length, reader, new CaPackDuplicateFileResolver(), Game.Warhammer3).GetAllFiles().Keys.Order().ToList();
         }
 
         [Test]
         public void ARebuild_ReplacesTheBuiltPack_AndLeavesNoTempFileBehind()
         {
             var (pfs, project) = Open();
-            pfs.SavePackContainer(project, _output, false, Wh3);
+            pfs.SavePackContainer(project, _output, false);
             AddFile(pfs, project, "added.txt");
 
-            pfs.SavePackContainer(project, _output, false, Wh3);
+            pfs.SavePackContainer(project, _output, false);
 
             Assert.That(FilesIn(_output), Does.Contain(@"data\added.txt"));
             Assert.That(File.Exists(_output + "_temp"), Is.False);
@@ -73,12 +69,12 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         public void ARebuildThatCannotReplaceTheBuiltPack_LeavesItAsItWas_AndNoTempFile()
         {
             var (pfs, project) = Open();
-            pfs.SavePackContainer(project, _output, false, Wh3);
+            pfs.SavePackContainer(project, _output, false);
             var bytes = File.ReadAllBytes(_output);
             AddFile(pfs, project, "added.txt");
 
             using (new FileStream(_output, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                Assert.Catch<Exception>(() => pfs.SavePackContainer(project, _output, false, Wh3));
+                Assert.Catch<Exception>(() => pfs.SavePackContainer(project, _output, false));
 
             Assert.That(File.ReadAllBytes(_output), Is.EqualTo(bytes));
             Assert.That(File.Exists(_output + "_temp"), Is.False);
@@ -89,16 +85,16 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         public void ABuildOverAPackOpenInTheEditor_IsRefusedByName_AndThatPackStillReadsItsFiles()
         {
             var (pfs, project) = Open();
-            pfs.SavePackContainer(project, _output, false, Wh3);
+            pfs.SavePackContainer(project, _output, false);
             var bytes = File.ReadAllBytes(_output);
             PackFileContainer open;
             using (var stream = File.OpenRead(_output))
             using (var reader = new BinaryReader(stream))
-                open = PackFileSerializerLoader.Load(_output, stream.Length, reader, new CaPackDuplicateFileResolver());
+                open = PackFileSerializerLoader.Load(_output, stream.Length, reader, new CaPackDuplicateFileResolver(), Game.Warhammer3);
             pfs.AddContainer(open, false);
             AddFile(pfs, project, "added.txt");
 
-            Assert.That(() => pfs.SavePackContainer(project, Path.Combine(_dir, "out", ".", "BUILT.pack"), false, Wh3),
+            Assert.That(() => pfs.SavePackContainer(project, Path.Combine(_dir, "out", ".", "BUILT.pack"), false),
                 Throws.InstanceOf<IOException>().With.Message.Contains("built"));
 
             Assert.That(File.ReadAllBytes(_output), Is.EqualTo(bytes));

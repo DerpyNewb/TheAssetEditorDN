@@ -1,3 +1,5 @@
+using Editors.UnitSimulator;
+using Shared.Core.Games;
 using Editors.Shared.Core.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -48,13 +50,13 @@ namespace Test.UnitSimulator
         [Test]
         public void TheCopyKept_IsTheOneInTheAnimpackWhoseNameSortsFirst()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             TableIn(runner, "ca_anim", "animation_tables.animpack", "ca.anim", ca: true);
             TableIn(runner, "zzz_aprec_z", "!!aprec.animpack", "first.anim");
             TableIn(runner, "!!aprec_a", "zzz_aprec.animpack", "last.anim");
             Assert.That(KeptStand(runner.PackFileService), Is.EqualTo("first.anim"));
 
-            var caOnly = new AssetEditorTestRunner();
+            var caOnly = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             TableIn(caOnly, "ca_anim", "animation_tables.animpack", "ca.anim", ca: true);
             TableIn(caOnly, "zzz_aprec_z", "zzz_aprec.animpack", "zzz.anim");
             Assert.That(KeptStand(caOnly.PackFileService), Is.EqualTo("ca.anim"));
@@ -138,7 +140,7 @@ namespace Test.UnitSimulator
             var table = Rider();
             AnimTableEdits.AddSlot(table, "RIDER_ATTACK_2", AnimTableEdits.Row(table, 1901));
             Assert.That(table.AnimationTableEntries.Select(x => x.AnimationId), Is.Ordered);
-            var added = AnimTableEdits.Row(table, AnimationSlotTypeHelperWh3.GetfromValue("RIDER_ATTACK_2").Id);
+            var added = AnimTableEdits.Row(table, AnimationSlots.For(Game.Warhammer3).GetfromValue("RIDER_ATTACK_2").Id);
             Assert.That(added.AnimationRefs.Single().AnimationFile, Is.EqualTo("r_a1.anim"));
             Assert.That(added.AnimationRefs, Is.Not.SameAs(AnimTableEdits.Row(table, 1901).AnimationRefs));
         }
@@ -163,7 +165,7 @@ namespace Test.UnitSimulator
         [Test]
         public void Save_PutsCaTablesAloneIntoAnAnimpackOfTheEditablePacksOwn()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             var pfs = runner.PackFileService;
             const string CaAnimPack = "animations/database/battle/bin/animation_tables.animpack";
             var ca = runner.CreateEmptyPackFile("ca_anim", false);
@@ -172,7 +174,8 @@ namespace Test.UnitSimulator
             ca.IsCaPackFile = true;
             var editable = runner.CreateEmptyPackFile("!!My Mod", true);
             var saver = runner.ServiceProvider.GetRequiredService<IFileSaveService>();
-            var tables = AnimationPackSerializer.Load(pfs.FindFile(CaAnimPack)!, pfs).Files.OfType<AnimationBinWh3>().ToDictionary(x => x.Name);
+            var animPackFile = pfs.FindFile(CaAnimPack)!;
+            var tables = AnimationPackSerializer.Load(animPackFile.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animPackFile)).Files.OfType<AnimationBinWh3>().ToDictionary(x => x.Name);
             var (rider, mount) = (tables["r"], tables["m"]);
 
             AnimTableEdits.SetBlendAndWeight(rider, 1901, 0.5f, 3);

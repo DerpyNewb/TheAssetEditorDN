@@ -1,3 +1,5 @@
+using Shared.TestUtility;
+using Shared.Core.Games;
 using System.IO;
 using Editors.GltfImportExport.Exporting.Exporters.RmvToBlender;
 using Editors.GltfImportExport.Importing.Importers.BlenderToRmv;
@@ -26,8 +28,8 @@ public class RmvToObjTests
 
         Assert.That(exported.Ok, Is.True, exported.Error);
         Assert.That(File.Exists(obj), Is.True);
-        var pfs = new PackFileService(null);
-        var container = pfs.CreateNewPackFileContainer("dest", PackFileVersion.PFH5, PackFileCAType.MOD);
+        var pfs = PackFileServiceTestHelper.Create();
+        var container = pfs.CreateNewPackFileContainer("dest", PackFileCAType.MOD);
         var imported = new BlenderImporter(pfs, runner).Import(obj, container, "test", null, 0, false);
         Assert.That(imported.Result.Ok, Is.True, imported.Result.Error);
         var before = ModelFactory.Create().Load(original.DataSource.ReadData());

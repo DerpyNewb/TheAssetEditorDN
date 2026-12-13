@@ -1,3 +1,4 @@
+using Editors.KitbasherEditor;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -9,8 +10,8 @@ using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using GameWorld.Core.Components;
 using GameWorld.Core.Rendering.Materials.Capabilities;
 using GameWorld.Core.SceneNodes;
-using GameWorld.Core.Services.SceneSaving;
-using GameWorld.Core.Services.SceneSaving.Lod;
+using Editors.KitbasherEditor.Services.SceneSaving;
+using Editors.KitbasherEditor.Services.SceneSaving.Lod;
 using Microsoft.Xna.Framework;
 using Shared.Core.Commands;
 using Shared.Core.ErrorHandling;
@@ -38,7 +39,7 @@ namespace Test.KitbashEditor.SaveDialog
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(TestFiles.KarlPackFile, true);
             _output = _runner.CreateOutputPack();
@@ -242,7 +243,7 @@ namespace Test.KitbashEditor.SaveDialog
                 }
             }
 
-            var english = new LocalizationManager([new LanguageResources("kitbash", typeof(Editors.KitbasherEditor.KitbasherPlugin).Assembly)]);
+            var english = new LocalizationManager([new LanguageResources("kitbash", typeof(Editors.KitbasherEditor.KitbasherPlugin).Assembly)], null);
             english.LoadLanguage("en");
             var keys = new[] { "Title", "SaveTitle", "SaveHeader", "NothingFound", "SaveAnyway", "Cancel", "CheckAgain", "CheckAgainTooltip", "Close" }
                 .Concat(new[] { SaveFix.NormaliseWeights, SaveFix.BindToBone, SaveFix.ReplaceTexturePath }.SelectMany(x => new[] { $"Fix.{x}", $"Fix.{x}.Tooltip" }));

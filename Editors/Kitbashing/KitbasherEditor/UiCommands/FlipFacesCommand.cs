@@ -1,3 +1,4 @@
+using Editors.KitbasherEditor.Core.MenuSystem;
 using Editors.KitbasherEditor.Core.MenuBarViews;
 using GameWorld.Core.Commands.Object;
 using GameWorld.Core.Components.Selection;

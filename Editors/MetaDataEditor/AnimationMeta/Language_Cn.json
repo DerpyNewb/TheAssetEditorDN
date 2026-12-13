@@ -16,7 +16,6 @@
   "MetadataEditor.Entry.HeaderPrefix": "元数据 (v",
   "MetadataEditor.Entry.HeaderSuffix": ") 条目:",
   "MetadataEditor.Attribute.Description": "描述:",
-
   "MetadataEditor.NewEntryWindow.Title": "创建元数据条目",
   "MetadataEditor.Buttons.SetStartToNow": "开始时间设为当前",
   "MetadataEditor.Buttons.SetStartToNow.Tooltip": "将所选标签的 Start Time 设为播放器的当前时间。",
@@ -42,5 +41,6 @@
   "MetadataEditor.NewEntryWindow.Warhammer3Column": "原版WH3使用次数",
   "MetadataEditor.NewEntryWindow.SuperViewColumn": "SuperView",
   "MetadataEditor.NewEntryWindow.Ok": "添加",
-  "MetadataEditor.NewEntryWindow.Cancel": "取消"
+  "MetadataEditor.NewEntryWindow.Cancel": "取消",
+  "NewMetaDataEntryWindow.NothingSelected": "请先选择要添加的条目类型。"
 }

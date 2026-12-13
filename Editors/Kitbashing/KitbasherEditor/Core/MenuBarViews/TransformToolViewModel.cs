@@ -9,7 +9,7 @@ using Shared.Core.Events;
 using Shared.Core.Misc;
 using Shared.Ui.BaseDialogs.MathViews;
 
-namespace KitbasherEditor.ViewModels.MenuBarViews
+namespace Editors.KitbasherEditor.Core.MenuBarViews
 {
     public class TransformToolViewModel : NotifyPropertyChangedImpl
     {
@@ -81,7 +81,7 @@ namespace KitbasherEditor.ViewModels.MenuBarViews
         private void SelectionChanged(ISelectionState state)
         {
             ShowVertexFalloff.Value = false;
-            if (state.Mode == GeometrySelectionMode.Face)
+            if (state.Mode is GeometrySelectionMode.Face or GeometrySelectionMode.Edge)
             {
                 CanTransform = false;
             }

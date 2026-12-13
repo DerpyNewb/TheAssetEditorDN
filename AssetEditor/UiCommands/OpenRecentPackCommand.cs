@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using Shared.Core.Games;
+using System.IO;
 using Shared.Core.Events;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles;
@@ -33,7 +34,7 @@ namespace AssetEditor.UiCommands
 
             if (container == null)
             {
-                System.Windows.MessageBox.Show($"Unable to load packfiles {info.Path}");
+                standardDialogs.ShowDialogBox(string.Format(localizationManager.Get("MenuBar.RecentPackLoadFailed"), info.Path), localizationManager.Get("Dialog.ErrorTitle"));
                 return;
             }
 

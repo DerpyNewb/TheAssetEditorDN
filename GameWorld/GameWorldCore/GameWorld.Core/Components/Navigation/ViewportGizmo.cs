@@ -2,8 +2,6 @@
 using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Rendering;
 using GameWorld.Core.Rendering.RenderItems;
-using GameWorld.Core.Services;
-using GameWorld.Core.Utility;
 using GameWorld.Core.Vfx;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;

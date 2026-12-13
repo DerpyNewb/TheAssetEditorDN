@@ -1,5 +1,3 @@
-using Shared.EmbeddedResources;
-
 namespace Shared.GameFormats.DB
 {
     /// <summary>One column of one version of a DB table, in binary order.</summary>
@@ -12,7 +10,7 @@ namespace Shared.GameFormats.DB
         static Dictionary<string, Dictionary<int, List<DbField>>>? _tables;
 
         public static IReadOnlyDictionary<int, List<DbField>> Versions(string table) =>
-            (_tables ??= Parse(ResourceLoader.LoadString("Resources.Db.schema_wh3_extract.txt"))).TryGetValue(table, out var versions)
+            (_tables ??= Parse(string.Join('\n', FormatData.LoadLines("Db.schema_wh3_extract.txt")))).TryGetValue(table, out var versions)
                 ? versions
                 : new Dictionary<int, List<DbField>>();
 

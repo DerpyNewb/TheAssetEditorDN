@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using Editors.TextureImportExport.Exporting.Exporters.DdsToMaterialPng;
 using Editors.TextureImportExport.Exporting.Exporters.DdsToNormalPng;
 using Editors.GltfImportExport.Exporting.Exporters.RmvToGltf;
@@ -25,7 +26,7 @@ namespace Test.GltfImportExport.Exporting.Exporters.RmvToGlft
         [Test]
         public void ASkinnedModelWithAnUnweightedPart_Exports()
         {
-            var pfs = PackFileSerivceTestHelper.Create(PathHelper.GetDataFolder("Data\\Karl_and_celestialgeneral_Pack"));
+            var pfs = PackFileServiceTestHelper.CreateFromFolder(PathHelper.GetDataFolder("Data\\Karl_and_celestialgeneral_Pack"));
             var file = pfs.FindFile(KarlRmv)!;
             var rmv = ModelFactory.Create().Load(file.DataSource.ReadData());
             var lod0 = rmv.ModelList[0];
@@ -39,7 +40,7 @@ namespace Test.GltfImportExport.Exporting.Exporters.RmvToGlft
             }
             rmv.RecalculateOffsets();
             var edited = PackFile.CreateFromBytes(Path.GetFileName(KarlRmv), ModelFactory.Create().Save(rmv));
-            var output = pfs.CreateNewPackFileContainer("out", PackFileVersion.PFH5, PackFileCAType.MOD, true);
+            var output = pfs.CreateNewPackFileContainer("out", PackFileCAType.MOD, true);
             pfs.AddFilesToPack(output, [new NewPackFileEntry(Path.GetDirectoryName(KarlRmv)!, edited)]);
             Assert.That(ModelFactory.Create().Load(edited.DataSource.ReadData()).ModelList[0][0].Mesh.VertexList.All(v => v.WeightCount == 0));
 

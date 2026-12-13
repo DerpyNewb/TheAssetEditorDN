@@ -2,8 +2,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Xna.Framework;
+using Shared.Core.Games;
 using Shared.Core.Misc;
-using Shared.Core.PackFiles.Models;
+using Game = Shared.Core.Games.Game;
 
 namespace Shared.Core.Settings
 {
@@ -11,11 +12,11 @@ namespace Shared.Core.Settings
 
     /// <summary>The Kitbash save dialog's choices at the last save, for the game they were made in. The strategies are their enum
     /// names as text, because the enums live in GameWorld.Core; a name that no longer parses is skipped.</summary>
-    public record KitbashSaveChoices(GameTypeEnum Game, string GeometryStrategy, string MaterialStrategy, string LodStrategy, bool OnlySaveVisible, bool DisplayDialogOnNextSave);
+    public record KitbashSaveChoices(Game Game, string GeometryStrategy, string MaterialStrategy, string LodStrategy, bool OnlySaveVisible, bool DisplayDialogOnNextSave);
 
     public class ApplicationSettings
     {
-        public record GamePathPair(GameTypeEnum Game, string Path);
+        public record GamePathPair(Game Game, string Path);
 
         public ObservableCollection<RecentPackFileInfo> RecentPackFiles { get; set; } = [];
         public ThemeType Theme { get; set; } = ThemeType.DarkTheme;
@@ -26,7 +27,8 @@ namespace Shared.Core.Settings
         /// <summary>The start panel (project or a .pack edited in place) each time the app opens.</summary>
         public bool ShowStartPanel { get; set; } = true;
         public List<GamePathPair> GameDirectories { get; set; } = [];
-        public GameTypeEnum CurrentGame { get; set; } = GameTypeEnum.Warhammer3;
+        // The game specified determines pack file read and write and how tools handle some files.
+        public Game CurrentGame { get; set; } = Game.Warhammer3;
         public bool LoadCaPacksByDefault { get; set; } = true;
         public bool ShowCAWemFiles { get; set; } = false;
         public bool IsFirstTimeStartingApplication { get; set; } = true;
@@ -70,8 +72,10 @@ namespace Shared.Core.Settings
         // drops into the Plugins folder is on. PluginDiscovery.ReadDisabledPlugins reads it before the services are built.
         public List<string> DisabledPlugins { get; set; } = [];
 
-        // Fields this version doesn't have: retired ones a plugin can migrate (IMigratesRetiredSettings), or ones
-        // a newer version added. Written back unchanged.
+        // Ids of the plugin side panels the user hid with the View menu. A panel that isn't listed shows.
+        public List<string> HiddenPanels { get; set; } = [];
+
+        // Fields this version doesn't have, such as ones a newer version added. Written back unchanged.
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? OtherFields { get; set; }
     }
@@ -79,6 +83,16 @@ namespace Shared.Core.Settings
     public class ApplicationSettingsService
     {
         private readonly ILogger _logger = Logging.Create<ApplicationSettingsService>();
+
+        // Enums are saved and read only by name, so adding or reordering enum members can't change what a saved setting means.
+        // A number, as older versions saved, fails to load and the settings are reset, except the ones LegacySettingsNumbers knows
+        private static readonly JsonSerializerOptions s_jsonOptions = new()
+        {
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
+        };
+
+        public bool HasResetUnreadableSettings { get; private set; }
 
         public bool AllowSettingsUpdate { get; set; } = false;
 
@@ -109,60 +123,90 @@ namespace Shared.Core.Settings
         private readonly Dictionary<string, object> _pluginSettings = [];
         private readonly HashSet<string> _unreadablePluginSections = [];
 
-        public ApplicationSettingsService(GameTypeEnum currentGame = GameTypeEnum.Unknown)
+        public GameInformation GameInformation => GameInformationDatabase.GetGameById(CurrentSettings.CurrentGame);
+
+        public ApplicationSettingsService(Game? currentGame = null)
         {
-            CurrentSettings = new ApplicationSettings() { CurrentGame = currentGame };
+            CurrentSettings = new ApplicationSettings();
+            if (currentGame.HasValue)
+                CurrentSettings.CurrentGame = currentGame.Value;
         }
 
         /// <summary>The plugin's section of the settings, read the first time it's asked for and the same object
         /// after that, until the settings are loaded again. A section that doesn't exist yet starts from
-        /// <c>new T()</c>, migrated from retired fields if <typeparamref name="T"/> implements
-        /// <see cref="IMigratesRetiredSettings"/>.</summary>
-        public T GetPluginSettings<T>(string pluginId) where T : class, new()
+        /// <c>new T()</c>.</summary>
+        public T GetPluginSettings<T>(string pluginId) where T : class, new() => (T)GetPluginSettings(pluginId, typeof(T));
+
+        /// <summary>As <see cref="GetPluginSettings{T}"/>, for a type known only at run time. It needs a public
+        /// parameterless constructor.</summary>
+        public object GetPluginSettings(string pluginId, Type settingsType)
         {
             lock (_pluginSettings)
             {
                 if (_pluginSettings.TryGetValue(pluginId, out var existing))
                 {
-                    if (existing is T typed)
-                        return typed;
-                    throw new InvalidOperationException($"Plugin settings '{pluginId}' were asked for as {typeof(T).Name}, but are {existing.GetType().Name}");
+                    if (settingsType.IsInstanceOfType(existing))
+                        return existing;
+                    throw new InvalidOperationException($"Plugin settings '{pluginId}' were asked for as {settingsType.Name}, but are {existing.GetType().Name}");
                 }
 
-                var settings = ReadPluginSettings<T>(pluginId);
+                var settings = ReadPluginSettings(pluginId, settingsType);
                 _pluginSettings[pluginId] = settings;
                 return settings;
             }
         }
 
-        T ReadPluginSettings<T>(string pluginId) where T : class, new()
+        object ReadPluginSettings(string pluginId, Type settingsType)
         {
             if (CurrentSettings.Plugins.TryGetValue(pluginId, out var json) == false)
-            {
-                var created = new T();
-                if (created is IMigratesRetiredSettings migrating)
-                    migrating.Migrate(new RetiredSettingsFields(CurrentSettings.OtherFields));
-                return created;
-            }
+                return Activator.CreateInstance(settingsType)!;
 
             try
             {
-                return json.Deserialize<T>() ?? new T();
+                return json.Deserialize(settingsType, s_jsonOptions) ?? Activator.CreateInstance(settingsType)!;
             }
             catch (JsonException ex)
             {
                 // Keep what's on disk rather than overwrite it with the defaults on the next save
                 _logger.Here().Error($"Failed to read the settings of plugin '{pluginId}', using the defaults and leaving the saved ones as they are: {ex.Message}");
                 _unreadablePluginSections.Add(pluginId);
-                return new T();
+                return Activator.CreateInstance(settingsType)!;
             }
+        }
+
+        /// <summary>A copy of the plugin's settings, for a page to change without touching the live ones until
+        /// <see cref="ApplyPluginSettings"/>.</summary>
+        public object CreatePluginSettingsCopy(string pluginId, Type settingsType)
+        {
+            var live = GetPluginSettings(pluginId, settingsType);
+            return JsonSerializer.Deserialize(JsonSerializer.Serialize(live, settingsType), settingsType) ?? Activator.CreateInstance(settingsType)!;
+        }
+
+        /// <summary>Copies the values of <paramref name="edited"/>, from <see cref="CreatePluginSettingsCopy"/>, into
+        /// the live settings, which stay the same object for the services that hold them. Does nothing when nothing
+        /// changed, so a section that couldn't be read isn't overwritten with the defaults just because the window was
+        /// saved. Returns whether anything changed. Call <see cref="Save"/> to write them to disk.</summary>
+        public bool ApplyPluginSettings(string pluginId, object edited)
+        {
+            var settingsType = edited.GetType();
+            var live = GetPluginSettings(pluginId, settingsType);
+            if (JsonSerializer.Serialize(live, settingsType) == JsonSerializer.Serialize(edited, settingsType))
+                return false;
+
+            // The properties JSON reads and writes: public, with a getter and a setter
+            var properties = settingsType.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+                .Where(x => x.CanRead && x.CanWrite && x.GetIndexParameters().Length == 0 && x.SetMethod!.IsPublic);
+            foreach (var property in properties)
+                property.SetValue(live, property.GetValue(edited));
+
+            lock (_pluginSettings)
+                _unreadablePluginSections.Remove(pluginId);
+            return true;
         }
 
         public string? GetGamePathForCurrentGame()
         {
             var game = CurrentSettings.CurrentGame;
-            if (game == GameTypeEnum.Unknown)
-                return null;
             return GetGamePathForGame(game);
         }
 
@@ -184,8 +228,9 @@ namespace Shared.Core.Settings
                 recentPackFiles.RemoveAt(0);
         }
 
-        public string? GetGamePathForGame(GameTypeEnum game)
+        public string? GetGamePathForGame(Game game)
         {
+            GameInformationDatabase.GetGameById(game);
             var gameDirInfo = CurrentSettings.GameDirectories.FirstOrDefault(x => x.Game == game);
             return gameDirInfo?.Path;
         }
@@ -207,46 +252,52 @@ namespace Shared.Core.Settings
                 foreach (var (pluginId, settings) in _pluginSettings)
                 {
                     if (_unreadablePluginSections.Contains(pluginId) == false)
-                        CurrentSettings.Plugins[pluginId] = JsonSerializer.SerializeToElement(settings, settings.GetType());
+                        CurrentSettings.Plugins[pluginId] = JsonSerializer.SerializeToElement(settings, settings.GetType(), s_jsonOptions);
                 }
             }
 
-            return JsonSerializer.Serialize(CurrentSettings, new JsonSerializerOptions() { WriteIndented = true });
+            return JsonSerializer.Serialize(CurrentSettings, s_jsonOptions);
         }
 
-        /// <summary>Replaces the settings with the given JSON, as <see cref="Load"/> does with the file's.</summary>
+        /// <summary>Replaces the settings with the given JSON. Throws if the JSON isn't valid settings.</summary>
         public void LoadFromJson(string json)
         {
-            var settings = JsonSerializer.Deserialize<ApplicationSettings>(json);
+            var settings = JsonSerializer.Deserialize<ApplicationSettings>(LegacySettingsNumbers.ToNames(json), s_jsonOptions);
             if (settings == null)
-                _logger.Here().Information($"Failed to load settings - json parsing error.");
-            else
-                CurrentSettings = settings;
+                throw new InvalidDataException("The application settings file must contain a settings object.");
+            ValidateSettings(settings);
+            CurrentSettings = settings;
 
             _logger.Here().Information($"Settings loaded.");
             ValidateRecentPackFilePaths();
-            ValidateSettings();
         }
 
         public void Load()
         {
             if (File.Exists(SettingsFile))
             {
-                try
-                {
-                    LoadFromJson(File.ReadAllText(SettingsFile));
-                }
-                catch (Exception ex)
-                {
-                    _logger.Here().Error($"Failed to load settings at {SettingsFile} due to {ex.Message}. Creating default settings");
-                    CurrentSettings = new ApplicationSettings();
-                    Save();
-                }
+                LoadFromJsonOrReset(File.ReadAllText(SettingsFile));
             }
             else
             {
                 _logger.Here().Warning("No settings found, saving default settings and using that");
                 CurrentSettings = new ApplicationSettings();
+                Save();
+            }
+        }
+
+        // Settings that can't be read are replaced with the defaults, which overwrites the saved file
+        internal void LoadFromJsonOrReset(string json)
+        {
+            try
+            {
+                LoadFromJson(json);
+            }
+            catch (Exception exception) when (exception is JsonException or InvalidDataException)
+            {
+                _logger.Here().Error($"Unable to read the settings, resetting them to the defaults: {exception.Message}");
+                CurrentSettings = new ApplicationSettings();
+                HasResetUnreadableSettings = true;
                 Save();
             }
         }
@@ -261,54 +312,30 @@ namespace Shared.Core.Settings
         }
 
 
-        void ValidateSettings()
+        static void ValidateSettings(ApplicationSettings settings)
         {
-            var areSettingsValid = true;
-            List<string> settingsError = [];
+            List<string> settingsErrors = [];
 
-            if (Enum.IsDefined(CurrentSettings.Theme) == false)
+            if (GameInformationDatabase.Games.ContainsKey(settings.CurrentGame) == false)
+                settingsErrors.Add($"Unsupported CurrentGame setting - {settings.CurrentGame}");
+
+            if (Enum.IsDefined(settings.Theme) == false)
+                settingsErrors.Add($"Unknown theme setting - {settings.Theme}");
+
+            if (Enum.IsDefined(settings.RenderEngineBackgroundColour) == false)
+                settingsErrors.Add($"Unknown RenderEngineBackgroundColour setting - {settings.RenderEngineBackgroundColour}");
+
+            if (Enum.IsDefined(settings.TextEditorBackgroundColour) == false)
+                settingsErrors.Add($"Unknown TextEditorBackgroundColour setting - {settings.TextEditorBackgroundColour}");
+
+            foreach (var gameDirectory in settings.GameDirectories)
             {
-                settingsError.Add($"Unkown theme setting - {CurrentSettings.Theme}");
-                areSettingsValid = false;
+                if (GameInformationDatabase.Games.ContainsKey(gameDirectory.Game) == false)
+                    settingsErrors.Add($"Unsupported GameDirectories game - {gameDirectory.Game}");
             }
 
-            if (Enum.IsDefined(CurrentSettings.RenderEngineBackgroundColour) == false)
-            {
-                settingsError.Add($"Unkown RenderEngineBackgroundColour setting - {CurrentSettings.RenderEngineBackgroundColour}");
-                areSettingsValid = false;
-            }
-
-            if (Enum.IsDefined(CurrentSettings.TextEditorBackgroundColour) == false)
-            {
-                settingsError.Add($"Unkown TextEditorBackgroundColour setting - {CurrentSettings.TextEditorBackgroundColour}");
-                areSettingsValid = false;
-            }
-
-            if (Enum.IsDefined(CurrentSettings.CurrentGame) == false)
-            {
-                settingsError.Add($"Unkown CurrentGame setting - {CurrentSettings.CurrentGame}");
-                areSettingsValid = false;
-            }
-
-            foreach (var currentGameDir in CurrentSettings.GameDirectories)
-            {
-                if (Enum.IsDefined(currentGameDir.Game) == false)
-                {
-                    settingsError.Add($"Unkown GameDir setting - {currentGameDir.Game}");
-                    areSettingsValid = false;
-                }
-            }
-
-            if (areSettingsValid)
-            {
-                _logger.Here().Information("Settings validated - no errors found");
-                return;
-            }
-
-            _logger.Here().Error($"Settings contained errors:\n{string.Join("\n", settingsError)}");
-            _logger.Here().Error($"Creating new settings file");
-            CurrentSettings = new ApplicationSettings();
-            Save();
+            if (settingsErrors.Count != 0)
+                throw new InvalidDataException($"Settings contained errors:\n{string.Join("\n", settingsErrors)}");
         }
     }
 }

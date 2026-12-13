@@ -13,7 +13,7 @@ using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.Core.ToolCreation;
 using Shared.CoreLog;
-using Shared.Ui.Editors.TextEditor;
+using Editors.Shared.Core.Editors.TextEditor;
 
 namespace Editors.VfxEditor.VariantMesh
 {
@@ -25,6 +25,7 @@ namespace Editors.VfxEditor.VariantMesh
         readonly IPackFileService _packFileService;
         readonly IFileSaveService _fileSaveService;
         readonly IStandardDialogs _dialogs;
+        readonly IPackFileDialogs _packFileDialogs;
         readonly IUiCommandFactory _commands;
         readonly IEditorManager _editors;
         readonly IGlobalEventHub _globalEventHub;
@@ -36,13 +37,14 @@ namespace Editors.VfxEditor.VariantMesh
         readonly Dictionary<string, bool> _exists = new(StringComparer.OrdinalIgnoreCase);
         string? _ownPath;
 
-        public VmdEditorViewModel(IPackFileService packFileService, IFileSaveService fileSaveService, IStandardDialogs dialogs, IUiCommandFactory commands,
+        public VmdEditorViewModel(IPackFileService packFileService, IFileSaveService fileSaveService, IStandardDialogs dialogs, IPackFileDialogs packFileDialogs, IUiCommandFactory commands,
             IGlobalEventHub globalEventHub, IEditorManager editors)
         {
             _editors = editors;
             _packFileService = packFileService;
             _fileSaveService = fileSaveService;
             _dialogs = dialogs;
+            _packFileDialogs = packFileDialogs;
             _commands = commands;
             _globalEventHub = globalEventHub;
             // Every pack, file and folder change derives from this event.
@@ -414,7 +416,7 @@ namespace Editors.VfxEditor.VariantMesh
 
         string? Browse(List<string> extensions)
         {
-            var picked = _dialogs.DisplayBrowseDialog(extensions);
+            var picked = _packFileDialogs.DisplayBrowseDialog(extensions);
             return picked.Result && picked.File != null ? _packFileService.GetFullPath(picked.File) : null;
         }
 

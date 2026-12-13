@@ -14,7 +14,7 @@ namespace Shared.Ui.BaseDialogs.PackFileTree
     public class SearchFilter : NotifyPropertyChangedImpl, IDisposable
     {
         private readonly ObservableCollection<RootTreeNode> _rootNodes;
-        private readonly IStandardDialogs? _standardDialogs;
+        private readonly IMessageDialogs? _messageDialogs;
 
         private CancellationTokenSource? _debounceCts;
         private readonly object _debounceLock = new();
@@ -63,10 +63,10 @@ namespace Shared.Ui.BaseDialogs.PackFileTree
         public bool HasActiveFilter => !string.IsNullOrWhiteSpace(FilterText) || ShowFoldersOnly || (_extensionFilter?.Count > 0) || _pathFilter != null;
         public Action? FilterCleared { get; set; }
 
-        internal SearchFilter(ObservableCollection<RootTreeNode> nodes, IStandardDialogs? standardDialogs = null)
+        internal SearchFilter(ObservableCollection<RootTreeNode> nodes, IMessageDialogs? messageDialogs = null)
         {
             _rootNodes = nodes;
-            _standardDialogs = standardDialogs;
+            _messageDialogs = messageDialogs;
         }
 
         private async void DebounceFilter()
@@ -94,7 +94,7 @@ namespace Shared.Ui.BaseDialogs.PackFileTree
 
         void ApplyFilter(string text)
         {
-            using var _ = _standardDialogs?.ShowWaitCursor();
+            using var _ = _messageDialogs?.ShowWaitCursor();
             var rootNodes = _rootNodes.ToList();
 
             if (HasActiveFilter)

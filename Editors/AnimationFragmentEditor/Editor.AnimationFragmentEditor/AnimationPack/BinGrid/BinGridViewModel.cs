@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -20,11 +21,12 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.BinGrid
     /// undo step and the XML view shows the same bytes.</summary>
     public partial class BinGridViewModel : ObservableObject
     {
-        static readonly BaseAnimationSlotHelper Slots = AnimationSlotTypeHelperWh3.GetInstance();
+        static readonly BaseAnimationSlotHelper Slots = AnimationSlots.For(Game.Warhammer3);
 
         readonly Action<AnimationBinWh3, Action<AnimationBinWh3>> _edit;
         readonly BinTableChecks _checks;
         readonly IStandardDialogs _dialogs;
+        readonly IPackFileDialogs _packFileDialogs;
         readonly IUiCommandFactory _commands;
         readonly IPackFileService _pfs;
         readonly ISkeletonAnimationLookUpHelper _skeletons;
@@ -37,13 +39,14 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.BinGrid
         [ObservableProperty] IList<BinGridRow> _selectedRows = new List<BinGridRow>();
         [ObservableProperty] string _status = "";
 
-        public BinGridViewModel(AnimationBinWh3 table, Action<AnimationBinWh3, Action<AnimationBinWh3>> edit, BinTableChecks checks, IStandardDialogs dialogs,
+        public BinGridViewModel(AnimationBinWh3 table, Action<AnimationBinWh3, Action<AnimationBinWh3>> edit, BinTableChecks checks, IStandardDialogs dialogs, IPackFileDialogs packFileDialogs,
             IUiCommandFactory commands, IPackFileService pfs, ISkeletonAnimationLookUpHelper skeletons, IReadOnlyList<string> otherBins, Func<IReadOnlyCollection<string>, string?> pickSlot)
         {
             Table = table;
             _edit = edit;
             _checks = checks;
             _dialogs = dialogs;
+            _packFileDialogs = packFileDialogs;
             _commands = commands;
             _pfs = pfs;
             _skeletons = skeletons;
@@ -329,7 +332,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.BinGrid
 
         void Browse(List<string> extensions, Func<string, bool>? filter, Action<string> picked)
         {
-            var pick = _dialogs.DisplayBrowseDialog(extensions, filter);
+            var pick = _packFileDialogs.DisplayBrowseDialog(extensions, filter);
             if (pick.Result && pick.File != null)
                 picked(Key(_pfs.GetFullPath(pick.File)));
         }

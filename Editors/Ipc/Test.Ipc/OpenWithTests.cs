@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using Editors.AnimationMeta;
+using System.Text;
 using Editors.Ipc;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.PackFiles;
@@ -23,7 +24,7 @@ namespace Test.Ipc
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new IpcPlugin(), new MetaEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             var pack = _runner.CreateOutputPack();
             _runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"variantmeshes\derpy",

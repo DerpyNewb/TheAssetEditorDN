@@ -1,4 +1,6 @@
-﻿using AssetEditor.Services;
+﻿using E2EVerification;
+using Shared.Core.Games;
+using AssetEditor.Services;
 using AssetEditor.UiCommands;
 using AssetEditor.ViewModels;
 using Editors.Ipc;
@@ -36,7 +38,7 @@ namespace Test.E2EVerification
 
         AssetEditorTestRunner OpenFromTheMenu()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.Dialogs.Setup(x => x.ShowSystemOpenFileDialog(It.IsAny<bool>(), It.IsAny<string>())).Returns(new SystemOpenFileDialogResult(true, [_path]));
             runner.CommandFactory.Create<OpenPackForEditingCommand>().Execute();
@@ -45,7 +47,7 @@ namespace Test.E2EVerification
 
         Dictionary<string, byte[]> ContentsOnDisk()
         {
-            var loader = new AssetEditorTestRunner().ServiceProvider.GetService(typeof(IPackFileContainerLoader)) as IPackFileContainerLoader;
+            var loader = new AppTestRunner(forceValidateServiceScopes: false).ServiceProvider.GetService(typeof(IPackFileContainerLoader)) as IPackFileContainerLoader;
             return loader!.CreateFromPackFile(PackFileContainerType.Normal, _path, true).GetAllFiles().ToDictionary(x => x.Key, x => x.Value.DataSource.ReadData());
         }
 
@@ -54,7 +56,7 @@ namespace Test.E2EVerification
         [Test]
         public async Task APackThePipeLoads_LeavesOpenRecentAsTheUserLeftIt()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             _ = runner.ServiceProvider.GetRequiredService<RecentFilesTracker>();
             var settings = runner.ServiceProvider.GetRequiredService<ApplicationSettingsService>();

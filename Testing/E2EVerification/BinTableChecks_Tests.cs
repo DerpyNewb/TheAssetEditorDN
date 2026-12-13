@@ -1,3 +1,5 @@
+using E2EVerification;
+using Shared.Core.Games;
 using Editors.AnimationFragmentEditor.AnimationPack.BinGrid;
 using Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinWh3Converter;
 using GameWorld.Core.Services;
@@ -43,7 +45,7 @@ namespace Test.E2EVerification
         // Karl's pack for humanoid01 and one real animation, plus a mount table to ride, a graph, and metas that are and are not.
         static Setup Load()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             var pack = runner.CreateOutputPack();
@@ -68,7 +70,7 @@ namespace Test.E2EVerification
 
         static AnimationBinEntry Row(string slot, params (string Anim, string Meta, string Sound)[] refs) => new()
         {
-            AnimationId = (uint)AnimationSlotTypeHelperWh3.GetfromValue(slot).Id,
+            AnimationId = (uint)AnimationSlots.For(Game.Warhammer3).GetfromValue(slot).Id,
             BlendIn = 0.3f,
             SelectionWeight = 1f,
             WeaponBools = 63,

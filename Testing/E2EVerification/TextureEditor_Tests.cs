@@ -1,3 +1,4 @@
+using E2EVerification;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Media;
@@ -40,7 +41,7 @@ namespace Test.E2EVerification
 
         internal static (AssetEditorTestRunner Runner, PackFile File) PackWith(string name, byte[] bytes)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var pack = runner.CreateEmptyPackFile("derpy_texture_test", true);
             runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"variantmeshes\derpy", PackFile.CreateFromBytes(name, bytes))]);
             return (runner, runner.PackFileService.FindFile(@"variantmeshes\derpy\" + name)!);
@@ -140,7 +141,7 @@ namespace Test.E2EVerification
         [TestCase(DXGI_FORMAT.BC7_UNORM_SRGB, false, "BC7_UNORM_SRGB")]
         public void ReplaceFromImage_WritesTheImageAtTheTexturesPath_InTheEditablePack(DXGI_FORMAT? format, bool mipmaps, string expectedFormat)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var source = runner.CreateEmptyPackFile("derpy_ca_like", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry(@"variantmeshes\derpy", PackFile.CreateFromBytes("derpy_test_mask.dds", Dds(DXGI_FORMAT.BC3_UNORM, legacyHeader: false, 0, 0, 0, 255)))]);
             var editable = runner.CreateEmptyPackFile("derpy_editable", true);
@@ -166,7 +167,7 @@ namespace Test.E2EVerification
         [Test]
         public void ReplaceFromImage_IsRefused_WithNoEditablePack_OrOnAnImageFile()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var source = runner.CreateEmptyPackFile("derpy_ca_like", false);
             runner.PackFileService.AddFilesToPack(source, [
                 new NewPackFileEntry(@"variantmeshes\derpy", PackFile.CreateFromBytes("derpy_test_mask.dds", Dds(DXGI_FORMAT.BC3_UNORM, legacyHeader: false))),

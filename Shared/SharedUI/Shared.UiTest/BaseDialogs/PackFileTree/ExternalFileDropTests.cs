@@ -6,6 +6,9 @@ namespace Shared.UiTest.BaseDialogs.PackFileTree
 {
     internal class ExternalFileDropTests : PackFileTreeTestBase
     {
+        static TreeNode? FindInTree(TreeNode parent, string path) =>
+            path.Split('\\').Aggregate((TreeNode?)parent, (node, name) => node?.Children.FirstOrDefault(x => x.Name == name));
+
         sealed class RecordingHandler : IExternalFileDropHandler
         {
             public List<(string Path, IPackFileContainer Container, string Folder)> Calls { get; } = [];
@@ -20,7 +23,7 @@ namespace Shared.UiTest.BaseDialogs.PackFileTree
             var browser = PackFileBrowser();
             var handler = new RecordingHandler();
             browser.ExternalFileDropHandlers = [handler];
-            var folder = TreeNodeHelper.FindInTree(browser.Files.First(), @"variantmeshes\a")!;
+            var folder = FindInTree(browser.Files.First(), @"variantmeshes\a")!;
 
             var handled = browser.DropExternalFiles([@"C:\x\notes.txt", @"C:\x\model.blend"], folder);
 
@@ -35,7 +38,7 @@ namespace Shared.UiTest.BaseDialogs.PackFileTree
             var browser = PackFileBrowser();
             var handler = new RecordingHandler();
             browser.ExternalFileDropHandlers = [handler];
-            var file = TreeNodeHelper.FindInTree(browser.Files.First(), @"variantmeshes\a\thing.rigid_model_v2")!;
+            var file = FindInTree(browser.Files.First(), @"variantmeshes\a\thing.rigid_model_v2")!;
 
             browser.DropExternalFiles([@"C:\x\model.blend"], file);
 
@@ -50,7 +53,7 @@ namespace Shared.UiTest.BaseDialogs.PackFileTree
             var browser = PackFileBrowser();
             var handler = new RecordingHandler();
             browser.ExternalFileDropHandlers = [handler];
-            var folder = TreeNodeHelper.FindInTree(browser.Files.First(), @"variantmeshes\a")!;
+            var folder = FindInTree(browser.Files.First(), @"variantmeshes\a")!;
             Action? scheduled = null;
 
             var accepted = browser.DropExternalFiles([@"C:\x\model.blend"], folder, work => scheduled = work);
@@ -68,7 +71,7 @@ namespace Shared.UiTest.BaseDialogs.PackFileTree
             var browser = PackFileBrowser();
             var handler = new RecordingHandler();
             browser.ExternalFileDropHandlers = [handler];
-            var folder = TreeNodeHelper.FindInTree(browser.Files.First(), @"variantmeshes\a")!;
+            var folder = FindInTree(browser.Files.First(), @"variantmeshes\a")!;
 
             Assert.That(browser.DropExternalFiles([@"C:\x\model.blend"], folder), Is.False);
             Assert.That(handler.Calls, Is.Empty);

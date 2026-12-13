@@ -1,4 +1,5 @@
-﻿using CommonControls.Editors.AnimationPack;
+﻿using E2EVerification;
+using Editors.AnimationFragmentEditor.AnimationPack;
 using Moq;
 using Shared.Core.Commands;
 using Shared.Core.PackFiles;
@@ -53,7 +54,7 @@ namespace Test.E2EVerification
         {
             var pfs = runner.PackFileService;
             var file = pfs.FindFile(AnimPackPath)!;
-            var animPack = AnimationPackSerializer.Load(file, pfs);
+            var animPack = AnimationPackSerializer.Load(file.DataSource.ReadDataAsChunk(), pfs.GetFullPath(file));
             animPack.Files.OfType<AnimationBinWh3>().Single(x => x.FileName.EndsWith("derpy_a.bin")).LocomotionGraph = GraphB;
             pfs.SaveFile(file, AnimationPackSerializer.ConvertToBytes(animPack));
         }
@@ -66,7 +67,7 @@ namespace Test.E2EVerification
         [Test]
         public void AnUneditedEditor_ReadsTheAnimpackAgain_WhenAnotherEditorSavesIt()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var editor = Open(runner);
             editor.AnimationPackItems.SelectedItem = editor.AnimationPackItems.PossibleValues.Single(x => x.FileName.EndsWith("derpy_a.bin"));
             var listed = editor.AnimationPackItems.PossibleValues.ToList();
@@ -84,7 +85,7 @@ namespace Test.E2EVerification
         [Test]
         public void AnEditedEditor_AsksBeforeItsSaveWritesOverAnotherEditorsSave()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var editor = Open(runner);
             var (asked, answer) = (new List<string>(), ShowMessageBoxResult.Cancel);
             runner.Dialogs.Setup(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>()))
@@ -106,7 +107,8 @@ namespace Test.E2EVerification
 
             answer = ShowMessageBoxResult.OK;
             Assert.That((editor.Save(), asked.Count), Is.EqualTo((true, 2)));
-            var saved = AnimationPackSerializer.Load(runner.PackFileService.FindFile(AnimPackPath)!, runner.PackFileService);
+            var animPackFile = runner.PackFileService.FindFile(AnimPackPath)!;
+            var saved = AnimationPackSerializer.Load(animPackFile.DataSource.ReadDataAsChunk(), runner.PackFileService.GetFullPath(animPackFile));
             Assert.That(saved.Files.Select(x => x.FileName), Is.EqualTo(Names(editor)));
 
             editor.UndoAction();
@@ -116,7 +118,7 @@ namespace Test.E2EVerification
         [Test]
         public void ARemovedTable_ComesBackWhereItWas_AndGoesAgainOnRedo()
         {
-            var editor = Open(new AssetEditorTestRunner());
+            var editor = Open(new AppTestRunner(forceValidateServiceScopes: false));
             var loaded = Names(editor);
             editor.AnimationPackItems.SelectedItem = editor.AnimationPackItems.PossibleValues[0];
 
@@ -132,7 +134,7 @@ namespace Test.E2EVerification
         [Test, Apartment(ApartmentState.STA)]
         public void AnAppliedTextEdit_IsUndoneOnTheTableAndInTheText()
         {
-            var editor = Open(new AssetEditorTestRunner());
+            var editor = Open(new AppTestRunner(forceValidateServiceScopes: false));
             var table = editor.AnimationPackItems.PossibleValues[0];
             editor.AnimationPackItems.SelectedItem = table;
             var before = table.ToByteArray();

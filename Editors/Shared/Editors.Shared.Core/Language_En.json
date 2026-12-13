@@ -27,7 +27,6 @@
   "Dialog.BoneMappingWindow.ApplyButton": "Apply",
   "Dialog.BoneMappingWindow.OkButton": "Ok",
   "Dialog.BoneMappingWindow.CancelButton": "Cancel",
-
   "ReferenceModel.SceneObject.Mesh": "Mesh",
   "ReferenceModel.SceneObject.Skeleton": "Skeleton",
   "ReferenceModel.SceneObject.Fragment": "Fragment",
@@ -45,14 +44,16 @@
   "ReferenceModel.SceneObject.OpenFragment.ToolTip": "Open the selected animation bin in its editor",
   "ReferenceModel.SceneObject.Slot.ToolTip": "Slots in the selected bin. Picking one loads its animation and meta files. Type to filter",
   "ReferenceModel.SceneObject.BrowseAnimation.ToolTip": "Pick any animation for this skeleton, including ones that aren't in a bin",
-  "ReferenceModel.SceneObject.MetaFile.ToolTip": "The slot's meta file",
-  "ReferenceModel.SceneObject.PersistMetaFile.ToolTip": "The bin's persistent meta file, used by every slot",
-
+  "ReferenceModel.SceneObject.MetaFile.ToolTip": "The animation's meta file: the slot's, or the one you picked",
+  "ReferenceModel.SceneObject.PersistMetaFile.ToolTip": "The persistent meta file: the bin's, or the one you picked. Used with every slot",
+  "ReferenceModel.SceneObject.BrowseMetaFile.ToolTip": "Pick any .anm.meta file to use with this animation",
+  "ReferenceModel.SceneObject.ClearMetaFile.ToolTip": "Use no meta file with this animation",
+  "ReferenceModel.SceneObject.BrowsePersistMetaFile.ToolTip": "Pick any .anm.meta file to use as the persistent meta",
+  "ReferenceModel.SceneObject.ClearPersistMetaFile.ToolTip": "Use no persistent meta file",
   "EditorHost.Menu.Camera": "Camera",
   "EditorHost.Menu.FocusSelection": "Focus Selection",
   "EditorHost.Menu.Reset": "Reset",
   "EditorHost.SceneContent": "Scene content:",
-
   "AnimationPlayer.Toggle": "Animation",
   "AnimationPlayer.MainAnimation": "Main animation:",
   "AnimationPlayer.FrameLabel": "Frame ",
@@ -69,7 +70,6 @@
   "ImportWindow.ImporterSettings": "Importer Settings:",
   "ImportWindow.ImportButton": "Import",
   "ImportWindow.CancelButton": "Cancel",
-
   "ExportWindow.Title": "Export",
   "ExportWindow.SystemPath": "System Path",
   "ExportWindow.Browse": "Browse",
@@ -90,5 +90,8 @@
   "EditorHost.Menu.Lighting": "Lighting...",
   "EditorHost.Menu.Lighting.ToolTip": "The Kitbash editor's render settings: the light's intensity, colour and turn, which light the models and lit smoke, and the grid",
   "EditorHost.Menu.Screenshot": "Screenshot",
-  "EditorHost.Menu.Screenshot.ToolTip": "Saves the next frame at twice the view's size where the Kitbash editor's PhotoStudio saves its screenshots, and opens that folder"
+  "EditorHost.Menu.Screenshot.ToolTip": "Saves the next frame at twice the view's size where the Kitbash editor's PhotoStudio saves its screenshots, and opens that folder",
+  "TextEditor.SaveWithError": "{0}\n\nThe file might not work. Save anyway?",
+  "AnimationSets.WrongSkeleton": "The animation set {0} is for the skeleton {1}, but the model uses {2}.",
+  "ExportWindow.InvalidPath": "The path to export to is empty or not valid."
 }

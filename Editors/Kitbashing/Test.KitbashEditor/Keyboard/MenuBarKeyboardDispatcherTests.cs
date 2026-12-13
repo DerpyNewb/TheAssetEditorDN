@@ -1,7 +1,7 @@
-﻿using System.Windows.Input;
+﻿using Shared.Ui.Common.MenuSystem;
+using System.Windows.Input;
 using Editors.KitbasherEditor.Core.MenuBarViews;
-using Shared.Ui.Common.MenuSystem;
-using Test.TestingUtility.Keyboard;
+using Editors.KitbasherEditor.Core.MenuSystem;
 
 namespace Test.KitbashEditor.Keyboard
 {

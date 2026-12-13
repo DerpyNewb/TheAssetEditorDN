@@ -2,21 +2,13 @@
 
   <PropertyGroup>
       <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
       <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="Resources\AnimationSlots\3kAnimationSlots.txt" />
-    <None Remove="Resources\AnimationSlots\TroyAnimationSlots.txt" />
-    <None Remove="Resources\AnimationSlots\Warhammer2AnimationSlots.txt" />
-    <None Remove="Resources\AnimationSlots\Warhammer3AnimationSlots.txt" />
-    <None Remove="Resources\AnimationSlots\Warhammer3AnimationSlots_dlc23.txt" />
-    <None Remove="Resources\AnimationSlots\Warhammer3AnimationSlots_dlc24.txt" />
-    <None Remove="Resources\AnimationSlots\Warhammer3AnimationSlots_patch7.txt" />
-    <None Remove="Resources\AnimationSlots\Warhammer3AnimationSlots_patch9.txt" />
-    <None Remove="Resources\Db\schema_wh3_extract.txt" />
     <None Remove="Resources\Icons\audio_file.png" />
     <None Remove="Resources\Icons\Copy.png" />
     <None Remove="Resources\Icons\Cut.png" />
@@ -100,42 +92,13 @@
     <None Remove="Resources\Icons\Save.png" />
     <None Remove="Resources\Icons\Undo.png" />
     <None Remove="Resources\Icons\WordWrap.png" />
-    <None Remove="Resources\OptionalRadioButtonStyle.xaml" />
     <None Remove="Resources\WsModelTemplates\MaterialTemplate_pharaoh_default.xml" />
     <None Remove="Resources\WsModelTemplates\MaterialTemplate_wh2_default.xml" />
     <None Remove="Resources\WsModelTemplates\MaterialTemplate_wh3_default.xml" />
     <None Remove="Resources\WsModelTemplates\MaterialTemplate_wh3_emissive.xml" />
-    <None Remove="Resources\Wwise\packed_codebooks_aoTuV_603.bin" />
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Resources\AnimationSlots\3kAnimationSlots.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Resources\AnimationSlots\TroyAnimationSlots.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Resources\AnimationSlots\Warhammer2AnimationSlots.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Resources\AnimationSlots\Warhammer3AnimationSlots.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Resources\AnimationSlots\Warhammer3AnimationSlots_dlc23.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Resources\AnimationSlots\Warhammer3AnimationSlots_dlc24.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Resources\AnimationSlots\Warhammer3AnimationSlots_patch7.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Resources\AnimationSlots\Warhammer3AnimationSlots_patch9.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Resources\Db\schema_wh3_extract.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </EmbeddedResource>
     <EmbeddedResource Include="Resources\Icons\audio_file.png" />
     <EmbeddedResource Include="Resources\Icons\icons8-computer-40.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -153,18 +116,10 @@
     <EmbeddedResource Include="Resources\WsModelTemplates\MaterialTemplate_wh2_default.xml" />
     <EmbeddedResource Include="Resources\WsModelTemplates\MaterialTemplate_wh3_default.xml" />
     <EmbeddedResource Include="Resources\WsModelTemplates\MaterialTemplate_wh3_emissive.xml" />
-    <EmbeddedResource Include="Resources\Wwise\packed_codebooks_aoTuV_603.bin" />
   </ItemGroup>
 
   <ItemGroup>
-    <Page Include="Resources\OptionalRadioButtonStyle.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\SharedCore\Shared.Core\Shared.Core.csproj" />
+    <ProjectReference Include="..\Logging\Shared.Core.Logging\Shared.CoreLog.csproj" />
   </ItemGroup>
 
   <ItemGroup>

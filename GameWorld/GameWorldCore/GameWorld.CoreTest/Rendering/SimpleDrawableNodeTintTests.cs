@@ -22,7 +22,7 @@ namespace GameWorld.Core.Test.Rendering
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([], forceValidateServiceScopes: false);
             _scope = _runner.ServiceProvider.CreateScope();
             var game = _scope.ServiceProvider.GetRequiredService<IWpfGame>();
             game.AddComponent(_scope.ServiceProvider.GetRequiredService<ArcBallCamera>());

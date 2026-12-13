@@ -1,4 +1,5 @@
-using GameWorld.Core.Services.SceneSaving;
+using Editors.KitbasherEditor;
+using Editors.KitbasherEditor.Services.SceneSaving;
 using Shared.Core.Commands;
 using Shared.Core.ToolCreation;
 using Test.TestingUtility.Shared;
@@ -11,7 +12,7 @@ namespace Test.KitbashEditor.LoadAndSave
         [Test]
         public void Save_RunsTheToolbarsSave()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             // Karl's pack stands in for the game's data: only a material that ships with the game or the mod is kept as loaded
             var outputPackFile = runner.LoadPackFile(TestFiles.KarlPackFile, true, loadAsGamePack: true);

@@ -1,3 +1,4 @@
+using E2EVerification;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using AssetEditor.ViewModels;
@@ -51,7 +52,7 @@ internal class MenuBar_Tests
         try
         {
             var path = Path.Combine(directory.FullName, "picked.pack");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.Dialogs.Setup(x => x.ShowSystemSaveFileDialog(It.IsAny<string>(), It.IsAny<string>(), "pack"))
                 .Returns(new SystemSaveFileDialogResult(chosen, path));

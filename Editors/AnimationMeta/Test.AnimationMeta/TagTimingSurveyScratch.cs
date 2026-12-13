@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
@@ -13,7 +17,7 @@ namespace Test.AnimationMeta
         public void Scratch_TagTimingSurvey()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             var rows = new Dictionary<string, int[]>();   // total, end==start, end>start, end==0&&start>0, end<start(other), start==0
@@ -56,7 +60,7 @@ namespace Test.AnimationMeta
         public void Scratch_FirePosFiles()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             foreach (var packName in new[] { "anim.pack", "anim2.pack", "anim_3.pack" })

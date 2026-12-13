@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using System.Reflection;
 using Shared.Core.PackFiles.Models;
@@ -15,7 +19,7 @@ namespace Test.AnimationMeta
         public void Scratch_PropSurvey()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             var counts = new Dictionary<string, (int N, string Example)>();

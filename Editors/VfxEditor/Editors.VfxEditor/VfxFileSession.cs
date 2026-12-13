@@ -84,7 +84,7 @@ namespace Editors.VfxEditor
         {
             get
             {
-                var path = File == null ? "" : packFileService.GetFullPath(File).Replace('/', '\\');
+                var path = File == null ? "" : (packFileService.TryGetFullPath(File) ?? File.Name).Replace('/', '\\');
                 if (path.StartsWith("vfx\\", StringComparison.OrdinalIgnoreCase))
                     path = path[4..];
                 return (path.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path).Replace('\\', '/');
@@ -95,7 +95,7 @@ namespace Editors.VfxEditor
         {
             if (File == null)
                 return SaveAs();
-            if (!Store(fileSaveService.Save(packFileService.GetFullPath(File), Document!.Save(), prompOnConflict: false)))
+            if (!Store(fileSaveService.SaveOpenFile(File, ".xml", Document!.Save())))
                 return false;
             Carried = CarryRenames();
             return true;

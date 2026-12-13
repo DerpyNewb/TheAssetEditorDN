@@ -1,5 +1,4 @@
 ﻿using GameWorld.Core.Animation;
-using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Rendering;
 using Microsoft.Xna.Framework;
 
@@ -23,6 +22,8 @@ namespace GameWorld.Core.SceneNodes
         public bool ShowWeights { get; set; }
         public int WeightViewBone => ShowWeights && SelectedBoneIndex.HasValue ? SelectedBoneIndex.Value : -1;
         public float SelectedBoneScaleMult { get; set; } = 1.5f;
+        // Draws the selected bone's own X (red), Y (green) and Z (blue) axes, so the way it faces can be seen
+        public bool ShowSelectedBoneAxes { get; set; }
 
         public GameSkeleton? Skeleton { get; set; }
 
@@ -33,7 +34,7 @@ namespace GameWorld.Core.SceneNodes
 
         protected SkeletonNode() { }
 
-        public void Render(RenderEngineComponent renderEngine, Matrix parentWorld)
+        public void Render(IRenderQueue renderEngine, Matrix parentWorld)
         {
             Name = "Skeleton ";
             if (Skeleton != null)
@@ -53,6 +54,8 @@ namespace GameWorld.Core.SceneNodes
 
                     var boneMatrix = Skeleton.GetAnimatedWorldTranform(i);
                     renderEngine.AddRenderLines(LineHelper.CreateCube(Matrix.CreateScale(scale) * Matrix.CreateScale(0.05f) * boneMatrix * Matrix.CreateScale(ScaleMult) * parentWorld, drawColour));
+                    if (ShowSelectedBoneAxes && SelectedBoneIndex == i)
+                        RenderAxes(renderEngine, boneMatrix * Matrix.CreateScale(ScaleMult) * parentWorld, scale * 0.1f);
 
                     var parentIndex = Skeleton.GetParentBoneIndex(i);
                     if (parentIndex != -1)
@@ -63,6 +66,14 @@ namespace GameWorld.Core.SceneNodes
                     }
                 }
             }
+        }
+
+        static void RenderAxes(IRenderQueue renderEngine, Matrix boneWorld, float length)
+        {
+            var origin = boneWorld.Translation;
+            renderEngine.AddRenderLines(LineHelper.AddLine(origin, Vector3.Transform(Vector3.UnitX * length, boneWorld), Color.Red));
+            renderEngine.AddRenderLines(LineHelper.AddLine(origin, Vector3.Transform(Vector3.UnitY * length, boneWorld), Color.Lime));
+            renderEngine.AddRenderLines(LineHelper.AddLine(origin, Vector3.Transform(Vector3.UnitZ * length, boneWorld), Color.Blue));
         }
 
         public override ISceneNode CreateCopyInstance() => new SkeletonNode();
@@ -76,6 +87,7 @@ namespace GameWorld.Core.SceneNodes
             typedTarget.SelectedBoneIndex = SelectedBoneIndex;
             typedTarget.SkeletonScale = SkeletonScale;
             typedTarget.ShowWeights = ShowWeights;
+            typedTarget.ShowSelectedBoneAxes = ShowSelectedBoneAxes;
             typedTarget.Skeleton = Skeleton;
             base.CopyInto(target);
         }

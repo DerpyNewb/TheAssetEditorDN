@@ -1,18 +1,18 @@
 ﻿using System.Text.RegularExpressions;
-using System.Windows;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using Shared.Core.Misc;
 using Shared.Core.Services;
 using Shared.Ui.Common;
 
-namespace Shared.Ui.Editors.BoneMapping
+namespace Editors.Shared.Core.Editors.BoneMapping
 {
     public class BoneMappingViewModel : NotifyPropertyChangedImpl
     {
        // protected IAssetEditorWindow _parentWindow;
         protected RemappedAnimatedBoneConfiguration _configuration;
         protected readonly LocalizationManager _localizationManager;
+        private readonly IStandardDialogs _standardDialogs;
 
         public FilterCollection<AnimatedBone> MeshBones { get; set; }
         public FilterCollection<AnimatedBone> ParentModelBones { get; set; }
@@ -23,8 +23,9 @@ namespace Shared.Ui.Editors.BoneMapping
         public NotifyAttr<bool> ShowTransformSection { get; set; } = new NotifyAttr<bool>(false);
         public NotifyAttr<bool> ShowApplyButton { get; set; } = new NotifyAttr<bool>(false);
 
-        public BoneMappingViewModel(LocalizationManager localizationManager)
+        public BoneMappingViewModel(LocalizationManager localizationManager, IStandardDialogs standardDialogs)
         {
+            _standardDialogs = standardDialogs;
             _localizationManager = localizationManager;
             MeshBones = new FilterCollection<AnimatedBone>(null, OnBoneSelected);
             ParentModelBones = new FilterCollection<AnimatedBone>(null, OnParentBoneSelected);
@@ -71,7 +72,7 @@ namespace Shared.Ui.Editors.BoneMapping
         {
             if (MeshBones.SelectedItem == null)
             {
-                MessageBox.Show(_localizationManager.Get("KitbasherTool.BoneMapping.NoBoneSelected"));
+                ShowError("KitbasherTool.BoneMapping.NoBoneSelected");
                 return;
             }
 
@@ -83,7 +84,7 @@ namespace Shared.Ui.Editors.BoneMapping
         {
             if (MeshBones.SelectedItem == null)
             {
-                MessageBox.Show(_localizationManager.Get("KitbasherTool.BoneMapping.NoBoneSelected"));
+                ShowError("KitbasherTool.BoneMapping.NoBoneSelected");
                 return;
             }
 
@@ -95,12 +96,12 @@ namespace Shared.Ui.Editors.BoneMapping
         {
             if (MeshBones.SelectedItem == null)
             {
-                MessageBox.Show(_localizationManager.Get("KitbasherTool.BoneMapping.NoMeshBoneSelected"));
+                ShowError("KitbasherTool.BoneMapping.NoMeshBoneSelected");
                 return;
             }
             if (ParentModelBones.SelectedItem == null)
             {
-                MessageBox.Show(_localizationManager.Get("KitbasherTool.BoneMapping.NoParentModelBoneSelected"));
+                ShowError("KitbasherTool.BoneMapping.NoParentModelBoneSelected");
                 return;
             }
 
@@ -112,7 +113,7 @@ namespace Shared.Ui.Editors.BoneMapping
         {
             if (MeshBones.SelectedItem == null)
             {
-                MessageBox.Show(_localizationManager.Get("KitbasherTool.BoneMapping.NoMeshBoneSelected"));
+                ShowError("KitbasherTool.BoneMapping.NoMeshBoneSelected");
                 return;
             }
 
@@ -124,7 +125,7 @@ namespace Shared.Ui.Editors.BoneMapping
         {
             if (MeshBones.SelectedItem == null)
             {
-                MessageBox.Show(_localizationManager.Get("KitbasherTool.BoneMapping.NoMeshBoneSelected"));
+                ShowError("KitbasherTool.BoneMapping.NoMeshBoneSelected");
                 return;
             }
 
@@ -167,6 +168,9 @@ namespace Shared.Ui.Editors.BoneMapping
             }
         }
 
+        void ShowError(string key) =>
+            _standardDialogs.ShowDialogBox(_localizationManager.Get(key), _localizationManager.Get("KitbasherTool.BoneMapping.ErrorTitle"));
+
         protected virtual void MappingUpdated()
         { }
 
@@ -183,8 +187,7 @@ namespace Shared.Ui.Editors.BoneMapping
 
                 var message = string.Format(_localizationManager.Get("KitbasherTool.BoneMapping.ConfirmWithValidationError"), errorText);
                 var title = _localizationManager.Get("KitbasherTool.BoneMapping.ErrorTitle");
-                var messageBoxResult = MessageBox.Show(message, title, MessageBoxButton.OKCancel);
-                if (messageBoxResult == MessageBoxResult.Cancel)
+                if (_standardDialogs.ShowYesNoBox(message, title) != ShowMessageBoxResult.OK)
                     return false;
             }
 

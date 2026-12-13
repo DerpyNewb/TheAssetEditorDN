@@ -1,3 +1,4 @@
+using E2EVerification;
 using DirectXTexNet;
 using Editors.SuperView;
 using GameWorld.Core.Components;
@@ -28,7 +29,7 @@ namespace Test.E2EVerification
         [Test]
         public void ABaseColourWithNoSrgbFlag_DrawsLighter_AsTheGameReadsIt()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute<SuperViewViewModel>(runner.PackFileService.FindFile(ThrotVmd)!, EditorEnums.SuperView_Editor);

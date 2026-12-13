@@ -1,3 +1,6 @@
+using GameWorld.Core.Rendering;
+using GameWorld.Core.WpfWindow.Input;
+using Editor.VisualSkeletonEditor;
 using Editor.VisualSkeletonEditor.SkeletonEditor;
 using Editors.Shared.Core.Common;
 using GameWorld.Core.Animation;
@@ -29,7 +32,7 @@ namespace Test.SkeletonEditor
         [SetUp]
         public void Open()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new SkeletonEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             _runner.CommandFactory.Create<OpenEditorCommand>().Execute(_runner.PackFileService.FindFile(@"animations\skeletons\humanoid01.anim"), EditorEnums.VisualSkeletonEditor);

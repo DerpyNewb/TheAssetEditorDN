@@ -1,4 +1,5 @@
 #nullable enable
+using Shared.GameFormats.Wwise.Wem.V132;
 using System.IO;
 using NAudio.CoreAudioApi;
 using NAudio.Vorbis;
@@ -173,7 +174,7 @@ namespace Editors.Audio.SoundTriggers
 
             try
             {
-                var ogg = OggFile.CreateFromWemBytes(wem).WriteData();
+                var ogg = WemConverter.ToOgg(wem).WriteData();
                 using var reader = new VorbisWaveReader(new MemoryStream(ogg, writable: false));
 
                 ISampleProvider source = reader;

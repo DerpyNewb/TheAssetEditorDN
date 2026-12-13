@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using GameWorld.Core.Animation;
 using Shared.Core.Misc;
@@ -18,7 +22,7 @@ namespace Test.AnimationMeta
         public void Scratch_TransformSurvey()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             var containers = new[] { "anim.pack", "anim2.pack", "anim_3.pack" }
@@ -75,7 +79,7 @@ namespace Test.AnimationMeta
         public void Scratch_TransformPropProbe()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             var containers = new[] { "anim.pack", "anim2.pack", "anim_3.pack" }
@@ -137,7 +141,7 @@ namespace Test.AnimationMeta
         public void Scratch_TransformTiming()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             var containers = new[] { "anim.pack", "anim2.pack", "anim_3.pack" }
@@ -177,7 +181,7 @@ namespace Test.AnimationMeta
         public void Scratch_SpliceSurvey()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             var containers = new[] { "anim.pack", "anim2.pack", "anim_3.pack" }
@@ -215,7 +219,7 @@ namespace Test.AnimationMeta
         public void Scratch_SkeletonRows()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var c = loader.CreateFromPackFile(PackFileContainerType.Normal, Path.Combine(dataFolder, "db.pack"), true);
@@ -234,7 +238,7 @@ namespace Test.AnimationMeta
         public void Scratch_ZeroWindowBlends()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             var containers = new[] { "anim.pack", "anim2.pack", "anim_3.pack" }
@@ -266,7 +270,7 @@ namespace Test.AnimationMeta
         public void Scratch_SpliceDepth()
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA")!;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var parser = new MetaDataFileParser(new MetaDataDatabase());
             var containers = new[] { "anim.pack", "anim2.pack", "anim_3.pack" }

@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -47,7 +48,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinW
         /// <summary>The rows as Animation elements alone, written the way the XML view writes them, one after another.</summary>
         public static string ToText(IEnumerable<AnimationBinEntry> entries)
         {
-            var slots = AnimationSlotTypeHelperWh3.GetInstance();
+            var slots = AnimationSlots.For(Game.Warhammer3);
             var serializer = new XmlSerializer(typeof(Animation));
             var noNamespace = new XmlSerializerNamespaces();
             noNamespace.Add("", "");
@@ -76,7 +77,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinW
                 return null;
             }
 
-            var slots = AnimationSlotTypeHelperWh3.GetInstance();
+            var slots = AnimationSlots.For(Game.Warhammer3);
             var serializer = new XmlSerializer(typeof(Animation));
             var rows = new List<AnimationBinEntry>();
             foreach (var element in document.Descendants("Animation"))

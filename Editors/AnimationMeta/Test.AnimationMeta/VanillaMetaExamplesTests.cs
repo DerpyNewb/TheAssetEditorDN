@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -31,7 +35,7 @@ namespace Test.AnimationMeta
 
         static (AssetEditorTestRunner Runner, VanillaMetaExamples Examples) Game(params ParsedMetadataAttribute[] tags)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             Pack(runner, true, ("animations/battle/a.anm.meta", Bytes(tags)));
             return (runner, new VanillaMetaExamples(runner.PackFileService, Parser));
         }
@@ -55,7 +59,7 @@ namespace Test.AnimationMeta
         [Test]
         public void AScan_PrefersAnotherFile_OverMoreValuesFromOneAlreadyShown()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             Pack(runner, true,
                 ("animations/battle/a.anm.meta", Bytes(Effect("b"), Effect("c"), Effect("d"), Effect("e"), Effect("f"))),
                 ("animations/battle/z.anm.meta", Bytes(Effect("g"))));
@@ -92,7 +96,7 @@ namespace Test.AnimationMeta
         [Test]
         public void WithNoGamePacks_TheExamplesSaySo()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             Pack(runner, false, ("animations/battle/mod.anm.meta", Bytes(Effect("modded"))));
             var examples = new VanillaMetaExamples(runner.PackFileService, Parser);
             var view = new VanillaExamplesViewModel(examples);
@@ -116,7 +120,7 @@ namespace Test.AnimationMeta
 
         static (VanillaExamplesViewModel View, HeldSource Held) HeldGame()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var held = new HeldSource(Bytes(Effect("a"), Effect("b")));
             var pack = runner.CreateEmptyPackFile("game", false);
             runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry("animations/battle", new PackFile("held.anm.meta", held))]);

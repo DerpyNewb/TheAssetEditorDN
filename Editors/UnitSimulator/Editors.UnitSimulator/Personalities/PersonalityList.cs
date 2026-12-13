@@ -26,6 +26,7 @@ namespace Editors.UnitSimulator.Personalities
         readonly IPackFileService _pfs;
         readonly SceneObjectEditor _editor;
         readonly IStandardDialogs _dialogs;
+        readonly IPackFileDialogs _packFileDialogs;
         readonly SceneObjectViewModel _mount;
         readonly Func<string, string, SceneObjectViewModel> _createPart;
         readonly Action<SceneObjectViewModel> _removePart;
@@ -62,12 +63,13 @@ namespace Editors.UnitSimulator.Personalities
         [ObservableProperty] string _exportStatus = "";
 
         /// <param name="createPart">id and header in, a new part in the host's scene out.</param>
-        public PersonalityList(IPackFileService pfs, SceneObjectEditor editor, IStandardDialogs dialogs, SceneObjectViewModel mount,
+        public PersonalityList(IPackFileService pfs, SceneObjectEditor editor, IStandardDialogs dialogs, IPackFileDialogs packFileDialogs, SceneObjectViewModel mount,
             Func<string, string, SceneObjectViewModel> createPart, Action<SceneObjectViewModel> removePart)
         {
             _pfs = pfs;
             _editor = editor;
             _dialogs = dialogs;
+            _packFileDialogs = packFileDialogs;
             _mount = mount;
             _createPart = createPart;
             _removePart = removePart;
@@ -108,7 +110,7 @@ namespace Editors.UnitSimulator.Personalities
         [RelayCommand]
         void BrowseTechSkeleton()
         {
-            var picked = _dialogs.DisplayBrowseDialog([".anim"]);
+            var picked = _packFileDialogs.DisplayBrowseDialog([".anim"]);
             if (picked.Result && picked.File != null)
                 UseTechSkeleton(_pfs.GetFullPath(picked.File));
         }

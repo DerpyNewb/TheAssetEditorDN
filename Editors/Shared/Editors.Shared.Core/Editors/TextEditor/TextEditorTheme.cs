@@ -6,7 +6,7 @@ using ICSharpCode.AvalonEdit.Highlighting;
 using Shared.Core.Settings;
 using Xna = Microsoft.Xna.Framework;
 
-namespace Shared.Ui.Editors.TextEditor
+namespace Editors.Shared.Core.Editors.TextEditor
 {
     /// <summary>
     /// The XML/HTML text editor's colours, set apart from the app theme: a background from the 3D preview's colour list, text in

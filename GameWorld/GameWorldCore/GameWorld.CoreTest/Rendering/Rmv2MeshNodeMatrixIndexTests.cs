@@ -1,3 +1,4 @@
+using Test.TestingUtility.TestUtility;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Test.TestUtility;
 using Shared.GameFormats.RigidModel;

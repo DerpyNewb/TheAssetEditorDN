@@ -1,3 +1,4 @@
+using E2EVerification;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -74,7 +75,7 @@ namespace Test.E2EVerification
             _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
             var outDir = Environment.GetEnvironmentVariable("SCRATCH_OUT")!;
             Directory.CreateDirectory(outDir);
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var loc = (LocalizationManager)runner.ServiceProvider.GetService(typeof(LocalizationManager))!;
             loc.LoadLanguage("en");
             var app = new ScratchApp { ServiceProvider = runner.ServiceProvider, ShutdownMode = ShutdownMode.OnExplicitShutdown };

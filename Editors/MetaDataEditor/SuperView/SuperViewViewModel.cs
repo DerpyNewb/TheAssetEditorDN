@@ -17,7 +17,6 @@ using GameWorld.Core.Services;
 using Microsoft.Xna.Framework;
 using Shared.Core.Commands;
 using Shared.Core.Events;
-using Shared.Core.Events.Scoped;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Events;
 using Shared.Core.PackFiles.Models;
@@ -33,7 +32,7 @@ using Shared.Ui.Common.Timeline;
 
 namespace Editors.SuperView
 {
-    public partial class SuperViewViewModel : EditorHostBase, ISaveableEditor, IFileEditor
+    public partial class SuperViewViewModel : EditorHostBase, ISaveableEditor, IFileEditor, IMultiFileEditor
     {
         SceneObjectViewModel _asset;
 
@@ -42,7 +41,6 @@ namespace Editors.SuperView
         private readonly IMetaDataBuilder _metaDataFactory;
         private readonly IPackFileService _packFileService;
         private readonly IEventHub _eventHub;
-        private readonly IGlobalEventHub _globalEventHub;
         private readonly IUiCommandFactory _uiCommandFactory;
         private readonly IStandardDialogs _standardDialogs;
         private readonly IFileSaveService _fileSaveService;
@@ -61,6 +59,8 @@ namespace Editors.SuperView
         private readonly CombatMetaDataEditSession _editSession;
         private readonly CombatMetaDataGizmoComponent _gizmo;
         private readonly MetaDataMarkerPickerComponent _markerPicker;
+        private readonly IPackFileDialogs _packFileDialogs;
+        private readonly UnsavedChangesGuard _unsavedChanges;
 
         // Which of a splash attack's points the gizmo is on: the one picked in the viewport, the start when picked in the list.
         CombatMetaDataPoint _splashPoint = CombatMetaDataPoint.SplashStart;
@@ -157,7 +157,6 @@ namespace Editors.SuperView
         public SuperViewViewModel(
             IPackFileService packFileService,
             IEventHub eventHub,
-            IGlobalEventHub globalEventHub,
             IUiCommandFactory uiCommandFactory,
             SceneObjectEditor sceneObjectBuilder,
             IEditorHostParameters editorHostParameters,
@@ -171,7 +170,9 @@ namespace Editors.SuperView
             LocalizationManager localizationManager,
             CombatMetaDataEditSession editSession,
             CombatMetaDataGizmoComponent gizmo,
-            MetaDataMarkerPickerComponent markerPicker)
+            MetaDataMarkerPickerComponent markerPicker,
+            IPackFileDialogs packFileDialogs,
+            UnsavedChangesGuard unsavedChanges)
             : base(editorHostParameters)
         {
             DisplayName = "Super view";
@@ -181,7 +182,6 @@ namespace Editors.SuperView
             _skeletonAnimationLookUpHelper = skeletonAnimationLookUpHelper;
             _packFileService = packFileService;
             _eventHub = eventHub;
-            _globalEventHub = globalEventHub;
             _uiCommandFactory = uiCommandFactory;
             _sceneObjectBuilder = sceneObjectBuilder;
             _metaDataFileParser = metaDataFileParser;
@@ -190,6 +190,8 @@ namespace Editors.SuperView
             _editSession = editSession;
             _gizmo = gizmo;
             _markerPicker = markerPicker;
+            _packFileDialogs = packFileDialogs;
+            _unsavedChanges = unsavedChanges;
 
             // Added to this editor's world only: registered as game components, they would join every editor's.
             GameWorld!.AddComponent(_gizmo);
@@ -203,8 +205,9 @@ namespace Editors.SuperView
             eventHub.Register<SceneObjectUpdateEvent>(this, OnSceneObjectUpdated);
             eventHub.Register<MetaDataAttributeChangedEvent>(this, OnMetaDataAttributeChanged);
             eventHub.Register<SelecteMetaDataAttributeChangedEvent>(this, OnSelectedMetaDataAttributeChanged);
-            globalEventHub.Register<PackFileContainerFilesAddedEvent>(this, x => OnPackFilesChanged(x.Container, x.AddedFiles));
-            globalEventHub.Register<PackFileContainerFilesUpdatedEvent>(this, x => OnPackFilesChanged(x.Container, x.ChangedFiles));
+            eventHub.Register<PackFileContainerFilesAddedEvent>(this, x => OnPackFilesChanged(x.Container, x.AddedFiles));
+            eventHub.Register<PackFileContainerFilesUpdatedEvent>(this, x => OnPackFilesChanged(x.Container, x.ChangedFiles));
+            eventHub.Register<PackFileContainerReloadedEvent>(this, x => OnPathsChanged(x.Container.GetAllFiles().Keys));
             InitSound(audioRepository);
         }
 
@@ -212,9 +215,11 @@ namespace Editors.SuperView
         // loaded from it and rebuild, so the scene shows it without the tab being reopened.
         static readonly string[] s_reloaded = [".dds", ".rigid_model_v2", ".wsmodel", ".material", ".anim"];
 
-        void OnPackFilesChanged(IPackFileContainer container, List<PackFile> files)
+        void OnPackFilesChanged(IPackFileContainer container, List<PackFile> files) => OnPathsChanged(files.Select(x => _packFileService.GetFullPath(x, container)));
+
+        void OnPathsChanged(IEnumerable<string> changed)
         {
-            var all = files.Select(x => _packFileService.GetFullPath(x, container)).ToList();
+            var all = changed.ToList();
             if (_soundMetaPath.Length != 0 && all.Any(x => CustomMeta.Normalise(x) == _soundMetaPath))
                 OnSoundMetaWritten();
             var paths = all
@@ -320,7 +325,7 @@ namespace Editors.SuperView
         string? BrowseVfx()
         {
             static bool UnderVfx(string path) => path.StartsWith("vfx\\", StringComparison.OrdinalIgnoreCase) || path.StartsWith("vfx/", StringComparison.OrdinalIgnoreCase);
-            var result = _standardDialogs.DisplayBrowseDialog([".xml"], path => UnderVfx(path.TrimStart('\\', '/')));
+            var result = _packFileDialogs.DisplayBrowseDialog([".xml"], path => UnderVfx(path.TrimStart('\\', '/')));
             if (!result.Result || result.File == null)
                 return null;
             var path = _packFileService.GetFullPath(result.File).TrimStart('\\', '/');
@@ -367,10 +372,12 @@ namespace Editors.SuperView
             SoundMetaEditor.SaveAsCustom = () => SaveCustomCopy(SoundMetaEditor);
 
             var assetViewModel = _sceneObjectViewModelBuilder.CreateAsset("SuperViewRoot", true, "Root", Color.Black,null);
+            assetViewModel.CanPickMetaFiles = true;
             SceneObjects.Add(assetViewModel);
 
             assetViewModel.Data.MetaDataChanged += OnMetaDataChanged;
             assetViewModel.Data.AnimationChanged += OnAnimationChanged;
+            assetViewModel.Data.ConfirmAnimationReplace = MayReplaceMetaFiles;
 
             // New, delete, move, paste and undo rebuild an editor's Tags
             foreach (var editor in AllEditors)
@@ -461,13 +468,35 @@ namespace Editors.SuperView
             FocusMarker(value.Source);
         }
 
+        // Asked before the user's pick brings other META files. The slots of a bin share its persistent META, so edits to
+        // that one alone are not in the way of going through them.
+        bool MayReplaceMetaFiles(PackFile? newMeta, PackFile? newPersistent)
+        {
+            var losesEdits = MetaEditor.HasUnsavedChanges && !KeepsEdits(MetaEditor, newMeta)
+                || PersistentMetaEditor.HasUnsavedChanges && !KeepsEdits(PersistentMetaEditor, newPersistent);
+            return !losesEdits || _unsavedChanges.MayReplace(this);
+        }
+
+        // Edits are kept when their file is loaded again. By path: a game pack can give another object for the same file.
+        bool KeepsEdits(MetaDataEditorViewModel editor, PackFile? next)
+        {
+            if (!editor.HasUnsavedChanges || editor.CurrentFile == null || next == null)
+                return false;
+            return editor.CurrentFile == next
+                || _packFileService.GetPackFileContainer(editor.CurrentFile) == _packFileService.GetPackFileContainer(next)
+                && _packFileService.TryGetFullPath(editor.CurrentFile) is { } path
+                && string.Equals(path, _packFileService.TryGetFullPath(next), StringComparison.OrdinalIgnoreCase);
+        }
+
         private void OnSceneObjectUpdated(SceneObjectUpdateEvent e)
         {
             if (_pointingRow)
                 return;
             var (persistent, animation, sound) = (PersistentMetaEditor.ParsedFile, MetaEditor.ParsedFile, SoundMetaEditor.ParsedFile);
-            PersistentMetaEditor.LoadFile(e.Owner.PersistMetaData);
-            MetaEditor.LoadFile(e.Owner.MetaData);
+            if (KeepsEdits(PersistentMetaEditor, e.Owner.PersistMetaData) == false)
+                PersistentMetaEditor.LoadFile(e.Owner.PersistMetaData);
+            if (KeepsEdits(MetaEditor, e.Owner.MetaData) == false)
+                MetaEditor.LoadFile(e.Owner.MetaData);
             // A file read again has new tags: the 3D edits' undo steps point at the old ones.
             if (PersistentMetaEditor.ParsedFile != persistent)
                 _editSession.ResetDocument(PersistentMetaEditor);
@@ -517,6 +546,21 @@ namespace Editors.SuperView
             RebuildTimeline();
             UpdateEditTarget();
             NotifyMetaFileState();
+            _eventHub.PublishGlobalEvent(new EditorFilesOpenedEvent(this));
+        }
+
+        public IEnumerable<PackFile> OpenFiles => new[] { PersistentMetaEditor?.CurrentFile, MetaEditor?.CurrentFile }.OfType<PackFile>().Distinct();
+
+        public void ReloadFile(PackFile file, PackFile newFile)
+        {
+            // Throws before anything is dropped if it can't be read
+            _metaDataFileParser.ParseFile(newFile.DataSource.ReadData());
+
+            var persistent = PersistentMetaEditor.CurrentFile == file ? newFile : _asset.Data.PersistMetaData;
+            var animation = MetaEditor.CurrentFile == file ? newFile : _asset.Data.MetaData;
+            foreach (var editor in new[] { PersistentMetaEditor, MetaEditor }.Where(x => x.CurrentFile == file))
+                editor.LoadFile(null); // Its edits go, and the same file loads again
+            _sceneObjectBuilder.SetMetaFile(_asset.Data, animation, persistent);
         }
 
         void OnSlotSelectionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -848,7 +892,6 @@ namespace Editors.SuperView
                 }
                 _asset.Data.AnimationChanged -= OnAnimationChanged;
                 _asset.FragAndSlotSelection.PropertyChanged -= OnSlotSelectionChanged;
-                _globalEventHub.UnRegister(this);
                 base.Close();
             }
         }
@@ -949,7 +992,7 @@ namespace Editors.SuperView
 
         void Browse(string extension, Func<string, bool>? filter, Action<string> picked)
         {
-            var pick = _standardDialogs.DisplayBrowseDialog([extension], filter);
+            var pick = _packFileDialogs.DisplayBrowseDialog([extension], filter);
             if (pick.Result && pick.File != null)
                 picked(Key(_packFileService.GetFullPath(pick.File)));
         }
@@ -973,7 +1016,7 @@ namespace Editors.SuperView
             if (problem == null)
             {
                 var original = editor.CurrentFile != null ? _packFileService.GetFullPath(editor.CurrentFile) : sound ? slot!.SoundFile : slot!.MetaFile;
-                var path = CustomMeta.Ask(_standardDialogs, _packFileService, _settings, original, CustomMeta.Offered(original, CustomMeta.Prefix(_settings)),
+                var path = CustomMeta.Ask(_packFileDialogs, _packFileService, _settings, original, CustomMeta.Offered(original, CustomMeta.Prefix(_settings)),
                     sound ? ".snd.meta" : CustomMeta.Extension);
                 if (path == null)
                     return false;
@@ -1012,7 +1055,7 @@ namespace Editors.SuperView
             {
                 var plain = (anim.EndsWith(".anim", StringComparison.Ordinal) ? anim[..^".anim".Length] : anim) + CustomMeta.Extension;
                 var offered = _packFileService.FindFile(plain) == null ? plain : CustomMeta.Offered(plain, CustomMeta.Prefix(_settings));
-                var path = CustomMeta.Ask(_standardDialogs, _packFileService, _settings, plain, offered);
+                var path = CustomMeta.Ask(_packFileDialogs, _packFileService, _settings, plain, offered);
                 if (path == null)
                     return;
                 problem = _packFileService.FindFile(path) != null ? $"{path} is already in a loaded pack. To use it, type it into the slot's Meta field."

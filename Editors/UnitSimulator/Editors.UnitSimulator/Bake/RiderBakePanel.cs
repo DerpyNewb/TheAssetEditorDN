@@ -1,3 +1,5 @@
+using Shared.Core.Games;
+using Game = Shared.Core.Games.Game;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -129,7 +131,7 @@ namespace Editors.UnitSimulator.Bake
                 return null;
             foreach (var row in rider.AnimationTableEntries)
             {
-                var slot = AnimationSlotTypeHelperWh3.GetInstance().TryGetFromId((int)row.AnimationId)?.Value;
+                var slot = AnimationSlots.For(Game.Warhammer3).TryGetFromId((int)row.AnimationId)?.Value;
                 if (slot == null || !slot.StartsWith("RIDER_", StringComparison.Ordinal) || RiderBaker.IsCopyOnly(slot))
                     continue;
                 var riderClip = Clip(row.AnimationRefs.FirstOrDefault()?.AnimationFile, riderSkeleton);

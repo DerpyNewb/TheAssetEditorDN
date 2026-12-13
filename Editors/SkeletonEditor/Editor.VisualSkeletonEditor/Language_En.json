@@ -1,6 +1,5 @@
 {
   "MenuBar.Tools.VisualSkeletonEditor": "Skeleton Tool",
-
   "SkeletonEditor.Title": "Skeleton Editor:",
   "SkeletonEditor.Labels.Skeleton": "Skeleton",
   "SkeletonEditor.Labels.RefMesh": "Ref Mesh",
@@ -35,5 +34,9 @@
   "SkeletonEditor.SelectedBone.Handle": "Handle in view",
   "SkeletonEditor.SelectedBone.HandleMove": "Move",
   "SkeletonEditor.SelectedBone.HandleRotate": "Rotate",
-  "SkeletonEditor.SelectedBone.HandleTooltip": "Click a bone in the view to select it, then drag the handle to move or turn it. Its children go with it, and each drag is one undo step. Press the lit button again to hide the handle."
+  "SkeletonEditor.SelectedBone.HandleTooltip": "Click a bone in the view to select it, then drag the handle to move or turn it. Its children go with it, and each drag is one undo step. Press the lit button again to hide the handle.",
+  "SkeletonEditor.NoBoneSelected": "No bone is selected.",
+  "SkeletonEditor.NothingToPaste": "Copy a bone first; there is nothing to paste.",
+  "SkeletonEditor.Settings.ShowBoneAxes": "Show bone axes",
+  "SkeletonEditor.Settings.ShowBoneAxesTooltip": "Draw the selected bone's own axes: X red, Y green, Z blue"
 }

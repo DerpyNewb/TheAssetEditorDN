@@ -14,7 +14,6 @@ using GameWorld.Core.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 using Shared.Core.Events;
-using Shared.Core.Events.Scoped;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
@@ -84,6 +83,7 @@ namespace Editors.UnitSimulator
             SceneManager sceneManager,
             AnimationsContainerComponent animations,
             IStandardDialogs dialogs,
+            IPackFileDialogs packFileDialogs,
             IEditorManager editorManager)
             : base(hostParameters)
         {
@@ -120,7 +120,7 @@ namespace Editors.UnitSimulator
             eventHub.Register<ScopedFileSavedEvent>(this, OnFileSaved);
 
             // ponytail: a removed part stays in the animation player's list; AnimationPlayerViewModel has no unregister.
-            Personalities = new PersonalityList(pfs, SceneObjectEditor, dialogs, Mount,
+            Personalities = new PersonalityList(pfs, SceneObjectEditor, dialogs, packFileDialogs, Mount,
                 (id, header) =>
                 {
                     var part = _sceneObjectViewModelBuilder.CreateAsset(id, true, header, Color.Black, null);

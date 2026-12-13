@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using System.Xml.Serialization;
 using Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinWh3Converter;
@@ -38,7 +42,7 @@ namespace Test.AnimationMeta
             var data = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(data != null && Directory.Exists(data), "set WH3_DATA to the game's data folder");
 
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var loader = runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
             runner.PackFileService.AddContainer(loader.CreateFromPackFile(PackFileContainerType.Normal, Path.Combine(data!, "anim.pack"), true));
@@ -54,7 +58,7 @@ namespace Test.AnimationMeta
                 Assert.That(packFile, Is.Not.Null, path);
                 var original = packFile!.DataSource.ReadData();
                 var originalEntries = Entries(original);
-                var animPack = AnimationPackSerializer.Load(packFile, runner.PackFileService);
+                var animPack = AnimationPackSerializer.Load(packFile.DataSource.ReadDataAsChunk(), runner.PackFileService.GetFullPath(packFile));
                 var files = animPack.Files.ToList();
                 Assert.That(files.Select(x => x.FileName), Is.EqualTo(originalEntries.Select(x => x.Name)), $"{path}: entries out of order or missing");
 
@@ -112,10 +116,11 @@ namespace Test.AnimationMeta
             var good = new AnimationBinWh3("animations/database/battle/bin/good.bin") { Name = "good", SkeletonName = "humanoid01" }.ToByteArray();
             byte[] original = [.. BitConverter.GetBytes(2), .. Entry("animations/database/battle/bin/broken.bin", [4, 0, 0, 0, 9]), .. Entry("animations/database/battle/bin/good.bin", good)];
 
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             var pack = runner.CreateOutputPack();
             runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"animations\database\battle\bin", PackFile.CreateFromBytes("test.animpack", original))]);
-            var animPack = AnimationPackSerializer.Load(runner.PackFileService.FindFile(@"animations\database\battle\bin\test.animpack", pack)!, runner.PackFileService);
+            var animPackFile = runner.PackFileService.FindFile(@"animations\database\battle\bin\test.animpack", pack)!;
+            var animPack = AnimationPackSerializer.Load(animPackFile.DataSource.ReadDataAsChunk(), runner.PackFileService.GetFullPath(animPackFile));
 
             Assert.That(animPack.Files.First().IsUnknownFile, Is.True, "the broken entry should load as unknown");
             Assert.That(AnimationPackSerializer.ConvertToBytes(animPack), Is.EqualTo(original));

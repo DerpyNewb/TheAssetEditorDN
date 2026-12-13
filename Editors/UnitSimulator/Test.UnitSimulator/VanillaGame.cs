@@ -1,3 +1,5 @@
+using Shared.Core.Games;
+using Editors.UnitSimulator;
 using System.Collections.Concurrent;
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,7 +31,7 @@ namespace Test.UnitSimulator
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(dataFolder != null && Directory.Exists(dataFolder), "set WH3_DATA");
 
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var loader = runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
             var packs = new List<string> { "anim.pack", "anim2.pack", "anim_3.pack" };
@@ -52,7 +54,7 @@ namespace Test.UnitSimulator
         {
             var tables = new Dictionary<string, AnimationBinWh3>();
             foreach (var animPack in PackFileServiceUtility.GetAllAnimPacks(pfs))
-                foreach (var table in AnimationPackSerializer.Load(animPack, pfs).Files.OfType<AnimationBinWh3>())
+                foreach (var table in AnimationPackSerializer.Load(animPack.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animPack)).Files.OfType<AnimationBinWh3>())
                     tables[table.FileName] = table;
             return tables;
         }

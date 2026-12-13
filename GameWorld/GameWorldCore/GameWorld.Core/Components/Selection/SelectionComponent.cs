@@ -1,4 +1,3 @@
-using System.Windows.Forms;
 using GameWorld.Core.Commands;
 using GameWorld.Core.Commands.Bone;
 using GameWorld.Core.Commands.Face;
@@ -7,14 +6,16 @@ using GameWorld.Core.Commands.Vertex;
 using GameWorld.Core.Components.Input;
 using GameWorld.Core.Components.Navigation;
 using GameWorld.Core.Components.Rendering;
+using GameWorld.Core.Rendering;
 using GameWorld.Core.SceneNodes;
-using GameWorld.Core.Services;
 using GameWorld.Core.Utility;
+using GameWorld.Core.WpfWindow.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Shared.Core.Events;
+using Shared.Core.Services;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
-using MouseButton = GameWorld.Core.Components.Input.MouseButton;
+using MouseButton = GameWorld.Core.WpfWindow.Input.MouseButton;
 
 namespace GameWorld.Core.Components.Selection
 {
@@ -35,13 +36,19 @@ namespace GameWorld.Core.Components.Selection
         private readonly SceneManager _sceneManger;
         private readonly RenderEngineComponent _resourceLibrary;
         private readonly IGraphicsResourceCreator _graphicsResourceCreator;
+        private readonly IStandardDialogs _standardDialogs;
+        private readonly LocalizationManager _localizationManager;
 
         public SelectionComponent(
             IMouseComponent mouseComponent, IKeyboardComponent keyboardComponent,
             ArcBallCamera camera, SelectionManager selectionManager,
             IUiCommandFactory commandFactory,
-            SceneManager sceneManager, RenderEngineComponent resourceLibrary, IGraphicsResourceCreator graphicsResourceCreator)
+            SceneManager sceneManager, RenderEngineComponent resourceLibrary, IGraphicsResourceCreator graphicsResourceCreator,
+            IStandardDialogs standardDialogs,
+            LocalizationManager localizationManager)
         {
+            _standardDialogs = standardDialogs;
+            _localizationManager = localizationManager;
             _mouseComponent = mouseComponent;
             _keyboardComponent = keyboardComponent;
             _camera = camera;
@@ -116,18 +123,11 @@ namespace GameWorld.Core.Components.Selection
             }
         }
 
-        public void SelectFromIndex(int index)
-        {
-            var selectable = _sceneManger.GetByIndex(index);
-            if (selectable == null)
-                return;
-
-            //_selectionManager.CreateSelectionSate(GeometrySelectionMode.Object, selectable, true);
-            _commandFactory.CreateWithBuilder<ObjectSelectionCommand>().Configure(x => x.Configure([selectable], false, true)).BuildAndExecute();
-        }
-
         void SelectFromRectangle(Rectangle screenRect, bool isSelectionModification, bool removeSelection)
         {
+            if (_selectionManager.GetState() is EdgeSelectionState)
+                return;
+
             var unprojectedSelectionRect = _camera.UnprojectRectangle(screenRect, _camera.GetViewportMetrics());
 
             var currentState = _selectionManager.GetState();
@@ -151,12 +151,12 @@ namespace GameWorld.Core.Components.Selection
             {
                 if (boneState.RenderObject == null)
                 {
-                    MessageBox.Show("no object was selected. select an object first then you can select the bone", "no object", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    _standardDialogs.ShowDialogBox(_localizationManager.Get("Viewport.BoneSelection.NoObject"), _localizationManager.Get("Dialog.ErrorTitle"));
                     return;
                 }
                 if (boneState.CurrentAnimation == null)
                 {
-                    MessageBox.Show("no animation was played. select a frame by scrubbing the animation using the control below", "no animation", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    _standardDialogs.ShowDialogBox(_localizationManager.Get("Viewport.BoneSelection.NoAnimation"), _localizationManager.Get("Dialog.ErrorTitle"));
                     return;
                 }
                 var vertexObject = boneState.RenderObject as Rmv2MeshNode;
@@ -198,6 +198,9 @@ namespace GameWorld.Core.Components.Selection
             var metrics = _camera.GetViewportMetrics();
             var ray = _camera.CreateCameraRay(mousePosition, metrics);
             var currentState = _selectionManager.GetState();
+            if (currentState is EdgeSelectionState)
+                return;
+
             if (currentState is FaceSelectionState faceState)
             {
                 if (IntersectionMath.IntersectFace(ray, faceState.RenderObject.Geometry, SceneManager.GetRenderWorldMatrix(faceState.RenderObject), out var selectedFace) != null)

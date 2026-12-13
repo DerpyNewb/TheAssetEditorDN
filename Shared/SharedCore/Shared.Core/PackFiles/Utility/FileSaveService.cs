@@ -8,20 +8,36 @@ namespace Shared.Core.PackFiles.Utility
     public interface IFileSaveService
     {
         PackFile? Save(string fullPathWithExtention, byte[] content, bool prompOnConflict);
-        PackFile? SaveAs(string fullPathWithExtention, byte[] content);
+        PackFile? SaveAs(string extention, byte[] content);
+        /// <summary>Saves the file an editor has open to its own path in the editable pack. Asks where to save when
+        /// there is no such path: nothing has been saved yet (null), or the file was deleted since it was opened.</summary>
+        PackFile? SaveOpenFile(PackFile? file, string extention, byte[] content);
     }
 
     public class FileSaveService : IFileSaveService
     {
         private readonly ILogger _logger;
         private readonly IPackFileService _packFileService;
-        private readonly IStandardDialogs _packFileUiProvider;
+        private readonly IPackFileDialogs _packFileDialogs;
+        private readonly IMessageDialogs _messageDialogs;
 
-        public FileSaveService(IPackFileService packFileService, IStandardDialogs packFileUiProvider, IScopedLogger scopedLogger)
+        public FileSaveService(IPackFileService packFileService, IPackFileDialogs packFileDialogs, IMessageDialogs messageDialogs, IScopedLogger scopedLogger)
         {
             _logger = scopedLogger.ForContext<FileSaveService>();
             _packFileService = packFileService;
-            _packFileUiProvider = packFileUiProvider;
+            _packFileDialogs = packFileDialogs;
+            _messageDialogs = messageDialogs;
+        }
+
+        public PackFile? SaveOpenFile(PackFile? file, string extention, byte[] content)
+        {
+            var path = file == null ? null : _packFileService.TryGetFullPath(file);
+            if (path != null)
+                return Save(path, content, prompOnConflict: false);
+
+            if (file != null)
+                _logger.Here().Information($"'{file.Name}' is no longer in a pack; asking where to save it");
+            return SaveAs(extention, content);
         }
 
         public PackFile? SaveAs(string extention, byte[] content)
@@ -35,7 +51,7 @@ namespace Shared.Core.PackFiles.Utility
 
             _logger.Here().Information($"SaveAs requested for extension '{extention}' in '{DescribePack(editablePack)}' ({content.Length} bytes)");
 
-            var saveDialogResult = _packFileUiProvider.DisplaySaveDialog(_packFileService, [extention]);
+            var saveDialogResult = _packFileDialogs.DisplaySaveDialog(_packFileService, [extention]);
             if (saveDialogResult.Result == false)
             {
                 _logger.Here().Information($"SaveAs cancelled for extension '{extention}' in '{DescribePack(editablePack)}'");
@@ -52,19 +68,14 @@ namespace Shared.Core.PackFiles.Utility
             if (!string.Equals(selectedFilePath, saveDialogResult.SelectedFilePath, StringComparison.Ordinal))
                 _logger.Here().Information($"Normalized SaveAs path from '{saveDialogResult.SelectedFilePath}' to '{selectedFilePath}'");
 
-            var fileName = Path.GetFileName(selectedFilePath);
-            if (string.IsNullOrWhiteSpace(fileName))
+            if (string.IsNullOrWhiteSpace(Path.GetFileName(selectedFilePath)))
             {
                 _logger.Here().Warning($"SaveAs returned an empty file name for path '{selectedFilePath}'");
                 return null;
             }
 
-            if (Path.GetExtension(fileName)?.ToLower() != extention.ToLower())
-            {
-                var adjustedFileName = Path.ChangeExtension(fileName, extention);
-                _logger.Here().Information($"Adjusted SaveAs file extension from '{fileName}' to '{adjustedFileName}'");
-                fileName = adjustedFileName;
-            }
+            selectedFilePath = PathNormalization.WithExtension(selectedFilePath, extention);
+            var fileName = Path.GetFileName(selectedFilePath);
 
             var isExistingFile = _packFileService.FindFile(selectedFilePath, editablePack);
             if (isExistingFile == null)
@@ -102,7 +113,7 @@ namespace Shared.Core.PackFiles.Utility
             {
                 // Ask first: the save dialog alone opened empty, at the pack's root, and could not simply overwrite.
                 _logger.Here().Information($"Existing file detected for '{fullPathWithExtention}'. Asking whether to overwrite it");
-                var choice = _packFileUiProvider.ShowChoiceBox($"{fullPathWithExtention}\n\nis already in your pack.", "File already exists", ["Overwrite", "Save as...", "Cancel"]);
+                var choice = _messageDialogs.ShowChoiceBox($"{fullPathWithExtention}\n\nis already in your pack.", "File already exists", ["Overwrite", "Save as...", "Cancel"]);
                 if (choice == 0)
                     return Write(editablePack, fullPathWithExtention, content, isExistingFile);
                 if (choice != 1)
@@ -112,7 +123,7 @@ namespace Shared.Core.PackFiles.Utility
                 }
 
                 var extention = Path.GetExtension(fullPathWithExtention);
-                var saveDialogResult = _packFileUiProvider.DisplaySaveDialog(_packFileService, [extention], fullPathWithExtention);
+                var saveDialogResult = _packFileDialogs.DisplaySaveDialog(_packFileService, [extention], fullPathWithExtention);
                 if (saveDialogResult.Result == false)
                 {
                     _logger.Here().Information($"Save cancelled after conflict prompt for '{fullPathWithExtention}'");
@@ -125,7 +136,7 @@ namespace Shared.Core.PackFiles.Utility
                     return null;
                 }
 
-                fullPathWithExtention = NormalizeRelativePackPath(saveDialogResult.SelectedFilePath);
+                fullPathWithExtention = PathNormalization.WithExtension(NormalizeRelativePackPath(saveDialogResult.SelectedFilePath), extention);
                 _logger.Here().Information($"Conflict save redirected to '{fullPathWithExtention}'");
                 isExistingFile = _packFileService.FindFile(fullPathWithExtention, editablePack);
             }

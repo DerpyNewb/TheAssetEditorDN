@@ -1,3 +1,4 @@
+using Editors.CscEditor;
 using Editors.CscEditor.ViewModels;
 using Shared.Core.Commands;
 using Shared.Core.PackFiles;
@@ -13,7 +14,7 @@ namespace Test.CscEditor
         [Test]
         public void AddReparentAndEdit_UndoAndRedo()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new CscEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var pack = runner.CreateOutputPack();
             runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry("composite_scene", PackFile.CreateFromBytes("undo.csc", CscNestedElementTests.BuildSceneBytes()))]);

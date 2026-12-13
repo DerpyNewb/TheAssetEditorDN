@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using Editors.SuperView.Visualisation;
 using GameWorld.Core.Animation;
@@ -44,7 +48,7 @@ namespace Test.AnimationMeta
         [SetUp]
         public void Setup()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             _player = new AnimationPlayer();
             _skeleton = Skeleton(_player);
@@ -213,7 +217,7 @@ namespace Test.AnimationMeta
         {
             var data = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(data != null && Directory.Exists(data), "set WH3_DATA to the game's data folder");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             runner.PackFileService.AddContainer(loader.CreateFromPackFile(PackFileContainerType.Normal, Path.Combine(data!, "db.pack"), true));

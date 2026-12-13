@@ -1,4 +1,6 @@
-﻿using System.Xml.Linq;
+﻿using E2EVerification;
+using Shared.Core.Games;
+using System.Xml.Linq;
 using AssetEditor.ViewModels;
 using Moq;
 using Shared.Core.PackFiles.Models;
@@ -16,7 +18,7 @@ namespace Test.E2EVerification
 
         static (StartPanelViewModel Panel, AssetEditorTestRunner Runner, ApplicationSettings Settings) Open()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.Dialogs.Setup(x => x.ShowSystemOpenFileDialog(It.IsAny<bool>(), It.IsAny<string>())).Returns(new SystemOpenFileDialogResult(false, []));
             var settings = (ApplicationSettingsService)runner.ServiceProvider.GetService(typeof(ApplicationSettingsService))!;
             settings.CurrentSettings.ShowStartPanel = true;

@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using Shared.GameFormats.AnimationPack;
 
 namespace Shared.CoreTest.AnimationSlots
@@ -14,12 +15,12 @@ namespace Shared.CoreTest.AnimationSlots
         [TestCase(2057, "RIDER_SHOOT_READY")]
         [TestCase(2291, "BEAM_TEST_LOOPED")]
         public void AnId_HasIts9_0Name(int id, string name) =>
-            Assert.That(AnimationSlotTypeHelperWh3.GetFromId(id).Value, Is.EqualTo(name));
+            Assert.That(Shared.GameFormats.AnimationPack.AnimationSlots.For(Game.Warhammer3).GetFromId(id).Value, Is.EqualTo(name));
 
         [Test]
-        public void TheListHasEvery9_0Id() => Assert.That(AnimationSlotTypeHelperWh3.Values, Has.Count.EqualTo(2292));
+        public void TheListHasEvery9_0Id() => Assert.That(Shared.GameFormats.AnimationPack.AnimationSlots.For(Game.Warhammer3).Values, Has.Count.EqualTo(2292));
 
         [Test]
-        public void ANameFindsItsId() => Assert.That(AnimationSlotTypeHelperWh3.GetfromValue("RIDER_ATTACK_1").Id, Is.EqualTo(1901));
+        public void ANameFindsItsId() => Assert.That(Shared.GameFormats.AnimationPack.AnimationSlots.For(Game.Warhammer3).GetfromValue("RIDER_ATTACK_1").Id, Is.EqualTo(1901));
     }
 }

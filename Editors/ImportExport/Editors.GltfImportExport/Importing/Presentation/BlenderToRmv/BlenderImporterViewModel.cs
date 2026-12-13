@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using Shared.Core.Games;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Editors.GltfImportExport.Importing.Importers.BlenderToRmv;
 using Editors.TextureImportExport.Misc;
 using Shared.Core.PackFiles.Models;
@@ -27,7 +28,7 @@ namespace Editors.GltfImportExport.Importing.Presentation.BlenderToRmv
         public ImportSupportEnum CanImportFile(PackFile file) =>
             FileExtensionHelper.IsBlenderImportFile(file.Name) ? ImportSupportEnum.HighPriority : ImportSupportEnum.NotSupported;
 
-        public ImportResult Execute(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, GameTypeEnum gameType, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
+        public ImportResult Execute(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, Game gameType, IProgress<TaskProgress>? progress, CancellationToken cancellationToken)
         {
             // On the UI thread: Blender asks for blender.exe when it is not found, waits behind its busy window and asks before
             // writing a file back over the one it was exported from. The import window shows what it wrote.

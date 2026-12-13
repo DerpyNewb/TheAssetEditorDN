@@ -1,3 +1,5 @@
+using E2EVerification;
+using Shared.Core.Games;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
@@ -17,7 +19,7 @@ namespace Test.E2EVerification
         {
             var data = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(data != null && Directory.Exists(data), "set WH3_DATA");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var loader = runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
 

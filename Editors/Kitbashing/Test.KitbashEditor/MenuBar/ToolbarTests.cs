@@ -1,3 +1,5 @@
+using Editors.KitbasherEditor.Core.MenuSystem;
+using Editors.KitbasherEditor;
 using System.Reflection;
 using Editors.KitbasherEditor.ChildEditors.ReplaceTexturePaths;
 using Editors.KitbasherEditor.ChildEditors.SnapTool;
@@ -6,7 +8,7 @@ using Editors.KitbasherEditor.UiCommands;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
-using KitbasherEditor.ViewModels.MenuBarViews;
+using Editors.KitbasherEditor.Core.MenuBarViews;
 using Microsoft.Xna.Framework;
 using Moq;
 using Shared.Core.Commands;
@@ -30,7 +32,7 @@ namespace Test.KitbashEditor.MenuBar
         [SetUp]
         public void OpenKarl()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(TestFiles.KarlPackFile, true);
             _runner.CommandFactory.Create<OpenEditorCommand>().Execute(_runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);

@@ -1,3 +1,5 @@
+using Editors.AnimationFragmentEditor;
+using Editors.AnimationMeta;
 using System.IO;
 using Editors.SuperView;
 using Editors.Shared.Core.Common;
@@ -31,7 +33,7 @@ namespace Test.AnimationMeta
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
         }
@@ -176,13 +178,14 @@ namespace Test.AnimationMeta
 
             const string Saved = "animations/derpy/throt_assigned.anm.meta";
             var said = new List<string>();
-            _runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>())).Returns(new SaveDialogResult(true, null, @"Animations\Derpy\Throt_Assigned"));
+            _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>())).Returns(new SaveDialogResult(true, null, @"Animations\Derpy\Throt_Assigned"));
             _runner.Dialogs.Setup(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((m, _) => said.Add(m));
             superView.SaveMetaAsCommand.Execute(null);
             Assert.That(said, Is.Empty);
 
             var output = pfs.GetEditablePack()!;
-            var table = AnimationPackSerializer.Load(pfs.FindFile(animPackPath, output)!, pfs).GetGenericAnimationSets().First(x => x.FullPath == ThrotTable);
+            var animPackFile = pfs.FindFile(animPackPath, output)!;
+            var table = AnimationPackSerializer.Load(animPackFile.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animPackFile)).GetGenericAnimationSets().First(x => x.FullPath == ThrotTable);
             var expected = rows.Select((x, i) => i == assigned ? (x.Item1, x.Item2, Saved, x.Item4) : x).ToList();
             Assert.That((assigned >= 0, table.Entries.Select(Row).ToList()), Is.EqualTo((true, expected)));
 
@@ -221,7 +224,7 @@ namespace Test.AnimationMeta
             selection.FragmentSlotList.SelectedItem = selection.FragmentSlotList.PossibleValues.First(x => x.SlotName == "ATTACK_5");
             superView.SelectedTabControllerIndex = 1;
             var said = new List<string>();
-            _runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>())).Returns(new SaveDialogResult(true, null, "animations/derpy/picked"));
+            _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>())).Returns(new SaveDialogResult(true, null, "animations/derpy/picked"));
             _runner.Dialogs.Setup(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((m, _) => said.Add(m));
             _runner.Dialogs.Setup(x => x.ShowChoiceBox(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>())).Callback<string, string, IReadOnlyList<string>>((m, _, _) => said.Add(m));
 
@@ -239,14 +242,14 @@ namespace Test.AnimationMeta
             var superView = _runner.CommandFactory.Create<OpenEditorCommand>().Execute<SuperViewViewModel>(pfs.FindFile(ThrotVmd)!, EditorEnums.SuperView_Editor);
             var selection = superView.SceneObjects[0].FragAndSlotSelection;
             // Read on its own, as a list read again would read it; the first save edits the listed copy, not this one.
-            var stale = PackFileServiceUtility.GetAllAnimPacks(pfs).SelectMany(x => AnimationPackSerializer.Load(x, pfs).GetGenericAnimationSets()).First(x => x.FullPath == ThrotTable);
+            var stale = PackFileServiceUtility.GetAllAnimPacks(pfs).SelectMany(x => AnimationPackSerializer.Load(x.DataSource.ReadDataAsChunk(), pfs.GetFullPath(x)).GetGenericAnimationSets()).First(x => x.FullPath == ThrotTable);
             void Pick(IAnimationBinGenericFormat table, int tab)
             {
                 selection.FragmentList.SelectedItem = table;
                 selection.FragmentSlotList.SelectedItem = selection.FragmentSlotList.PossibleValues.First(x => x.SlotName == "ATTACK_5");
                 superView.SelectedTabControllerIndex = tab;
             }
-            _runner.Dialogs.SetupSequence(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
+            _runner.PackFileDialogs.SetupSequence(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Returns(new SaveDialogResult(true, null, "animations/derpy/first")).Returns(new SaveDialogResult(true, null, "animations/derpy/second"));
 
             Pick(selection.FragmentList.PossibleValues.First(x => x.FullPath == ThrotTable), 1);
@@ -255,7 +258,9 @@ namespace Test.AnimationMeta
             Pick(stale, 0);
             superView.SaveMetaAsCommand.Execute(null);
 
-            var table = AnimationPackSerializer.Load(pfs.FindFile(stale.PackFileReference!.FileName, pfs.GetEditablePack())!, pfs).GetGenericAnimationSets().First(x => x.FullPath == ThrotTable);
+            var animPackFile = pfs.FindFile(stale.PackFileReference!.FileName, pfs.GetEditablePack())!;
+
+            var table = AnimationPackSerializer.Load(animPackFile.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animPackFile)).GetGenericAnimationSets().First(x => x.FullPath == ThrotTable);
             Assert.That(table.Entries.Where(x => x.SlotName is "ATTACK_5" or "PERSISTENT_METADATA_ALIVE").Select(x => (x.SlotName, x.MetaFile)),
                 Is.SupersetOf(new[] { ("ATTACK_5", "animations/derpy/first.anm.meta"), ("PERSISTENT_METADATA_ALIVE", "animations/derpy/second.anm.meta") }));
         }
@@ -273,7 +278,7 @@ namespace Test.AnimationMeta
             var caAnimPack = selection.FragmentList.PossibleValues.First(x => x.FullPath == ThrotTable).PackFileReference!.FileName;
             var said = new List<string>();
             _runner.Dialogs.Setup(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((m, _) => said.Add(m));
-            _runner.Dialogs.SetupSequence(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
+            _runner.PackFileDialogs.SetupSequence(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Returns(new SaveDialogResult(true, null, "animations/derpy/first")).Returns(new SaveDialogResult(true, null, "animations/derpy/second"));
             foreach (var tab in new[] { 1, 0 })
             {
@@ -290,7 +295,7 @@ namespace Test.AnimationMeta
             var expected = new[] { ("ATTACK_5", "animations/derpy/first.anm.meta"), ("PERSISTENT_METADATA_ALIVE", "animations/derpy/second.anm.meta") };
             static IEnumerable<(string, string)> Assigned(IAnimationBinGenericFormat table) =>
                 table.Entries.Where(x => x.SlotName is "ATTACK_5" or "PERSISTENT_METADATA_ALIVE").Select(x => (x.SlotName, x.MetaFile));
-            Assert.That(Assigned(AnimationPackSerializer.Load(own, pfs).GetGenericAnimationSets().Single()), Is.SupersetOf(expected));
+            Assert.That(Assigned(AnimationPackSerializer.Load(own.DataSource.ReadDataAsChunk(), pfs.GetFullPath(own)).GetGenericAnimationSets().Single()), Is.SupersetOf(expected));
 
             // The list read from the packs again, as SuperView opened anew reads it.
             superView.SceneObjects[0].Data.TriggerSkeletonChanged();
@@ -352,7 +357,7 @@ namespace Test.AnimationMeta
             Edit(superView.MetaEditor);
             Answer(0);
             string? start = null;
-            _runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
+            _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Callback<IPackFileService, List<string>, string>((_, _, path) => start = path)
                 .Returns(new SaveDialogResult(true, null, "animations/derpy/throt_custom"));
 
@@ -398,7 +403,7 @@ namespace Test.AnimationMeta
             var anim = attack.AnimationFile.Replace('\\', '/').ToLowerInvariant();
             var plain = anim[..^".anim".Length] + ".anm.meta";
             string? start = null;
-            _runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
+            _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Callback<IPackFileService, List<string>, string>((_, _, path) => start = path)
                 .Returns<IPackFileService, List<string>, string>((_, _, path) => new SaveDialogResult(true, null, path));
             var said = new List<string>();
@@ -422,7 +427,7 @@ namespace Test.AnimationMeta
             var files = output.GetFileCount();
             var said = new List<string>();
             _runner.Dialogs.Setup(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((m, _) => said.Add(m));
-            _runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
+            _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Returns(new SaveDialogResult(true, null, existing));
             superView.NewMetaCommand.Execute(null);
 
@@ -446,7 +451,7 @@ namespace Test.AnimationMeta
         (IAnimationBinGenericFormat Battle, AnimationBinEntryGenericFormat Attack, AnimationBinEntryGenericFormat Persist) AddThrotCampaignSet()
         {
             var battle = PackFileServiceUtility.GetAllAnimPacks(_runner.PackFileService)
-                .SelectMany(x => AnimationPackSerializer.Load(x, _runner.PackFileService).GetGenericAnimationSets())
+                .SelectMany(x => AnimationPackSerializer.Load(x.DataSource.ReadDataAsChunk(), _runner.PackFileService.GetFullPath(x)).GetGenericAnimationSets())
                 .First(x => x.FullPath == ThrotTable);
             var attack = battle.Entries.First(x => x.SlotName == "ATTACK_5");
             var persist = battle.Entries.First(x => x.SlotName == "PERSISTENT_METADATA_ALIVE");
@@ -486,7 +491,7 @@ namespace Test.AnimationMeta
             Assert.That((superView.SlotAnim, superView.SlotMeta), Is.EqualTo((attack.AnimationFile, attack.MetaFile)), "the panel shows the picked slot");
 
             Func<string, bool>? offered = null;
-            _runner.Dialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>(), It.IsAny<Func<string, bool>?>()))
+            _runner.PackFileDialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>(), It.IsAny<Func<string, bool>?>()))
                 .Callback<List<string>, Func<string, bool>?>((_, filter) => offered = filter)
                 .Returns(new BrowseDialogResultFile(true, pfs.FindFile(attack.AnimationFile)!));
             superView.SlotAnim = "";
@@ -498,7 +503,7 @@ namespace Test.AnimationMeta
             var said = new List<string>();
             _runner.Dialogs.Setup(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((m, _) => said.Add(m));
             superView.SlotAnim = other.ToUpperInvariant().Replace('/', '\\');
-            _runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>())).Returns(new SaveDialogResult(true, null, @"Animations\Derpy\Cam_Fatality"));
+            _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>())).Returns(new SaveDialogResult(true, null, @"Animations\Derpy\Cam_Fatality"));
             superView.SelectedTabControllerIndex = 1;
             superView.SaveMetaAsCommand.Execute(null);
             Assert.That(said, Is.Empty);
@@ -692,7 +697,7 @@ namespace Test.AnimationMeta
             var vmd = _runner.PackFileService.FindFile(ThrotVmd)!;
             var superView = _runner.CommandFactory.Create<OpenEditorCommand>().Execute<SuperViewViewModel>(vmd, EditorEnums.SuperView_Editor);
             Test.TestingUtility.TestUtility.AppResources.Load();
-            var view = new AnimationEditor.Common.BaseControl.EditorHostView { DataContext = superView, Layouts = new(Directory.CreateTempSubdirectory("docklayout").FullName) };
+            var view = new Editors.Shared.Core.Common.BaseControl.EditorHostView { DataContext = superView, Layouts = new(Directory.CreateTempSubdirectory("docklayout").FullName) };
             Lay(view);
             // The side panel on its own: the dock builds its panes only once loaded in a window, and loading SuperView's real 3D
             // view there starts a device that outlives the test and holds the test host open after the run.
@@ -715,7 +720,7 @@ namespace Test.AnimationMeta
             app.Resources["CustomWindowStyle"] = new System.Windows.Style(typeof(System.Windows.Window));
             var store = _runner.GetRequiredServiceInCurrentEditorScope<GameWorld.Core.Components.Rendering.SceneRenderParametersStore>();
             store.LightIntensityMult = 1;
-            var window = new GameWorld.Core.Utility.RenderSettingsDialog.RenderSettingsWindow(
+            var window = new Editors.Shared.Core.Common.RenderSettingsDialog.RenderSettingsWindow(
                 _runner.GetRequiredServiceInCurrentEditorScope<GameWorld.Core.Components.Rendering.RenderEngineComponent>(), store,
                 _runner.GetRequiredServiceInCurrentEditorScope<GameWorld.Core.Components.Grid.GridComponent>());
 
@@ -783,12 +788,12 @@ namespace Test.AnimationMeta
                 var device = _runner.ServiceProvider.GetRequiredService<GameWorld.Core.WpfWindow.IWpfGame>().GraphicsDevice;
                 using var target = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(device, 64, 48, false,
                     Microsoft.Xna.Framework.Graphics.SurfaceFormat.Color, Microsoft.Xna.Framework.Graphics.DepthFormat.Depth24);
-                var drawn = new List<GameWorld.Core.Components.Rendering.RenderBuckedId>();
-                List<GameWorld.Core.Components.Rendering.RenderBuckedId> Frame()
+                var drawn = new List<GameWorld.Core.Rendering.RenderBuckedId>();
+                List<GameWorld.Core.Rendering.RenderBuckedId> Frame()
                 {
                     drawn.Clear();
                     engine.Update(new GameTime());
-                    foreach (var bucket in Enum.GetValues<GameWorld.Core.Components.Rendering.RenderBuckedId>())
+                    foreach (var bucket in Enum.GetValues<GameWorld.Core.Rendering.RenderBuckedId>())
                         engine.AddRenderItem(bucket, new RecordDraw(() => drawn.Add(bucket)));
                     device.SetRenderTarget(target);
                     engine.Draw(new GameTime());
@@ -800,8 +805,8 @@ namespace Test.AnimationMeta
                 var shot = Frame();
                 var next = Frame();
                 Assert.That((shot, next), Is.EqualTo((
-                    new[] { GameWorld.Core.Components.Rendering.RenderBuckedId.Normal, GameWorld.Core.Components.Rendering.RenderBuckedId.Transparent },
-                    Enum.GetValues<GameWorld.Core.Components.Rendering.RenderBuckedId>().Order().ToArray())));
+                    new[] { GameWorld.Core.Rendering.RenderBuckedId.Normal, GameWorld.Core.Rendering.RenderBuckedId.Transparent },
+                    Enum.GetValues<GameWorld.Core.Rendering.RenderBuckedId>().Order().ToArray())));
             }
             finally
             {
@@ -810,10 +815,10 @@ namespace Test.AnimationMeta
             }
         }
 
-        sealed class RecordDraw(Action drawn) : GameWorld.Core.Components.Rendering.IRenderItem
+        sealed class RecordDraw(Action drawn) : GameWorld.Core.Rendering.IRenderItem
         {
             public void Draw(Microsoft.Xna.Framework.Graphics.GraphicsDevice device, GameWorld.Core.Rendering.CommonShaderParameters parameters,
-                GameWorld.Core.Components.Rendering.RenderingTechnique renderingTechnique) => drawn();
+                GameWorld.Core.Rendering.RenderingTechnique renderingTechnique) => drawn();
         }
 
         // Faction colours tint the parts the mask texture marks, as in game, so picking them in the render settings shows on the

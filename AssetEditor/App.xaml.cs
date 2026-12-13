@@ -3,8 +3,10 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using AssetEditor.Hosting;
+using AssetEditor.Hosting.Plugins;
 using AssetEditor.Services;
-using AssetEditor.Services.Plugins;
+using AssetEditor.Themes;
 using AssetEditor.UiCommands;
 using AssetEditor.ViewModels;
 using AssetEditor.Views;
@@ -15,14 +17,13 @@ using Shared.Core.DevConfig;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Misc;
 using Shared.Core.Events;
+using Shared.Core.Games;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.ErrorHandling;
-using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Plugins;
 using Shared.Core.Services;
 using Shared.Core.Settings;
-using Shared.Core.ToolCreation;
 using Shared.Ui.Common;
 
 namespace AssetEditor
@@ -30,6 +31,8 @@ namespace AssetEditor
     public partial class App : Application, IAssetEditorMain
     {
         IServiceProvider? _serviceProvider;
+        bool _isMainWindowShown;
+        bool _hasStartupFailed;
 
         public IServiceProvider ServiceProvider 
         {
@@ -41,6 +44,20 @@ namespace AssetEditor
         }
 
         protected override void OnStartup(StartupEventArgs e)
+        {
+            try
+            {
+                Start(e);
+            }
+            catch
+            {
+                // DispatcherUnhandledExceptionHandler shows the error, and exits if there is no main window to go on with
+                _hasStartupFailed = _isMainWindowShown == false;
+                throw;
+            }
+        }
+
+        private void Start(StartupEventArgs e)
         {
             ApplicationStateRecorder.Initialize();
             PackFileLog.IsLoggingEnabled = false;
@@ -65,22 +82,30 @@ namespace AssetEditor
             // read from the settings file directly
             var pluginSearchPaths = PluginDiscovery.DefaultSearchPaths();
             var disabledPlugins = PluginDiscovery.ReadDisabledPlugins(ApplicationSettingsService.SettingsFile);
-            _serviceProvider = new DependencyInjectionConfig(pluginSearchPaths: pluginSearchPaths, disabledPlugins: disabledPlugins, builtInPluginsFolder: PluginDiscovery.BuiltInPluginsFolder)
+            // Plugins the online list withdrew aren't loaded, if the user installed them. Startup can't wait for the list,
+            // so this is the one saved last time; CheckForRevokedPlugins downloads it again once the window is up.
+            var revocations = PluginRevocations.ReadSaved(PluginListService.DefaultCacheFile);
+            string? RevokedReason(PluginCandidate candidate) =>
+                candidate.Manifest is { } manifest && pluginInstaller.Manages(candidate.Folder) ? revocations.ReasonFor(manifest.Id, manifest.Version) : null;
+            // So that one which stops AssetEditor from starting can be removed
+            var pluginsNotLoadedReason = SafeStart.IsRequested(e.Args) ? SafeStart.NotLoadedReason : null;
+            _serviceProvider = new DependencyInjectionConfig(AssetEditorHost.CreateSetup(), pluginSearchPaths: pluginSearchPaths, disabledPlugins: disabledPlugins, builtInPluginsFolder: PluginDiscovery.BuiltInPluginsFolder,
+                    revokedReason: RevokedReason, pluginsNotLoadedReason: pluginsNotLoadedReason)
                 .Build(forceValidateServiceScopes, services => services.AddSingleton(pluginInstaller));
 
             // Building the services set up the log
             foreach (var failure in pluginInstaller.Failures)
                 Logging.Create<App>().Here().Error($"Couldn't install, update or remove the plugin {failure.Id}: {failure.Message}");
 
-            _ = _serviceProvider.GetRequiredService<RecentFilesTracker>(); // Force instance of the RecentFilesTracker
             _ = _serviceProvider.GetRequiredService<PackAutosave>(); // Its timer runs from the start
-            _ = _serviceProvider.GetRequiredService<IScopeRepository>();  // Force instance of the IScopeRepository
 
             var uiCommandFactory = _serviceProvider.GetRequiredService<IUiCommandFactory>();
 
             var settingsService = _serviceProvider.GetRequiredService<ApplicationSettingsService>();
             settingsService.AllowSettingsUpdate = true;
             settingsService.Load();
+            if (settingsService.HasResetUnreadableSettings)
+                MessageBox.Show("Your settings couldn't be read, so they have been reset to the defaults.", "Settings reset");
 
             // Auto-detect system language for first-time users
             if (settingsService.CurrentSettings.IsFirstTimeStartingApplication)
@@ -112,13 +137,14 @@ namespace AssetEditor
 
             ShowMainWindow();
 
-            // The plugins' startup work, such as the IPC server and the game-files audio cache build
+            // The host's startup work, then the plugins', such as the IPC server and the game-files audio cache build
             StartupTasks.RunAll(_serviceProvider);
 
             if (BackgroundMode.Enabled)
                 return;
 
             _ = CheckVersion(uiCommandFactory);
+            _ = CheckForRevokedPlugins();
 
             if (settingsService.CurrentSettings.ShowStartPanel)
                 Dispatcher.BeginInvoke(() => ShowStartPanel(settingsService, uiCommandFactory), DispatcherPriority.ApplicationIdle);
@@ -159,12 +185,14 @@ namespace AssetEditor
             {
                 var packfileService = _serviceProvider.GetRequiredService<IPackFileService>();
                 var containerLoader = _serviceProvider.GetRequiredService<IPackFileContainerLoader>();
-                var loadRes = containerLoader.CreateFromGameEnum(PackFileContainerType.Database, settingsService.CurrentSettings.CurrentGame);
+                var loadRes = containerLoader.CreateFromGame(PackFileContainerType.Database);
 
                 if (loadRes == null)
-                    MessageBox.Show(Directory.Exists(gamePath)
-                        ? $"Unable to load all CA packfiles in {gamePath}"
-                        : $"The game folder '{gamePath}' does not exist, so no game packs were loaded. Set the right folder in Settings, then load them from File > Open Game files.");
+                {
+                    var localizationManager = _serviceProvider.GetRequiredService<LocalizationManager>();
+                    var messageKey = Directory.Exists(gamePath) ? "Startup.GamePacksLoadFailed" : "Startup.GameFolderMissing";
+                    _serviceProvider.GetRequiredService<IMessageDialogs>().ShowDialogBox(string.Format(localizationManager.Get(messageKey), gamePath), localizationManager.Get("Dialog.ErrorTitle"));
+                }
                 else
                     packfileService.AddContainer(loadRes);
             }
@@ -174,15 +202,15 @@ namespace AssetEditor
         {
             var applicationSettingsService = _serviceProvider.GetRequiredService<ApplicationSettingsService>();
             ThemesController.SetTheme(applicationSettingsService.CurrentSettings.Theme);
-            Shared.Ui.Editors.TextEditor.TextEditorTheme.Apply(applicationSettingsService.CurrentSettings.TextEditorBackgroundColour);
+            global::Editors.Shared.Core.Editors.TextEditor.TextEditorTheme.Apply(applicationSettingsService.CurrentSettings.TextEditorBackgroundColour);
 
             var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
             MainWindow = mainWindow;
             mainWindow.DataContext = _serviceProvider.GetRequiredService<MainViewModel>();
-            _ = _serviceProvider.GetRequiredService<PackChangedOnDiskChecker>(); // Checks open packs for outside changes whenever AE regains focus
             mainWindow.Closed += OnMainWindowClosed;
             mainWindow.ShowInTaskbar = !BackgroundMode.Enabled;
             mainWindow.Show();
+            _isMainWindowShown = true;
 
             // Ensure the window doesn't cover up the windows bar
             mainWindow.MaxHeight = SystemParameters.MaximizedPrimaryScreenHeight;
@@ -226,9 +254,53 @@ namespace AssetEditor
 
         private static async Task CheckVersion(IUiCommandFactory uiCommandFactory)
         {
-            var newerReleases = await VersionChecker.GetNewerReleases();
-            if (newerReleases != null)
-                uiCommandFactory.Create<OpenUpdaterWindowCommand>(x => x.Configure(newerReleases)).Execute();
+            // Nothing awaits this, so an error that got out would go unseen
+            try
+            {
+                var newerReleases = await VersionChecker.GetNewerReleases();
+                if (newerReleases != null)
+                    uiCommandFactory.Create<OpenUpdaterWindowCommand>(x => x.Configure(newerReleases)).Execute();
+            }
+            catch (Exception exception)
+            {
+                Logging.Create<App>().Here().Error(exception, "Checking for a newer version failed");
+            }
+        }
+
+        // A plugin withdrawn since the list was last downloaded is loaded now. It isn't loaded from the next start, and the
+        // user is told why. Only asks for the list when the user has installed plugins.
+        private async Task CheckForRevokedPlugins()
+        {
+            try
+            {
+                var installer = _serviceProvider!.GetRequiredService<PluginInstaller>();
+                var installed = _serviceProvider!.GetRequiredService<PluginCatalog>().Plugins
+                    .Where(x => x.Status == PluginStatus.Loaded && x.Source == PluginSource.Folder && installer.Manages(x.Folder))
+                    .ToList();
+                if (installed.Count == 0)
+                    return;
+
+                var result = await _serviceProvider!.GetRequiredService<PluginListService>().GetListAsync();
+                if (result.Error != null)
+                    return;
+
+                var revocations = new PluginRevocations(result.Plugins);
+                var revoked = installed
+                    .Select(x => (Plugin: x, Reason: revocations.ReasonFor(x.Id, x.Version)))
+                    .Where(x => x.Reason != null)
+                    .ToList();
+                if (revoked.Count == 0)
+                    return;
+
+                var localization = _serviceProvider!.GetRequiredService<LocalizationManager>();
+                var lines = string.Join(Environment.NewLine, revoked.Select(x => $"{x.Plugin.Name} {x.Plugin.Version}: {x.Reason}"));
+                _serviceProvider!.GetRequiredService<IStandardDialogs>()
+                    .ShowDialogBox(string.Format(localization.Get("PluginRevoked.Message"), lines), localization.Get("PluginRevoked.Title"));
+            }
+            catch (Exception exception)
+            {
+                Logging.Create<App>().Here().Error(exception, "Checking for withdrawn plugins failed");
+            }
         }
 
         void DispatcherUnhandledExceptionHandler(object sender, DispatcherUnhandledExceptionEventArgs args)
@@ -243,9 +315,9 @@ namespace AssetEditor
 
             args.Handled = true;
 
-            // Building the services failed, so there's no main window and nothing to recover. ShutdownMode is
-            // OnExplicitShutdown, so without this the process would stay running with no window.
-            if (_serviceProvider == null)
+            // Nothing opens the main window after that. ShutdownMode is OnExplicitShutdown, so without this the process
+            // would stay running with no window.
+            if (_hasStartupFailed)
                 Shutdown(1);
         }
     }

@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Text;
 using Moq;
 using Shared.Core.Misc;
@@ -14,7 +15,7 @@ namespace Shared.CoreTest.PackFiles.Utility
 {
     internal class PackBackupsTests
     {
-        static readonly GameInformation Wh3 = GameInformationDatabase.GetGameById(GameTypeEnum.Warhammer3);
+        static readonly GameInformation Wh3 = GameInformationDatabase.GetGameById(Game.Warhammer3);
         string _dir = null!;
         string _path = null!;
         ApplicationSettings _settings = null!;
@@ -36,7 +37,8 @@ namespace Shared.CoreTest.PackFiles.Utility
         {
             var dialogs = new Mock<IStandardDialogs>();
             dialogs.Setup(d => d.ShowWaitCursor()).Returns(new Mock<IWaitCursor>().Object);
-            var loader = new PackFileContainerLoader(new ApplicationSettingsService(GameTypeEnum.Warhammer3), dialogs.Object, new LocalizationManager(), new InMemoryPackFileContainerCacheHelper(), new FolderSnapshotContainerFactory());
+            var settings = new ApplicationSettingsService(Game.Warhammer3);
+            var loader = new PackFileContainerLoader(settings, dialogs.Object, new LocalizationManager(), new InMemoryPackFileContainerCacheHelper(), new FolderSnapshotContainerFactory(settings));
             return (PackFileContainer)loader.CreateFromPackFile(PackFileContainerType.Normal, path, false);
         }
 

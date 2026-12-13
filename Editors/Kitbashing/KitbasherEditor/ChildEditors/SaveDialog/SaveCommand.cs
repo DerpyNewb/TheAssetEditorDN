@@ -1,12 +1,10 @@
-﻿using Editors.KitbasherEditor.Core.MenuBarViews;
-using Editors.KitbasherEditor.ViewModels.SaveDialog;
+﻿using Editors.KitbasherEditor.Services.SceneSaving;
 using GameWorld.Core.Components;
 using GameWorld.Core.SceneNodes;
-using GameWorld.Core.Services.SceneSaving;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Misc;
+using Editors.KitbasherEditor.Core.MenuSystem;
 using Shared.Core.Services;
-using Shared.Ui.Common.MenuSystem;
 
 namespace Editors.KitbasherEditor.ChildEditors.SaveDialog
 {

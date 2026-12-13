@@ -1,7 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
-using AnimationEditor.Common.BaseControl;
-using AnimationEditor.Common.ReferenceModel;
+using Editors.Shared.Core.Common.BaseControl;
+using Editors.Shared.Core.Common.ReferenceModel;
 using Editors.UnitSimulator;
 using Shared.Core.PackFiles.Models;
 using Test.TestingUtility.Shared;
@@ -16,7 +16,7 @@ namespace Test.UnitSimulator
 
         static (UnitSimulatorViewModel Sim, PackFile Model) Open()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             return (UnitSimulatorAppTests.Open(runner), runner.PackFileService.FindFile($@"variantmeshes\variantmeshdefinitions\{Model}")!);

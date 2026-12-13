@@ -9,7 +9,7 @@ using Editors.Shared.Core.Common.ReferenceModel;
 using Shared.Core.PackFiles.Models;
 using Shared.Ui.Common;
 
-namespace AnimationEditor.Common.BaseControl
+namespace Editors.Shared.Core.Common.BaseControl
 {
     /// <summary>
     /// Interaction logic for MainPropCreatorView.xaml

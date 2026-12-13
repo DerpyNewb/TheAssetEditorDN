@@ -1,3 +1,5 @@
+using Shared.TestUtility;
+using Shared.Core.Games;
 using System.Diagnostics;
 using System.IO;
 using Editors.GltfImportExport.Blender;
@@ -9,7 +11,7 @@ public class BlenderRunnerTests
 {
     internal static BlenderRunner RealRunner(TimeSpan? timeout = null)
     {
-        var runner = new BlenderRunner(new ApplicationSettingsService(GameTypeEnum.Warhammer3));
+        var runner = new BlenderRunner(new ApplicationSettingsService(Game.Warhammer3));
         if (runner.FindBlender() == null)
             Assert.Ignore("Blender is not installed on this machine.");
         if (timeout != null)
@@ -32,7 +34,7 @@ public class BlenderRunnerTests
         var dir = Directory.CreateTempSubdirectory("ae_blender_");
         var fake = Path.Combine(dir.FullName, "blender.exe");
         File.WriteAllText(fake, "");
-        var settings = new ApplicationSettingsService(GameTypeEnum.Warhammer3);
+        var settings = new ApplicationSettingsService(Game.Warhammer3);
         settings.CurrentSettings.BlenderPath = fake;
 
         Assert.That(new BlenderRunner(settings).FindBlender(), Is.EqualTo(fake));
@@ -109,7 +111,7 @@ public class BlenderRunnerTests
         var dir = Directory.CreateTempSubdirectory("ae_blender_");
         var fake = Path.Combine(dir.FullName, "blender.exe");
         File.WriteAllText(fake, "not a program");
-        var settings = new ApplicationSettingsService(GameTypeEnum.Warhammer3);
+        var settings = new ApplicationSettingsService(Game.Warhammer3);
         settings.CurrentSettings.BlenderPath = fake;
 
         var result = new BlenderRunner(settings).Run(DummyJob, BlenderRunner.NewJobFolder("badexe"));
@@ -192,8 +194,8 @@ public class BlenderRunnerTests
         var blend = Path.Combine(RmvToBlenderExportTests.OutFolder("clean_in"), "hammer.blend");
         Assert.That(new Editors.GltfImportExport.Exporting.Exporters.RmvToBlender.RmvToBlenderExporter(pfs, runner)
             .Export(pfs.FindFile(RmvToBlenderExportTests.KarlHammer)!, blend).Ok, Is.True);
-        var dest = new Shared.Core.PackFiles.PackFileService(null);
-        var container = dest.CreateNewPackFileContainer("dest", PackFileVersion.PFH5, Shared.Core.PackFiles.Models.PackFileCAType.MOD);
+        var dest = PackFileServiceTestHelper.Create();
+        var container = dest.CreateNewPackFileContainer("dest", Shared.Core.PackFiles.Models.PackFileCAType.MOD);
         var before = JobFolders();
 
         var outcome = new Editors.GltfImportExport.Importing.Importers.BlenderToRmv.BlenderImporter(dest, runner).Import(blend, container, "test", null, 0, false);

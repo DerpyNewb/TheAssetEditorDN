@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.GameFormats.AnimationPack;
@@ -15,7 +16,7 @@ namespace Test.UnitSimulator
             foreach (var (slot, anim) in slots)
                 table.AnimationTableEntries.Add(new AnimationBinEntry
                 {
-                    AnimationId = (uint)AnimationSlotTypeHelperWh3.GetfromValue(slot).Id,
+                    AnimationId = (uint)AnimationSlots.For(Game.Warhammer3).GetfromValue(slot).Id,
                     BlendIn = 0.2f,
                     SelectionWeight = 1,
                     AnimationRefs = [new() { AnimationFile = anim, AnimationMetaFile = "", AnimationSoundMetaFile = "" }],

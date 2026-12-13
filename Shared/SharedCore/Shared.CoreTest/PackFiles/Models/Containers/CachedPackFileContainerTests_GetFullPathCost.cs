@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Diagnostics;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.Containers;
@@ -18,9 +19,9 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             var files = Enumerable.Range(0, Count)
                 .Select(i => ($"folder{i % 500}\\file{i}.dds", $"file{i}.dds", (long)i * 10, 10L, false, false, CompressionFormat.None, 0u))
                 .ToArray();
-            using var container = CachedPackFileContainer.CreateFromFileList("Cost", files, useInMemoryDb: true, systemFilePath: @"c:\game\data", sourcePackFilePath: @"c:\game\data\pack1.pack");
+            using var container = CachedPackFileContainer.CreateFromFileList("Cost", files, useInMemoryDb: true, game: Game.Warhammer3, systemFilePath: @"c:\game\data", sourcePackFilePath: @"c:\game\data\pack1.pack");
             var paths = Enumerable.Range(0, 20).Select(i => files[i * 9973 % Count].Item1).ToList();
-            var mod = new PackedFileSourceParent { FilePath = @"c:\mods\mod.pack" };
+            var mod = new PackedFileSourceParent { FilePath = @"c:\mods\mod.pack", Game = Game.Warhammer3 };
 
             double Each(Action<string> lookup)
             {

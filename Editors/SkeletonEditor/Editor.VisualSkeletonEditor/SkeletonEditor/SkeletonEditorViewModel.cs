@@ -27,6 +27,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
         private readonly IPackFileService _packFileService;
         private readonly CopyPasteManager _copyPasteManager;
         private readonly IStandardDialogs _packFileUiProvider;
+        private readonly IPackFileDialogs _packFileDialogs;
         private readonly IFileSaveService _packFileSaveService;
 
         [ObservableProperty] string _skeletonName = "";
@@ -47,6 +48,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
         [ObservableProperty] ObservableCollection<ParentChoice> _parentChoices = new();
         [ObservableProperty] ParentChoice? _selectedBoneParent;
         bool _showingParent;
+        [ObservableProperty] bool _showSelectedBoneAxes = true;
 
         // Set by every edit of the skeleton and cleared by loading or saving it, so the tab, closing it, and a reload
         // after another program changed the file know whether there are edits that would be lost
@@ -63,6 +65,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
         readonly Stack<(GameSkeleton Skeleton, int Bone)> _redo = new();
         readonly EditCoalescer _coalescer = new();
         bool _restoring;
+        private readonly LocalizationManager _localizationManager;
 
         public override Type EditorViewModelType => typeof(EditorView);
         public override global::Shared.Core.ToolCreation.EditorId LayoutKey => global::Shared.Core.ToolCreation.EditorEnums.VisualSkeletonEditor;
@@ -72,16 +75,20 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             CopyPasteManager copyPasteManager,
             IEditorHostParameters editorHostParameters,
             IStandardDialogs packFileUiProvider,
+            IPackFileDialogs packFileDialogs,
             IFileSaveService packFileSaveService,
+            LocalizationManager localizationManager,
             SkeletonBoneHandle handle,
             SelectionComponent selection)
             : base(editorHostParameters)
         {
+            _localizationManager = localizationManager;
             DisplayName = "Skeleton Editor";
 
             _packFileService = pfs;
             _copyPasteManager = copyPasteManager;
             _packFileUiProvider = packFileUiProvider;
+            _packFileDialogs = packFileDialogs;
             _packFileSaveService = packFileSaveService;
             Handle = handle;
             _selection = selection;
@@ -98,6 +105,8 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             _techSkeletonNode = assetNode.Data;
 
             SceneObjects.Add(assetNode);
+
+            _techSkeletonNode.SkeletonSceneNode.ShowSelectedBoneAxes = ShowSelectedBoneAxes;
 
             // The view: a click on a bone picks it, and a drag of the handle moves or turns the selected bone, as one undo step.
             GameWorld.AddComponent(Handle);
@@ -127,6 +136,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             if (value != null)
                 value.IsSelected = true;   // the tree shows a bone picked in the view, or by an undo
         }
+        partial void OnShowSelectedBoneAxesChanged(bool value) => _techSkeletonNode.SkeletonSceneNode.ShowSelectedBoneAxes = value;
         partial void OnIsTechSkeletonChanged(bool value) => SetTechSkeletonTransform(value);
         partial void OnBoneVisualScaleChanged(float value) => _techSkeletonNode?.SelectedBoneScale(value);
         partial void OnBoneScaleChanged(float value)
@@ -142,32 +152,24 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
 
 
         public PackFile CurrentFile { get; private set; }
-        public void LoadFile(PackFile file) => LoadSkeleton(file);
 
         // Loads the given file itself, not whatever a lookup of its path finds first, so a reload after another
         // program changed it shows that file
-        void LoadSkeleton(PackFile file)
+        public void LoadFile(PackFile file)
         {
             var skeletonPath = _packFileService.GetFullPath(file);
-            try
-            {
-                CurrentFile = file;
-                DisplayName = Path.GetFileName(skeletonPath);
+            CurrentFile = file;
+            DisplayName = Path.GetFileName(skeletonPath);
 
-                RefreshBoneInformation(null);
-                SkeletonName = skeletonPath;
-                SceneObjectEditor.SetSkeleton(_techSkeletonNode, file);
-                RefreshBoneList();
-                _undo.Clear();
-                _redo.Clear();
-                IsTechSkeleton = skeletonPath.ToLower().Contains("tech");
-                SourceSkeletonName = _techSkeletonNode.Skeleton.SkeletonName;
-                HasUnsavedChanges = false;
-            }
-            catch (Exception e)
-            {
-                _packFileUiProvider.ShowDialogBox($"Unable to load skeleton '{skeletonPath}'\n\n" + e.Message);
-            }
+            RefreshBoneInformation(null);
+            SkeletonName = skeletonPath;
+            SceneObjectEditor.SetSkeleton(_techSkeletonNode, file);
+            RefreshBoneList();
+            _undo.Clear();
+            _redo.Clear();
+            IsTechSkeleton = skeletonPath.ToLower().Contains("tech");
+            SourceSkeletonName = _techSkeletonNode.Skeleton.SkeletonName;
+            HasUnsavedChanges = false;
         }
 
         void RefreshBoneList(int boneToSelect = -1)
@@ -365,12 +367,24 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
 
         public void CopyBoneAction()
         {
+            if (SelectedBone == null)
+            {
+                _packFileUiProvider.ShowDialogBox(_localizationManager.Get("SkeletonEditor.NoBoneSelected"), _localizationManager.Get("Dialog.ErrorTitle"));
+                return;
+            }
+
             BoneManipulator.Copy(_copyPasteManager, SelectedBone, _techSkeletonNode.Skeleton);
             RefreshBoneList();
         }
 
         public void PasteBoneAction()
         {
+            if (_copyPasteManager.GetPasteObject<BoneCopyPasteItem>() == null)
+            {
+                _packFileUiProvider.ShowDialogBox(_localizationManager.Get("SkeletonEditor.NothingToPaste"), _localizationManager.Get("Dialog.ErrorTitle"));
+                return;
+            }
+
             BeforeEdit(null);
             BoneManipulator.Paste(_copyPasteManager, SelectedBone, _techSkeletonNode.Skeleton);
             RefreshBoneList();
@@ -417,14 +431,23 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
 
         public void LoadSkeletonAction()
         {
-            var result = _packFileUiProvider.DisplayBrowseDialog([".anim"]);
-            if (result.Result && result.File != null)
-                LoadSkeleton(result.File);
+            var result = _packFileDialogs.DisplayBrowseDialog([".anim"]);
+            if (!result.Result || result.File == null)
+                return;
+
+            try
+            {
+                LoadFile(result.File);
+            }
+            catch (Exception e)
+            {
+                _packFileUiProvider.ShowDialogBox($"Unable to load skeleton '{_packFileService.GetFullPath(result.File)}'\n\n" + e.Message);
+            }
         }
 
         public void LoadRefMeshAction()
         {
-            var result = _packFileUiProvider.DisplayBrowseDialog([".variantmeshdefinition", ".wsmodel", ".rigid_model_v2"]);
+            var result = _packFileDialogs.DisplayBrowseDialog([".variantmeshdefinition", ".wsmodel", ".rigid_model_v2"]);
             if (result.Result && result.File != null)
             {
                 var file = result.File;

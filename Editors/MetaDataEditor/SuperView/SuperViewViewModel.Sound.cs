@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;

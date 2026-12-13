@@ -1,4 +1,5 @@
-﻿using GameWorld.Core.Components;
+﻿using Editors.KitbasherEditor;
+using GameWorld.Core.Components;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
 using Shared.Core.Commands;
@@ -14,7 +15,7 @@ namespace Test.KitbashEditor.Keyboard
         [Test]
         public void F9_LeavesKitbashInObjectMode()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(TestFiles.KarlPackFile, true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);

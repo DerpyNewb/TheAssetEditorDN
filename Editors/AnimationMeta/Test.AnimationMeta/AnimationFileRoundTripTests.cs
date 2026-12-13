@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.Collections.Concurrent;
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,7 +47,7 @@ namespace Test.AnimationMeta
         {
             var data = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(data != null && Directory.Exists(data), "set WH3_DATA to the game's data folder");
-            var loader = new AssetEditorTestRunner().ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
+            var loader = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false).ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
             return new[] { "anim.pack", "anim2.pack", "anim_3.pack" }
                 .SelectMany(x => loader.CreateFromPackFile(PackFileContainerType.Normal, Path.Combine(data!, x), true).GetAllFiles())
                 .Where(x => x.Key.EndsWith(".anim"))

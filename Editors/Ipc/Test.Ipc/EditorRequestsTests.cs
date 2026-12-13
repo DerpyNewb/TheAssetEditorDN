@@ -1,3 +1,5 @@
+using Editors.AnimationMeta;
+using Shared.Core.Games;
 using System.Text.Json;
 using Editors.Ipc;
 using Editors.KitbasherEditor.UiCommands;
@@ -5,7 +7,7 @@ using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
-using GameWorld.Core.Services.SceneSaving;
+using Editors.KitbasherEditor.Services.SceneSaving;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
@@ -35,7 +37,7 @@ namespace Test.Ipc
         [SetUp]
         public void OpenKarl()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new IpcPlugin(), new MetaEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             _runner.CommandFactory.Create<OpenEditorCommand>().Execute(_runner.PackFileService.FindFile(KarlRmv)!);
@@ -220,7 +222,7 @@ namespace Test.Ipc
         {
             var path = Path.Combine(Path.GetTempPath(), $"ipc_savepack_{Guid.NewGuid():N}.pack");
             var pack = _runner.PackFileService.GetEditablePack()!;
-            _runner.PackFileService.SavePackContainer(pack, path, false, GameInformationDatabase.GetGameById(GameTypeEnum.Warhammer3));    // gives it its file
+            _runner.PackFileService.SavePackContainer(pack, path, false);    // gives it its file
             var settings = Service<GeometrySaveSettings>();
             settings.IsUserInitialized = true;     // no dialog, which a test cannot click
             settings.DisplayDialogOnNextSave = false;

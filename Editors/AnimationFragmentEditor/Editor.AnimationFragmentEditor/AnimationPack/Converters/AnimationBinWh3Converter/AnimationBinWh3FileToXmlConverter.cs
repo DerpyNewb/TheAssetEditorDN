@@ -1,8 +1,8 @@
-using CommonControls.BaseDialogs.ErrorListDialog;
 using Editors.Shared.Core.Editors.TextEditor;
 using Editors.AnimationFragmentEditor.AnimationPack.BinGrid;
 using GameWorld.Core.Services;
 using Shared.Core.ErrorHandling;
+using Shared.Core.Games;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.GameFormats.Animation;
@@ -10,7 +10,7 @@ using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.GameFormats.AnimationPack;
 using Shared.GameFormats.AnimationPack.AnimPackFileTypes.Wh3;
-using Shared.Ui.Editors.TextEditor;
+using Shared.Ui.BaseDialogs.ErrorListDialog;
 
 namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinWh3Converter
 {
@@ -42,7 +42,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinW
             var binFile = new AnimationBinWh3("", bytes);
             var outputBin = new XmlFormat();
 
-            var slotHelper = binFile.TableVersion == 4 ? AnimationSlotTypeHelperWh3.GetInstance() : AnimationSlotTypeHelper3k.GetInstance();
+            var slotHelper = binFile.TableVersion == 4 ? AnimationSlots.For(Game.Warhammer3) : AnimationSlots.For(Game.ThreeKingdoms);
             outputBin.Version = binFile.TableVersion == 4 ? "Wh3" : "ThreeKingdom";
 
             outputBin.Data = new GeneralBinData()
@@ -75,7 +75,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinW
             binFile.UnknownValue1 = xmlBin.Data.UnknownValue1_RelatedToFlight;
             binFile.Unknown = "";
 
-            var slotHelper = binFile.TableVersion == 4 ? AnimationSlotTypeHelperWh3.GetInstance() : AnimationSlotTypeHelper3k.GetInstance();
+            var slotHelper = binFile.TableVersion == 4 ? AnimationSlots.For(Game.Warhammer3) : AnimationSlots.For(Game.ThreeKingdoms);
 
             foreach (var animationEntry in xmlBin.Animations)
                 binFile.AnimationTableEntries.Add(BinXml.ToEntry(animationEntry, slotHelper));
@@ -104,7 +104,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinW
                 return new ITextConverter.SaveError() { ErrorLength = 0, ErrorLineNumber = 1, ErrorPosition = 0, Text = "Missing skeleton item on root" };
 
             // A slot string that names no slot cannot become a table to check, so it is reported alone until it is fixed.
-            var slotHelper = type.Data.TableVersion == 4 ? AnimationSlotTypeHelperWh3.GetInstance() : AnimationSlotTypeHelper3k.GetInstance();
+            var slotHelper = type.Data.TableVersion == 4 ? AnimationSlots.For(Game.Warhammer3) : AnimationSlots.For(Game.ThreeKingdoms);
             var errorList = new ErrorList();
             foreach (var animation in type.Animations.Where(x => BinXml.SlotId(slotHelper, x.Slot) == null))
                 errorList.Error(animation.Slot, $"Not a valid animation slot for game");

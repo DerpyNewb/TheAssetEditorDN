@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.SuperView;
+using Editors.KitbasherEditor;
+using Editors.VfxEditor;
 using System.IO;
 using Editors.VfxEditor.VariantMesh;
 using Shared.Core.PackFiles.Models;
@@ -14,7 +18,7 @@ namespace Test.VfxEditor
         {
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(dataFolder != null && Directory.Exists(dataFolder), "set WH3_DATA");
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin(), new KitbasherPlugin(), new SuperViewPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             var container = runner.PackFileService.AddContainer(

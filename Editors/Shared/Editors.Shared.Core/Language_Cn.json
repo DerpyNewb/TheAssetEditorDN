@@ -27,7 +27,6 @@
   "Dialog.BoneMappingWindow.ApplyButton": "应用",
   "Dialog.BoneMappingWindow.OkButton": "确定",
   "Dialog.BoneMappingWindow.CancelButton": "取消",
-
   "ReferenceModel.SceneObject.Mesh": "网格",
   "ReferenceModel.SceneObject.Skeleton": "骨架",
   "ReferenceModel.SceneObject.Fragment": "动画片段",
@@ -45,14 +44,16 @@
   "ReferenceModel.SceneObject.OpenFragment.ToolTip": "在编辑器中打开所选的动画 bin",
   "ReferenceModel.SceneObject.Slot.ToolTip": "所选 bin 中的槽位。选择一个会加载其动画和元文件。输入以筛选",
   "ReferenceModel.SceneObject.BrowseAnimation.ToolTip": "为此骨架选择任意动画，包括不在 bin 中的动画",
-  "ReferenceModel.SceneObject.MetaFile.ToolTip": "槽位的元文件",
-  "ReferenceModel.SceneObject.PersistMetaFile.ToolTip": "bin 的持久元文件，所有槽位共用",
-
+  "ReferenceModel.SceneObject.MetaFile.ToolTip": "动画的元文件：槽位的，或你选择的",
+  "ReferenceModel.SceneObject.PersistMetaFile.ToolTip": "持久元文件：bin 的，或你选择的。所有槽位共用",
+  "ReferenceModel.SceneObject.BrowseMetaFile.ToolTip": "为此动画选择任意 .anm.meta 文件",
+  "ReferenceModel.SceneObject.ClearMetaFile.ToolTip": "此动画不使用元文件",
+  "ReferenceModel.SceneObject.BrowsePersistMetaFile.ToolTip": "选择任意 .anm.meta 文件作为持久元文件",
+  "ReferenceModel.SceneObject.ClearPersistMetaFile.ToolTip": "不使用持久元文件",
   "EditorHost.Menu.Camera": "相机",
   "EditorHost.Menu.FocusSelection": "聚焦选中对象",
   "EditorHost.Menu.Reset": "重置",
   "EditorHost.SceneContent": "场景内容:",
-
   "AnimationPlayer.Toggle": "动画",
   "AnimationPlayer.MainAnimation": "主动画:",
   "AnimationPlayer.FrameLabel": "帧 ",
@@ -69,7 +70,6 @@
   "ImportWindow.ImporterSettings": "导入器设置:",
   "ImportWindow.ImportButton": "导入",
   "ImportWindow.CancelButton": "取消",
-
   "ExportWindow.Title": "导出",
   "ExportWindow.SystemPath": "系统路径",
   "ExportWindow.Browse": "浏览",
@@ -90,5 +90,8 @@
   "EditorHost.Menu.Lighting": "灯光...",
   "EditorHost.Menu.Lighting.ToolTip": "打开 Kitbash 编辑器的渲染设置：灯光强度、颜色和方向（照亮模型和受光烟雾）以及网格",
   "EditorHost.Menu.Screenshot": "截图",
-  "EditorHost.Menu.Screenshot.ToolTip": "以视图两倍大小保存下一帧到 Kitbash 编辑器 PhotoStudio 的截图文件夹，并打开该文件夹"
+  "EditorHost.Menu.Screenshot.ToolTip": "以视图两倍大小保存下一帧到 Kitbash 编辑器 PhotoStudio 的截图文件夹，并打开该文件夹",
+  "TextEditor.SaveWithError": "{0}\n\n该文件可能无法正常使用。仍要保存吗？",
+  "AnimationSets.WrongSkeleton": "动画集 {0} 属于骨架 {1}，但模型使用的是 {2}。",
+  "ExportWindow.InvalidPath": "导出路径为空或无效。"
 }

@@ -1,69 +1,31 @@
 ﻿using System.IO;
 using System.Windows;
-using CommonControls.BaseDialogs;
-using CommonControls.BaseDialogs.ErrorListDialog;
+using Shared.Core.DependencyInjection;
 using Shared.Core.ErrorHandling;
 using Shared.Core.ErrorHandling.Exceptions;
 using Shared.Core.Events;
-using Shared.Core.PackFiles;
 using Shared.Core.Services;
 using Shared.Core.ToolCreation;
-using Shared.Ui.BaseDialogs.PackFileTree;
-using Shared.Ui.BaseDialogs.StandardDialog.PackFile;
-using Shared.Ui.Common.Exceptions;
+using Shared.Ui.BaseDialogs.ErrorListDialog;
+using Shared.Ui.BaseDialogs.StandardDialog.ExceptionHandling;
 
 namespace Shared.Ui.BaseDialogs.StandardDialog
 {
-    public class StandardDialogs : IStandardDialogs
+    public class StandardDialogs : MessageDialogs, IStandardDialogs
     {
-        private readonly PackFileTreeViewFactory _packFileBrowserBuilder;
         private readonly IExceptionService _exceptionService;
         private readonly IScopeRepository _scopeRepository;
         private readonly IEventHub _eventHub;
         private readonly ScopeToken _scopeToken;
-        public StandardDialogs(PackFileTreeViewFactory packFileBrowserBuilder, IExceptionService exceptionService, IScopeRepository scopeRepository, IEventHub eventHub, ScopeToken scopeToken)
+        private readonly LocalizationManager _localizationManager;
+
+        public StandardDialogs(IExceptionService exceptionService, IScopeRepository scopeRepository, IEventHub eventHub, ScopeToken scopeToken, LocalizationManager localizationManager)
         {
-            _packFileBrowserBuilder = packFileBrowserBuilder;
             _exceptionService = exceptionService;
             _scopeRepository = scopeRepository;
             _eventHub = eventHub;
             _scopeToken = scopeToken;
-        }
-
-        public IWaitCursor ShowWaitCursor() => new AeWaitCursor();
-
-        public SaveDialogResult DisplaySaveDialog(IPackFileService pfs, List<string> extensions) => DisplaySaveDialog(pfs, extensions, "");
-
-        public SaveDialogResult DisplaySaveDialog(IPackFileService pfs, List<string> extensions, string initialPath)
-        {
-            using var browser = new SavePackFileWindow(pfs, _packFileBrowserBuilder);
-            browser.ViewModel.Filter.SetExtensions(extensions);
-            browser.CurrentFileName = initialPath.Replace('/', '\\');
-
-            if (browser.ShowDialog() == true)
-                return new SaveDialogResult(true, browser.SelectedFile, browser.FilePath);
-
-            return new SaveDialogResult(false, null, null);
-        }
-
-        public BrowseDialogResultFile DisplayBrowseDialog(List<string> extensions) => DisplayBrowseDialog(extensions, null);
-
-        public BrowseDialogResultFile DisplayBrowseDialog(List<string> extensions, Func<string, bool>? pathFilter)
-        {
-            using var browser = new PackFileBrowserWindow(_packFileBrowserBuilder, extensions, showCaFiles: true, showFoldersOnly: false, pathFilter);
-
-            var saveResult = browser.ShowDialog();
-            var output = new BrowseDialogResultFile(saveResult, browser.SelectedFile);
-            return output;
-        }
-
-        public BrowseDialogResultFolder DisplayBrowseFolderDialog()
-        {
-            using var browser = new PackFileBrowserWindow(_packFileBrowserBuilder, null, showCaFiles: false, showFoldersOnly: true);
-
-            var saveResult = browser.ShowDialog();
-            var output = new BrowseDialogResultFolder(saveResult, browser.SelectedFolder);
-            return output;
+            _localizationManager = localizationManager;
         }
 
         public SystemOpenFileDialogResult ShowSystemOpenFileDialog(bool multiselect = false, string filter = "All files|*.*")
@@ -114,7 +76,7 @@ namespace Shared.Ui.BaseDialogs.StandardDialog
             while (!isInputCorrect)
             {
                 isInputCorrect = true;
-                var window = new TextInputWindow("Create folder", dialogTextBoxValue, true);
+                var window = new TextInputWindow(_localizationManager.Get("Dialog.FolderName.Title"), dialogTextBoxValue, true);
 
                 if (window.ShowDialog() == false)
                     return string.Empty;
@@ -124,13 +86,13 @@ namespace Shared.Ui.BaseDialogs.StandardDialog
 
                 if (string.IsNullOrWhiteSpace(newFolderName))
                 {
-                    System.Windows.MessageBox.Show("Folder name can not be empty! Please Try Again.");
+                    ShowFolderNameError("Dialog.FolderName.Empty");
                     isInputCorrect = false;
                 }
 
                 if (isInputCorrect && normalizedExistingNames.Contains(newFolderName))
                 {
-                    System.Windows.MessageBox.Show($"Folder with name '{newFolderName}' already exists in this folder!\nPlease Try Again.");
+                    ShowFolderNameError("Dialog.FolderName.Exists", newFolderName);
                     isInputCorrect = false;
                 }
 
@@ -141,7 +103,7 @@ namespace Shared.Ui.BaseDialogs.StandardDialog
                     {
                         if (listOfInvalidChars.Contains(c))
                         {
-                            System.Windows.MessageBox.Show($"Folder name contains invalid character: {c}. \nPlease Try Again.");
+                            ShowFolderNameError("Dialog.FolderName.InvalidCharacter", c);
                             isInputCorrect = false;
                             break;
                         }
@@ -154,6 +116,9 @@ namespace Shared.Ui.BaseDialogs.StandardDialog
 
             return string.Empty;
         }
+
+        void ShowFolderNameError(string key, params object[] args) =>
+            ShowDialogBox(string.Format(_localizationManager.Get(key), args), _localizationManager.Get("Dialog.ErrorTitle"));
 
         public void ShowExceptionWindow(Exception e, string userInfo = "")
         {
@@ -180,62 +145,6 @@ namespace Shared.Ui.BaseDialogs.StandardDialog
             var result = window.ShowDialog();
 
             return new TextInputDialogResult(result!.Value, window.TextValue);
-        }
-
-        public void ShowDialogBox(string message, string title)
-        {
-            MessageBox.Show(message, title);
-        }
-
-        public ShowMessageBoxResult ShowYesNoBox(string message, string title)
-        {
-            var result = System.Windows.MessageBox.Show(message, title, MessageBoxButton.YesNo);
-            if (result == MessageBoxResult.Yes)
-                return ShowMessageBoxResult.OK;
-            return ShowMessageBoxResult.Cancel;
-        }
-
-        public int? ShowChoiceBox(string message, string title, IReadOnlyList<string> choices)
-        {
-            int? picked = null;
-            ChoiceWindow(message, title, choices, x => picked = x).ShowDialog();
-            return picked;
-        }
-
-        /// <summary>ShowChoiceBox's window, unshown: a button click reports its index and closes it.</summary>
-        public static Window ChoiceWindow(string message, string title, IReadOnlyList<string> choices, Action<int> picked)
-        {
-            var window = new Window
-            {
-                Title = title,
-                SizeToContent = SizeToContent.WidthAndHeight,
-                ResizeMode = ResizeMode.NoResize,
-                ShowInTaskbar = false,
-                Style = Application.Current?.TryFindResource("CustomWindowStyle") as Style,
-            };
-            if (Application.Current?.MainWindow is { IsVisible: true } owner)
-            {
-                window.Owner = owner;
-                window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            }
-            else
-            {
-                window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            }
-
-            var buttons = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
-            for (var i = 0; i < choices.Count; i++)
-            {
-                var index = i;
-                var button = new System.Windows.Controls.Button { Content = choices[i], Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), IsDefault = i == 0, IsCancel = i == choices.Count - 1 };
-                button.Click += (_, _) => { picked(index); window.Close(); };
-                buttons.Children.Add(button);
-            }
-            var content = new System.Windows.Controls.StackPanel { Margin = new Thickness(14) };
-            content.Children.Add(new System.Windows.Controls.TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 480 });
-            content.Children.Add(buttons);
-            window.Content = content;
-            return window;
         }
 
 

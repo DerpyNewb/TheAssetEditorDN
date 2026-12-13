@@ -1,32 +1,44 @@
-﻿using Editors.KitbasherEditor.ChildEditors.MeshFitter;
+﻿using GameWorld.Core.Services.SceneSaving.Material;
+using Editors.KitbasherEditor.Core.MenuSystem;
+using Editors.KitbasherEditor.Core.RootScene;
+using Editors.KitbasherEditor.ChildEditors.MeshFitter;
 using Editors.KitbasherEditor.ChildEditors.PhotoStudio;
+using Editors.KitbasherEditor.ChildEditors.PinTool.Presentation;
 using Editors.KitbasherEditor.ChildEditors.PinTool;
 using Editors.KitbasherEditor.ChildEditors.PinTool.Commands;
 using Editors.KitbasherEditor.ChildEditors.ReplaceTexturePaths;
 using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using Editors.KitbasherEditor.ChildEditors.ReRiggingTool;
+using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using Editors.KitbasherEditor.ChildEditors.SnapTool;
 using Editors.KitbasherEditor.ChildEditors.VertexDebugger;
 using Editors.KitbasherEditor.Commands;
+using Editors.KitbasherEditor.Core.Animation;
+using Editors.KitbasherEditor.Core.SceneExplorer;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Group;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.MainEditable;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Animation;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Geometry;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Weighted;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Skeleton;
+using Editors.KitbasherEditor.Core.SceneNodeEditor;
 using Editors.KitbasherEditor.Core;
 using Editors.KitbasherEditor.Core.MenuBarViews;
-using Editors.KitbasherEditor.EventHandlers;
+using Editors.KitbasherEditor.Events.Handlers;
+using Editors.KitbasherEditor.Interactions;
 using Editors.KitbasherEditor.Services;
+using Editors.KitbasherEditor.Services.SceneSaving;
+using Editors.KitbasherEditor.Services.SceneSaving.Geometry;
+using Editors.KitbasherEditor.Services.SceneSaving.Geometry.Strategies;
+using Editors.KitbasherEditor.Services.SceneSaving.Lod;
+using Editors.KitbasherEditor.Services.SceneSaving.Lod.Strategies;
+using Editors.KitbasherEditor.Services.SceneSaving.Material;
+using Editors.KitbasherEditor.Services.SceneSaving.Material.Strategies;
 using Editors.KitbasherEditor.UiCommands;
-using Editors.KitbasherEditor.ViewModels;
-using Editors.KitbasherEditor.ViewModels.PinTool;
-using Editors.KitbasherEditor.ViewModels.SaveDialog;
-using Editors.KitbasherEditor.ViewModels.SceneExplorer;
-using Editors.KitbasherEditor.ViewModels.SceneExplorer.Nodes;
-using Editors.KitbasherEditor.ViewModels.SceneExplorer.Nodes.MeshSubViews;
-using Editors.KitbasherEditor.ViewModels.SceneExplorer.Nodes.Rmv2;
-using Editors.KitbasherEditor.ViewModels.SceneNodeEditor;
 using KitbasherEditor.ViewModels.BmiEditor;
-using KitbasherEditor.ViewModels.MenuBarViews;
 using KitbasherEditor.Views.EditorViews;
-using KitbasherEditor.ViewModels.SaveDialog;
-using KitbasherEditor.ViewModels.SceneExplorerNodeViews;
-using KitbasherEditor.Views;
 using Microsoft.Extensions.DependencyInjection;
 using GameWorld.Core.Rendering.Geometry;
 using Shared.Core.DependencyInjection;
@@ -62,7 +74,6 @@ namespace Editors.KitbasherEditor
             // View models 
             serviceCollection.AddScoped<KitbasherView>();
             serviceCollection.AddScoped<KitbasherViewModel>();
-            serviceCollection.AddScoped<IEditorInterface, KitbasherViewModel>();
             serviceCollection.AddScoped<SceneExplorerViewModel>();
             serviceCollection.AddTransient<SceneExplorerContextMenuHandler>();
             serviceCollection.AddScoped<AnimationControllerViewModel>();
@@ -80,6 +91,49 @@ namespace Editors.KitbasherEditor
             serviceCollection.AddTransient<ConstructPrimitiveCommand>();
             serviceCollection.AddTransient<PrimitiveConstructor>();
             
+            // Mesh editing
+            serviceCollection.AddScoped<FaceEditor>();
+            serviceCollection.AddScoped<ObjectEditor>();
+            serviceCollection.AddScoped<ViewOnlySelectedService>();
+            serviceCollection.AddTransient<ConvertFacesToVertexSelectionCommand>();
+            serviceCollection.AddTransient<DuplicateFacesCommand>();
+            serviceCollection.AddTransient<DeleteFaceCommand>();
+            serviceCollection.AddTransient<DeleteObjectsCommand>();
+            serviceCollection.AddTransient<Commands.ReduceMeshCommand>();
+            serviceCollection.AddTransient<CombineMeshCommand>();
+            serviceCollection.AddTransient<CreateAnimatedMeshPoseCommand>();
+            serviceCollection.AddTransient<DivideObjectIntoSubmeshesCommand>();
+            serviceCollection.AddTransient<GrowMeshCommand>();
+            serviceCollection.AddTransient<Commands.DuplicateObjectCommand>();
+            serviceCollection.AddTransient<AddObjectsToGroupCommand>();
+            serviceCollection.AddTransient<UnGroupObjectsCommand>();
+            serviceCollection.AddTransient<GroupObjectsCommand>();
+
+            // Saving
+            serviceCollection.AddScoped<GeometrySaveSettings>();
+            serviceCollection.AddTransient<WsModelGeneratorService>();
+            serviceCollection.AddScoped<SaveService>();
+            serviceCollection.AddScoped<SaveValidatorService>();
+            serviceCollection.AddScoped<NodeToRmvSaveHelper>();
+
+            serviceCollection.AddScoped<GeometryStrategyProvider>();
+            serviceCollection.AddScoped<IGeometryStrategy, NoMeshStrategy>();
+            serviceCollection.AddScoped<IGeometryStrategy, Rmw6Strategy>();
+            serviceCollection.AddScoped<IGeometryStrategy, Rmw7Strategy>();
+            serviceCollection.AddScoped<IGeometryStrategy, Rmw8Strategy>();
+
+            serviceCollection.AddScoped<LodStrategyProvider>();
+            serviceCollection.AddScoped<ILodGenerationStrategy, MeshOptimizerLodGeneration>();
+            serviceCollection.AddScoped<ILodGenerationStrategy, AssetEditorLodGeneration>();
+            serviceCollection.AddScoped<ILodGenerationStrategy, Lod0ForAllLodGeneration>();
+            serviceCollection.AddScoped<ILodGenerationStrategy, NoLodGeneration>();
+
+            serviceCollection.AddScoped<MaterialStrategyProvider>();
+            serviceCollection.AddScoped<IMaterialStrategy, Warhammer3WsModelStrategy>();
+            serviceCollection.AddScoped<IMaterialStrategy, Warhammer2WsModelStrategy>();
+            serviceCollection.AddScoped<IMaterialStrategy, PharaohWsModelStrategy>();
+            serviceCollection.AddScoped<IMaterialStrategy, NoWsModelStrategy>();
+
             // Mesh fitter
             RegisterWindow<MeshFitterWindow>(serviceCollection);
             serviceCollection.AddTransient<MeshFitterViewModel>();
@@ -155,8 +209,11 @@ namespace Editors.KitbasherEditor
 
         public override void Register(IPluginRegistrar registrar)
         {
+            registrar.AddSettings<KitbashSettings>();
+
             registrar
                 .AddEditor<KitbasherViewModel, KitbasherView>(KitbashEditor, "Kitbash Tool")
+                .AddGameComponent<KitbashInteractionHost>()
                 .AddToToolsMenu(ToolsMenuSection.Top)
                 .AddExtension(".rigid_model_v2", EditorPriority.High)
                 .AddExtension(".variantmeshdefinition", EditorPriority.Default)

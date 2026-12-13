@@ -1,16 +1,17 @@
-﻿using GameWorld.Core.Components;
+﻿using Editors.KitbasherEditor;
+using GameWorld.Core.Components;
 using GameWorld.Core.Components.Gizmo;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Services;
-using KitbasherEditor.ViewModels.MenuBarViews;
+using Editors.KitbasherEditor.Core.MenuBarViews;
 using Microsoft.Xna.Framework;
 using Shared.Core.Commands;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
 using Test.KitbashEditor.LoadAndSave;
 using Test.TestingUtility.Shared;
-using static KitbasherEditor.ViewModels.MenuBarViews.TransformToolViewModel;
+using static Editors.KitbasherEditor.Core.MenuBarViews.TransformToolViewModel;
 
 namespace Test.KitbashEditor.Transform
 {
@@ -29,7 +30,7 @@ namespace Test.KitbashEditor.Transform
         [SetUp]
         public void OpenKarl()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(TestFiles.KarlPackFile, true);
             _runner.CommandFactory.Create<OpenEditorCommand>().Execute(_runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);

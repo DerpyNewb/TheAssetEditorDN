@@ -1,10 +1,11 @@
+using Shared.Core.Services;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Editors.TextureImportExport.Importing.Importers.PngToDds;
 using Editors.TextureImportExport.Misc;
+using Shared.Core.Games;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
-using Shared.Core.Settings;
 using Shared.GameFormats.RigidModel.Types;
 using Shared.Ui.Common.DataTemplates;
 
@@ -31,7 +32,7 @@ namespace Editors.TextureImportExport.Importing.Presentation.PngToDds
 
         public void Initialize(PackFile inputFile) => TextureType = GuessTextureType(Path.GetFileNameWithoutExtension(inputFile.Name));
 
-        public ImportResult Execute(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, GameTypeEnum gameType, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
+        public ImportResult Execute(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, Game gameType, IProgress<TaskProgress>? progress, CancellationToken cancellationToken)
         {
             try
             {

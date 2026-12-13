@@ -1,4 +1,6 @@
-using Editors.KitbasherEditor.ViewModels.SceneExplorer.Nodes;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Skeleton;
+using Editors.KitbasherEditor;
+using Shared.Core.Games;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.SceneNodes;
@@ -6,6 +8,7 @@ using GameWorld.Core.Rendering.Materials.Shaders;
 using GameWorld.Core.WpfWindow;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
+using Game = Shared.Core.Games.Game;
 using Microsoft.Xna.Framework.Graphics;
 using Shared.Core.Commands;
 using Shared.Core.Settings;
@@ -77,7 +80,7 @@ namespace Test.KitbashEditor.SceneNodeEditor
 
         static AssetEditorTestRunner OpenKarl(out MainEditableNode mainNode)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(TestFiles.KarlPackFile, true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);
@@ -87,7 +90,7 @@ namespace Test.KitbashEditor.SceneNodeEditor
 
         static AssetEditorTestRunner OpenRomeSkin(out MainEditableNode mainNode)
         {
-            var runner = new AssetEditorTestRunner(GameTypeEnum.Rome2);
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], Game.Rome2, forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadFolderPackFile(TestFiles.RomePackFileFolder);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(TestFiles.RomePack_MeshSkin);

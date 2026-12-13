@@ -1,3 +1,5 @@
+using Editors.KitbasherEditor.Core.RootScene;
+using Editors.KitbasherEditor;
 using Editors.KitbasherEditor.ChildEditors.ReRiggingTool;
 using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using Editors.KitbasherEditor.Core;
@@ -5,11 +7,11 @@ using Editors.KitbasherEditor.UiCommands;
 using GameWorld.Core.Components;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Services;
-using GameWorld.Core.Services.SceneSaving;
+using Editors.KitbasherEditor.Services.SceneSaving;
 using Shared.Core.Commands;
 using Shared.Core.Events;
 using Shared.GameFormats.RigidModel;
-using Shared.Ui.Editors.BoneMapping;
+using Editors.Shared.Core.Editors.BoneMapping;
 using Test.KitbashEditor.LoadAndSave;
 using Test.TestingUtility.Shared;
 
@@ -27,7 +29,7 @@ namespace Test.KitbashEditor.ReRigging
         [Test]
         public void Warhammer3_ReRigGeneralOntoKarl_AutoMapByName_EveryInfluenceKeepsItsBone()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var outputPack = runner.LoadPackFile(TestFiles.KarlPackFile, true);
 

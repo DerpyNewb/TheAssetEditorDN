@@ -1,19 +1,18 @@
-﻿using GameWorld.Core.Components.Rendering;
-using Microsoft.Xna.Framework;
+﻿using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace GameWorld.Core.Rendering.RenderItems
 {
     internal class FontRenderItem : IRenderItem
     {
-        private readonly RenderEngineComponent _renderEngineComponent;
+        private readonly ISpriteResources _sprites;
         private readonly string _text;
         private readonly Vector2 _position;
         private readonly Color _color;
 
-        public FontRenderItem(RenderEngineComponent resourceLibrary, string text, Vector2 position, Color color)
+        public FontRenderItem(ISpriteResources sprites, string text, Vector2 position, Color color)
         {
-            _renderEngineComponent = resourceLibrary;
+            _sprites = sprites;
             _text = text;
             _position = position;
             _color = color;
@@ -21,7 +20,8 @@ namespace GameWorld.Core.Rendering.RenderItems
 
         public void Draw(GraphicsDevice device, CommonShaderParameters parameters, RenderingTechnique renderingTechnique)
         {
-            _renderEngineComponent.CommonSpriteBatch.DrawString(_renderEngineComponent.DefaultFont, _text, _position, _color);
+            var font = _sprites.DefaultFont;
+            _sprites.CommonSpriteBatch.DrawString(font, font.GetSupportedText(_text), _position, _color);
         }
     }
 }

@@ -1,3 +1,4 @@
+using E2EVerification;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using Editors.KeyframeEditor;
@@ -28,7 +29,7 @@ namespace Test.E2EVerification
         [Test]
         public void Warhammer3_TheFirstFrame_DrawsWithNothingLoaded()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationKeyFrame_Editor);
 
@@ -40,7 +41,7 @@ namespace Test.E2EVerification
         [Test]
         public void Warhammer3_OpenFromToolsMenu_LoadAnimation_DuplicateAndUndoFrame()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
 
@@ -76,7 +77,7 @@ namespace Test.E2EVerification
         [Test]
         public void Warhammer3_InterpolationSliderDrag_UndoesInOneStep()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationKeyFrame_Editor);
@@ -106,7 +107,7 @@ namespace Test.E2EVerification
         [Test]
         public void Warhammer3_InverseKinematics_PutsTheHandWhereTheSamplerDrawsIt()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationKeyFrame_Editor);
@@ -131,7 +132,7 @@ namespace Test.E2EVerification
         [Test]
         public void Warhammer3_InterpolateAcrossFrames_SetsEachFrameBetweenByHowFarAlong_AndUndoesInOneStep()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationKeyFrame_Editor);
@@ -164,7 +165,7 @@ namespace Test.E2EVerification
         [Test]
         public void Warhammer3_MountAnimationChange_LeavesRiderEditStateAlone()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
 
@@ -195,7 +196,7 @@ namespace Test.E2EVerification
         [TestCase(0f, 3, 0.1f)]
         public void Warhammer3_OneFrameClip_SavesAsAPose(float playTime, int expectedFrameCount, float expectedTime)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationKeyFrame_Editor);
@@ -245,7 +246,7 @@ namespace Test.E2EVerification
         internal static (AnimationKeyframeEditorViewModel Editor, GameWorld.Core.Components.Selection.BoneSelectionState State) OpenPosing(
             out AssetEditorTestRunner runner, JointLimitStore? store = null, Action<AnimationKeyframeEditorViewModel>? beforeMesh = null)
         {
-            runner = new AssetEditorTestRunner(testServices: store == null ? null : services => services.AddScoped(_ => store));
+            runner = new AssetEditorTestRunner([new KeyframeEditorPlugin()], forceValidateServiceScopes: false, configureServices: store == null ? null : services => services.AddScoped(_ => store));
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationKeyFrame_Editor);
@@ -267,7 +268,7 @@ namespace Test.E2EVerification
         [TestCase("cinderbreath.pack", @"variantmeshes\variantmeshdefinitions\chd_bale_taurus_cinderbreath.variantmeshdefinition")]
         public void Select_PicksBones_OnAnyModel(string pack, string mesh)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile(pack), true);
             var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.AnimationKeyFrame_Editor);
@@ -292,7 +293,7 @@ namespace Test.E2EVerification
             var mouse = Moq.Mock.Get(Service<GameWorld.Core.Components.Input.IMouseComponent>());
             mouse.Setup(x => x.IsMouseOwner(Moq.It.IsAny<Microsoft.Xna.Framework.IGameComponent>())).Returns(true);
             mouse.SetupProperty(x => x.MouseOwner);
-            var device = Service<GameWorld.Core.Utility.IDeviceResolver>().Device;
+            var device = Service<GameWorld.Core.Rendering.IDeviceResolver>().Device;
             var oldViewport = device.Viewport;
             try
             {
@@ -319,11 +320,11 @@ namespace Test.E2EVerification
                 void Click(Vector2 at, bool shift = false)
                 {
                     mouse.Setup(x => x.Position()).Returns(at);
-                    mouse.Setup(x => x.IsMouseButtonReleased(GameWorld.Core.Components.Input.MouseButton.Left)).Returns(true);
+                    mouse.Setup(x => x.IsMouseButtonReleased(GameWorld.Core.WpfWindow.Input.MouseButton.Left)).Returns(true);
                     var keyboard = Moq.Mock.Get(Service<GameWorld.Core.Components.Input.IKeyboardComponent>());
                     keyboard.Setup(x => x.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.LeftShift)).Returns(shift);
                     Service<GameWorld.Core.Components.Selection.SelectionComponent>().Update(new GameTime());
-                    mouse.Setup(x => x.IsMouseButtonReleased(GameWorld.Core.Components.Input.MouseButton.Left)).Returns(false);
+                    mouse.Setup(x => x.IsMouseButtonReleased(GameWorld.Core.WpfWindow.Input.MouseButton.Left)).Returns(false);
                 }
                 GameWorld.Core.Components.Selection.BoneSelectionState? Bones() => editor.SelectionManager.GetState<GameWorld.Core.Components.Selection.BoneSelectionState>();
 
@@ -342,9 +343,9 @@ namespace Test.E2EVerification
                 void Drag(Vector2 from, Vector2 to)
                 {
                     mouse.Setup(x => x.Position()).Returns(from);
-                    mouse.Setup(x => x.IsMouseButtonPressed(GameWorld.Core.Components.Input.MouseButton.Left)).Returns(true);
+                    mouse.Setup(x => x.IsMouseButtonPressed(GameWorld.Core.WpfWindow.Input.MouseButton.Left)).Returns(true);
                     Service<GameWorld.Core.Components.Selection.SelectionComponent>().Update(new GameTime());
-                    mouse.Setup(x => x.IsMouseButtonPressed(GameWorld.Core.Components.Input.MouseButton.Left)).Returns(false);
+                    mouse.Setup(x => x.IsMouseButtonPressed(GameWorld.Core.WpfWindow.Input.MouseButton.Left)).Returns(false);
                     Click(to);
                 }
                 // Beside a joint, so the little box holds none, but a still click where the button came up picks a bone.

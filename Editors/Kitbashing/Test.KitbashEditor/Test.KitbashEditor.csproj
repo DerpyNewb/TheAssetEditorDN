@@ -24,6 +24,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\KitbasherEditor\Editors.KitbasherEditor.csproj" />
+    <!-- CachedTabControlAutomationTests drives the app's own tab control. -->
+    <ProjectReference Include="..\..\..\AssetEditor\AssetEditor.csproj" />
     <ProjectReference Include="..\..\..\Testing\Shared\Test.TestingUtility.csproj" />
   </ItemGroup>
 

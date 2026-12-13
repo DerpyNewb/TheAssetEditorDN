@@ -1,13 +1,14 @@
 ﻿using System.Text;
 using System.Text.Json;
 using System.Windows;
+using Shared.Core.DependencyInjection;
 using Shared.Core.ErrorHandling.Exceptions;
 using Shared.Core.Events;
-using Shared.Core.Events.Global;
 using Shared.Core.Services;
 using Shared.Core.ToolCreation;
+using Shared.Ui.Common;
 
-namespace Shared.Ui.Common.Exceptions
+namespace Shared.Ui.BaseDialogs.StandardDialog.ExceptionHandling
 {
     public partial class CustomExceptionWindow : Window
     {
@@ -20,6 +21,11 @@ namespace Shared.Ui.Common.Exceptions
         public CustomExceptionWindow(ExceptionInformation extendedExceptionInformation, IStandardDialogs standardDialogs, IEventHub eventHub, ScopeToken scopeToken, IScopeRepository scopeRepository)
         {
             InitializeComponent();
+
+            // An error outside the editors, such as in the main window, has no editor to close
+            if (scopeRepository.GetEditorFromToken(scopeToken) == null)
+                ForceCloseButton.Visibility = Visibility.Collapsed;
+
             _extendedExceptionInformation = extendedExceptionInformation;
             _standardDialogs = standardDialogs;
             _eventHub = eventHub;
@@ -33,6 +39,11 @@ namespace Shared.Ui.Common.Exceptions
                 ErrorTextHandle.Text += "Information:\n";
                 ErrorTextHandle.Text += extendedExceptionInformation.UserMessage + "\n\n";
             }
+
+            // A plugin that doesn't come with AssetEditor in the stack trace is the first thing to report, and to whom
+            var folderPluginsInTrace = extendedExceptionInformation.PluginsInStackTrace.Where(x => x.IsBuiltIn == false).ToList();
+            if (folderPluginsInTrace.Count != 0)
+                ErrorTextHandle.Text += $"In plugin: {string.Join(", ", folderPluginsInTrace.Select(x => $"{x.Name} {x.Version}"))}\n\n";
 
             ErrorTextHandle.Text += string.Join("\n", allMessages);
 
@@ -56,6 +67,21 @@ namespace Shared.Ui.Common.Exceptions
             extraInfo.AppendLine("Packed Files:");
             foreach (var item in extendedExceptionInformation.ActivePackFiles)
                 extraInfo.AppendLine($"\t'{item.Name}' @ '{item.SystemPath}' IsCa:{item.IsCa} IsMain:{item.IsMainEditable}");
+
+            if (extendedExceptionInformation.PluginsInStackTrace.Count != 0)
+            {
+                extraInfo.AppendLine("Plugins in the stack trace:");
+                foreach (var plugin in extendedExceptionInformation.PluginsInStackTrace)
+                    extraInfo.AppendLine($"\t{plugin}");
+            }
+            if (extendedExceptionInformation.CurrentEditorPlugin != null)
+                extraInfo.AppendLine($"Current editor's plugin: {extendedExceptionInformation.CurrentEditorPlugin}");
+            if (extendedExceptionInformation.FolderPlugins.Count != 0)
+            {
+                extraInfo.AppendLine("Plugins not from AssetEditor:");
+                foreach (var plugin in extendedExceptionInformation.FolderPlugins)
+                    extraInfo.AppendLine($"\t{plugin}");
+            }
 
             extraInfo.AppendLine($"Runtime: {extendedExceptionInformation.RunTimeInSeconds}");
             extraInfo.AppendLine($"OSVersion: {extendedExceptionInformation.OSVersion}");
@@ -86,7 +112,7 @@ namespace Shared.Ui.Common.Exceptions
             };
             var text = JsonSerializer.Serialize(_extendedExceptionInformation, options);
             Clipboard.SetText(text);
-            MessageBox.Show("Error message copied to clipboard!");
+            MessageBox.Show(LocExtension.GetText("Dialog.Exception.Copied"), LocExtension.GetText("Dialog.Exception.Title"));
         }
 
         private void CloseButtonPressed(object sender, RoutedEventArgs e) => Close();

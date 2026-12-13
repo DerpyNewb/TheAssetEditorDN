@@ -1,7 +1,6 @@
 ﻿using Microsoft.Xna.Framework;
 using Shared.ByteParsing;
 using Shared.GameFormats.RigidModel.Transforms;
-using Half = SharpDX.Half;
 namespace Shared.GameFormats.RigidModel.Vertex
 {
     public static class VertexLoadHelper
@@ -13,38 +12,38 @@ namespace Shared.GameFormats.RigidModel.Vertex
             ByteParsers.Float16.TryDecodeValue(data, 4, out var z, out _, out _);
             ByteParsers.Float16.TryDecodeValue(data, 6, out var w, out _, out _);
 
-            if (w != 0.0f)
+            if ((float)w != 0.0f)
             {
-                x *= w;
-                y *= w;
-                z *= w;
-                w = 0;
+                x = HalfConversion.FromFloat((float)x * (float)w);
+                y = HalfConversion.FromFloat((float)y * (float)w);
+                z = HalfConversion.FromFloat((float)z * (float)w);
+                w = Half.Zero;
             }
 
             return new RmvVector4()
             {
-                X = x,
-                Y = y,
-                Z = z,
-                W = w
+                X = (float)x,
+                Y = (float)y,
+                Z = (float)z,
+                W = (float)w
             };
         }
 
         static public Vector4 CreatVector4HalfFloat2(Half x, Half y, Half z, Half w)
         {
-            if (w != 0.0f)
+            if ((float)w != 0.0f)
             {
-                x *= w;
-                y *= w;
-                z *= w;
-                w = 0;
+                x = HalfConversion.FromFloat((float)x * (float)w);
+                y = HalfConversion.FromFloat((float)y * (float)w);
+                z = HalfConversion.FromFloat((float)z * (float)w);
+                w = Half.Zero;
             }
 
             return new Vector4()
             {
-                X = x,
-                Y = y,
-                Z = z,
+                X = (float)x,
+                Y = (float)y,
+                Z = (float)z,
                 W = 1
             };
         }
@@ -123,8 +122,8 @@ namespace Shared.GameFormats.RigidModel.Vertex
             ByteParsers.Float16.TryDecodeValue(data, 2, out var y, out _, out _);
             return new RmvVector2()
             {
-                X = x,
-                Y = y
+                X = (float)x,
+                Y = (float)y
             };
         }
 
@@ -172,10 +171,10 @@ namespace Shared.GameFormats.RigidModel.Vertex
                 // Convert normalized values to half-float            
                 var halfVertexNormalized = new MyHalfVector4()
                 {
-                    X = (Half)normalizedVertex.X,
-                    Y = (Half)normalizedVertex.Y,
-                    Z = (Half)normalizedVertex.Z,
-                    W = (Half)testW
+                    X = HalfConversion.FromFloat(normalizedVertex.X),
+                    Y = HalfConversion.FromFloat(normalizedVertex.Y),
+                    Z = HalfConversion.FromFloat(normalizedVertex.Z),
+                    W = HalfConversion.FromFloat(testW)
                 };   
 
                 // Recover the original values by multiplying by w
@@ -215,10 +214,10 @@ namespace Shared.GameFormats.RigidModel.Vertex
 
             // Convert normalized values and W to half-float
             var outHalfVertex = new MyHalfVector4();
-            outHalfVertex.X = (Half)normalizedFinal.X;
-            outHalfVertex.Y = (Half)normalizedFinal.Y;
-            outHalfVertex.Z = (Half)normalizedFinal.Z;
-            outHalfVertex.W = (Half)bestValueForW;
+            outHalfVertex.X = HalfConversion.FromFloat(normalizedFinal.X);
+            outHalfVertex.Y = HalfConversion.FromFloat(normalizedFinal.Y);
+            outHalfVertex.Z = HalfConversion.FromFloat(normalizedFinal.Z);
+            outHalfVertex.W = HalfConversion.FromFloat(bestValueForW);
 
             return (outHalfVertex.X, outHalfVertex.Y, outHalfVertex.Z, outHalfVertex.W);
         }
@@ -247,7 +246,7 @@ namespace Shared.GameFormats.RigidModel.Vertex
         }
 
         static public byte[] CreateHalfBytes(HalfVector4 v) =>
-            [.. BitConverter.GetBytes(v.X.RawValue), .. BitConverter.GetBytes(v.Y.RawValue), .. BitConverter.GetBytes(v.Z.RawValue), .. BitConverter.GetBytes(v.W.RawValue)];
+            [.. BitConverter.GetBytes(v.X), .. BitConverter.GetBytes(v.Y), .. BitConverter.GetBytes(v.Z), .. BitConverter.GetBytes(v.W)];
 
         static public HalfVector4 CreatePositionVector4ExtraPrecision_v2(Microsoft.Xna.Framework.Vector4 vector)
         {
@@ -273,12 +272,12 @@ namespace Shared.GameFormats.RigidModel.Vertex
 
             var half = new HalfVector4()
             {
-                X = new Half(position.X),
-                Y = new Half(position.Y),
-                Z = new Half(position.Z),
-                W = new Half(isSkinned ? 0 : 1),
+                X = HalfConversion.FromFloat(position.X),
+                Y = HalfConversion.FromFloat(position.Y),
+                Z = HalfConversion.FromFloat(position.Z),
+                W = HalfConversion.FromFloat(isSkinned ? 0 : 1),
             };
-            if (!float.IsFinite(half.X) || !float.IsFinite(half.Y) || !float.IsFinite(half.Z))
+            if (!Half.IsFinite(half.X) || !Half.IsFinite(half.Y) || !Half.IsFinite(half.Z))
                 throw new Exception($"Position {position} is outside what a version {rmvVersion} model can hold");
             return half;
         }
@@ -297,7 +296,7 @@ namespace Shared.GameFormats.RigidModel.Vertex
         static public byte[] CreatePositionVector2(Microsoft.Xna.Framework.Vector2 vector)
         {
             var output = new byte[4];
-            ushort[] halfs = { new Half(vector.X).RawValue, new Half(vector.Y).RawValue };
+            ushort[] halfs = { HalfConversion.ToBits(vector.X), HalfConversion.ToBits(vector.Y) };
             for (var i = 0; i < 2; i++)
             {
                 var bytes = BitConverter.GetBytes(halfs[i]);

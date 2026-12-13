@@ -1,3 +1,4 @@
+using GameWorld.Core.Rendering;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -39,7 +40,7 @@ namespace Test.KitbashEditor.ReplaceTexturePaths
         public void SetUp()
         {
             _hub = new Hub();
-            _commands = new CommandManager(_hub, MockScopedLogger.Create());
+            _commands = new CommandManager(_hub, MockScopedLogger.Create(), Mock.Of<IStandardDialogs>());
             _packFileService = new Mock<IPackFileService>();
             _packFileService.Setup(x => x.FindFile(It.IsAny<string>(), It.IsAny<IPackFileContainer?>())).Returns(PackFile.CreateFromASCII("t.dds", ""));
             _dialogs = new Mock<IStandardDialogs>();
@@ -229,7 +230,7 @@ namespace Test.KitbashEditor.ReplaceTexturePaths
                 window.Close();
             }
 
-            var english = new LocalizationManager([new LanguageResources("kitbash", typeof(Editors.KitbasherEditor.KitbasherPlugin).Assembly)]);
+            var english = new LocalizationManager([new LanguageResources("kitbash", typeof(Editors.KitbasherEditor.KitbasherPlugin).Assembly)], null);
             english.LoadLanguage("en");
             var keys = new[] { "Menu", "Title", "Find", "ReplaceWith", "MatchCase", "OnlySelected", "OnlySelectedTooltip", "ChangeCount", "Replace", "Cancel" };
             Assert.That(keys.Where(x => english.Get("KitbashTool.ReplaceTexturePaths." + x) == "KitbashTool.ReplaceTexturePaths." + x), Is.Empty);

@@ -1,6 +1,7 @@
-using GameWorld.Core.Services.SceneSaving;
-using GameWorld.Core.Services.SceneSaving.Lod;
-using KitbasherEditor.ViewModels.SaveDialog;
+using Editors.KitbasherEditor;
+using Editors.KitbasherEditor.Services.SceneSaving;
+using Editors.KitbasherEditor.Services.SceneSaving.Lod;
+using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using Shared.Core.Commands;
 using Test.KitbashEditor.LoadAndSave;
 using Test.TestingUtility.Shared;
@@ -13,7 +14,7 @@ namespace Test.KitbashEditor.SaveDialog
         [Test]
         public void TheSaveDialogsChoices_AreOfferedByTheNextEditor()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(TestFiles.KarlPackFile, true);
             var karl = runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!;

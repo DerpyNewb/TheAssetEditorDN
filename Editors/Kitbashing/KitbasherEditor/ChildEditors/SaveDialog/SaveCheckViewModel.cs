@@ -1,3 +1,5 @@
+using GameWorld.Core.Rendering.Geometry;
+using Editors.KitbasherEditor.Services.SceneSaving;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -7,7 +9,7 @@ using Editors.KitbasherEditor.ChildEditors.ReplaceTexturePaths;
 using GameWorld.Core.Commands.Object;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Services;
-using GameWorld.Core.Services.SceneSaving;
+using Editors.KitbasherEditor.Services.SceneSaving;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
 using Shared.Core.Services;

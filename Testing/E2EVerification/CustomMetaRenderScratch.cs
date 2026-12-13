@@ -1,3 +1,4 @@
+using E2EVerification;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -5,6 +6,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Moq;
 using Shared.Core.Commands;
+using Shared.Core.PackFiles;
 using Shared.Core.Services;
 using Shared.Core.ToolCreation;
 using Shared.Ui.BaseDialogs.StandardDialog;
@@ -73,7 +75,7 @@ namespace Test.E2EVerification
         [Test, Apartment(ApartmentState.STA), Explicit]
         public void RenderRetargetSave()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var outDir = Setup(runner);
             var settings = new Editors.AnimatioReTarget.Editor.Saving.SaveSettings
             {
@@ -82,7 +84,7 @@ namespace Test.E2EVerification
                 ScaledSkeletonName = "humanoid01e_s15",
             };
             var loc = (LocalizationManager)runner.ServiceProvider.GetService(typeof(LocalizationManager))!;
-            var styled = new Editors.AnimatioReTarget.Editor.Saving.SaveWindow(settings, new Mock<IStandardDialogs>().Object, loc);
+            var styled = new Editors.AnimatioReTarget.Editor.Saving.SaveWindow(settings, new Mock<IStandardDialogs>().Object, new Mock<IPackFileDialogs>().Object, loc, new Mock<ILongRunningTaskRunner>().Object);
             var content = styled.Content;
             styled.Content = null;
             var window = Offscreen(content, 800, 250);
@@ -98,7 +100,7 @@ namespace Test.E2EVerification
         [Test, Apartment(ApartmentState.STA), Explicit]
         public void RenderSkeletonPanel()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var outDir = Setup(runner);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
@@ -116,7 +118,7 @@ namespace Test.E2EVerification
         [Test, Apartment(ApartmentState.STA), Explicit]
         public void Render()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var outDir = Setup(runner);
 
             runner.CreateCaContainer();

@@ -48,7 +48,6 @@ namespace Shared.EmbeddedResources
         [AllowNull]public static BitmapImage ReduceMeshIcon { get; private set; } 
 
         [AllowNull]public static BitmapImage CreateLodIcon { get; private set; } 
-        [AllowNull]public static BitmapImage BmiToolIcon { get; private set; } 
         [AllowNull]public static BitmapImage SkeletonReshaperIcon { get; private set; } 
         [AllowNull] public static BitmapImage ReRiggingIcon { get; private set; } 
 
@@ -75,6 +74,7 @@ namespace Shared.EmbeddedResources
         [AllowNull] public static BitmapImage SnapIcon { get; private set; }
         [AllowNull] public static BitmapImage CheckModelIcon { get; private set; }
         [AllowNull] public static BitmapImage PickBoneIcon { get; private set; }
+        [AllowNull] public static BitmapImage BmiToolIcon { get; private set; }
 
         public static void Load()
         {
@@ -117,7 +117,6 @@ namespace Shared.EmbeddedResources
             ReduceMeshIcon = BitmapToImageSource(@"Kitbasher.icons8-compress-64.png");
 
             CreateLodIcon = BitmapToImageSource(@"Kitbasher.CreateLod.png");
-            BmiToolIcon = BitmapToImageSource(@"Kitbasher.icons8-bmi-48.png");
             SkeletonReshaperIcon = BitmapToImageSource(@"Kitbasher.icons8-body-48.png");
             ReRiggingIcon = BitmapToImageSource(@"icons8-animated-skeleton-50.png");
 
@@ -138,6 +137,7 @@ namespace Shared.EmbeddedResources
             SnapIcon = BitmapToImageSource(@"Kitbasher.SnapVertex.png");
             CheckModelIcon = BitmapToImageSource(@"Kitbasher.Validate.png");
             PickBoneIcon = BitmapToImageSource(@"Kitbasher.PickBone.png");
+            BmiToolIcon = BitmapToImageSource(@"Kitbasher.icons8-bmi-48.png");
 
             InformationIcon = BitmapToImageSource(SystemIcons.Information);
             IgnoredFileIcon = BitmapToImageSource(SystemIcons.Error);

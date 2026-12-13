@@ -3,9 +3,9 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using Shared.Ui.Editors.BoneMapping;
+using Editors.Shared.Core.Editors.BoneMapping;
 
-namespace CommonControls.Editors.BoneMapping.View
+namespace Editors.Shared.Core.Editors.BoneMapping.View
 {
     /// <summary>
     /// Interaction logic for BoneMappingView.xaml

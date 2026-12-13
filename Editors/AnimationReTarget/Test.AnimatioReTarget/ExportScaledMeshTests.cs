@@ -1,3 +1,4 @@
+using Editors.AnimatioReTarget;
 using System.Globalization;
 using Editors.AnimatioReTarget.Editor;
 using Editors.AnimatioReTarget.Editor.Saving;
@@ -31,7 +32,7 @@ namespace Test.AnimatioReTarget
 
         static (AssetEditorTestRunner, AnimationRetargetEditor, List<string> Messages) Open(bool withTarget = true, string target = Wsmodel)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new AnimationRetargetPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             var messages = new List<string>();
@@ -166,7 +167,7 @@ namespace Test.AnimatioReTarget
         [Test]
         public void ScaleModel_MovesThePivot()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new AnimationRetargetPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();   // without one, LoadPackFile never returns
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"));
             var file = ModelFactory.Create().Load(runner.PackFileService.FindFile(Model)!.DataSource.ReadData());

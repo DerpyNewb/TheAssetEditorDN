@@ -1,3 +1,5 @@
+using Shared.Core.Games;
+using Game = Shared.Core.Games.Game;
 using GameWorld.Core.Animation;
 using Microsoft.Xna.Framework;
 using Shared.GameFormats.Animation;
@@ -34,7 +36,7 @@ namespace Editors.Shared.Core.Services.RiderBake
 
             foreach (var row in table.AnimationTableEntries)
             {
-                var slot = AnimationSlotTypeHelperWh3.GetInstance().TryGetFromId((int)row.AnimationId)?.Value ?? $"slot {row.AnimationId}";
+                var slot = AnimationSlots.For(Game.Warhammer3).TryGetFromId((int)row.AnimationId)?.Value ?? $"slot {row.AnimationId}";
                 if (!slot.StartsWith("RIDER_", StringComparison.Ordinal))
                     continue;
                 if (RiderBaker.IsCopyOnly(slot))
@@ -86,7 +88,7 @@ namespace Editors.Shared.Core.Services.RiderBake
         // The first animation of a slot, by its 9.0 name; null when the table has no such slot or the slot names no file.
         public static string? FirstAnim(AnimationBinWh3 table, string slot)
         {
-            var id = AnimationSlotTypeHelperWh3.GetfromValue(slot)?.Id;
+            var id = AnimationSlots.For(Game.Warhammer3).GetfromValue(slot)?.Id;
             var file = table.AnimationTableEntries.FirstOrDefault(x => x.AnimationId == id)?.AnimationRefs.FirstOrDefault()?.AnimationFile;
             return string.IsNullOrWhiteSpace(file) ? null : file;
         }

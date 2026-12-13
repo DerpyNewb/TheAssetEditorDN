@@ -1,3 +1,4 @@
+using E2EVerification;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -22,7 +23,7 @@ namespace Test.E2EVerification
         [Test]
         public void CtrlS_SavesTheOpenEditor_AndARebindMovesIt()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var output = runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true)!;
             // The meta is Throt's, not the editable pack's, so the save asks before overriding it; this answers Override.
@@ -50,7 +51,7 @@ namespace Test.E2EVerification
         [Test]
         public void CtrlS_DoesNothing_WithoutAnEditorThatSaves()
         {
-            var main = new AssetEditorTestRunner().ServiceProvider.GetRequiredService<MainViewModel>();
+            var main = new AppTestRunner(forceValidateServiceScopes: false).ServiceProvider.GetRequiredService<MainViewModel>();
             var viewer = new Mock<IEditorInterface>().Object;
             var manager = new Mock<IEditorManager>();
             manager.Setup(x => x.GetAllEditors()).Returns([viewer]);

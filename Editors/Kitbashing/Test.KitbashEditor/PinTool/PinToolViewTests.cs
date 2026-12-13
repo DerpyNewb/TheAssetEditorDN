@@ -1,10 +1,11 @@
+using Editors.KitbasherEditor;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Editors.KitbasherEditor.ChildEditors.PinTool;
-using Editors.KitbasherEditor.ViewModels.PinTool;
+using Editors.KitbasherEditor.ChildEditors.PinTool.Presentation;
 using Shared.Core.Commands;
 using Test.KitbashEditor.LoadAndSave;
 using Test.TestingUtility.Shared;
@@ -22,7 +23,7 @@ namespace Test.KitbashEditor.PinTool
         [SetUp]
         public void OpenKarl()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(TestFiles.KarlPackFile, true);
             _runner.CommandFactory.Create<OpenEditorCommand>().Execute(_runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);

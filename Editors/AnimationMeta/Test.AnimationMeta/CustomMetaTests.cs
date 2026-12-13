@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using Editors.AnimationMeta.MetaEditor;
 using Editors.AnimationMeta.Presentation;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +33,7 @@ namespace Test.AnimationMeta
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _output = _runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true)!;
             _throt = _runner.PackFileService.GetAllPackfileContainers().Single(x => x.Name.Contains("Throt"));
@@ -81,7 +84,7 @@ namespace Test.AnimationMeta
             Open(vanilla: true);
             Answer(0);
             string? start = null;
-            _runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
+            _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Callback<IPackFileService, List<string>, string>((_, _, path) => start = path)
                 .Returns(new SaveDialogResult(true, null, @"Animations\Battle\Humanoid17\Throt_Whip_Catcher\Attacks\Derpy_HU17_Whip_Catcher_Attack_05"));
             _editor.SaveActionCommand.Execute(null);
@@ -98,7 +101,7 @@ namespace Test.AnimationMeta
         {
             Open(vanilla: true);
             Answer(0);
-            _runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
+            _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Returns(new SaveDialogResult(false, null, null));
             _editor.SaveActionCommand.Execute(null);
 

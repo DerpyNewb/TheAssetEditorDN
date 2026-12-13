@@ -1,3 +1,4 @@
+using Editors.AnimationMeta;
 using Editors.Ipc;
 using Microsoft.Extensions.DependencyInjection;
 using Test.TestingUtility.Shared;
@@ -17,7 +18,7 @@ namespace Test.Ipc
         [SetUp]
         public void Load()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new IpcPlugin(), new MetaEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true);
             _handler = runner.ServiceProvider.GetRequiredService<IIpcRequestHandler>();

@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using E2EVerification;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -103,7 +104,7 @@ namespace Test.E2EVerification
         [Test]
         public void ACapturedKey_TakesEffectOnceSaved()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
             var loc = runner.ServiceProvider.GetRequiredService<LocalizationManager>();
             loc.LoadLanguage("en");
             var hotkeys = runner.ServiceProvider.GetRequiredService<HotkeyService>();
@@ -122,7 +123,7 @@ namespace Test.E2EVerification
         [Test]
         public void EveryHotkeyTheWindowLists_IsNamedInEveryLanguage()
         {
-            var keys = new AssetEditorTestRunner().ServiceProvider.GetRequiredService<HotkeyService>().Definitions
+            var keys = new AppTestRunner(forceValidateServiceScopes: false).ServiceProvider.GetRequiredService<HotkeyService>().Definitions
                 .SelectMany(x => new[] { x.Group, x.Name }).Append("SettingsWindow.HotkeyClash").Distinct().ToList();
 
             Assert.That(keys, Has.Count.EqualTo(27), "19 for Kitbash, three for the animation editors, Save, their three groups and the warning");

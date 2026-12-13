@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Diagnostics;
 using Shared.Core.PackFiles.Models.Containers;
 using Shared.Core.PackFiles.Utility;
@@ -30,8 +31,8 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
 
             try
             {
-                using var memory = CachedPackFileContainer.CreateFromFileList("Cost", files, useInMemoryDb: true, systemFilePath: @"c:\game\data", sourcePackFilePath: @"c:\game\data\pack1.pack");
-                using var file = CachedPackFileContainer.CreateFromFileList("Cost", files, useInMemoryDb: false, dbFilePath: dbPath, systemFilePath: @"c:\game\data", sourcePackFilePath: @"c:\game\data\pack1.pack");
+                using var memory = CachedPackFileContainer.CreateFromFileList("Cost", files, useInMemoryDb: true, game: Game.Warhammer3, systemFilePath: @"c:\game\data", sourcePackFilePath: @"c:\game\data\pack1.pack");
+                using var file = CachedPackFileContainer.CreateFromFileList("Cost", files, useInMemoryDb: false, game: Game.Warhammer3, dbFilePath: dbPath, systemFilePath: @"c:\game\data", sourcePackFilePath: @"c:\game\data\pack1.pack");
                 var inMemory = Each(memory);
                 var inFile = Each(file);
                 Assert.That(inFile, Is.LessThan(inMemory * 5 + 0.05), $"in the file: {inFile:0.000} ms a lookup, in memory: {inMemory:0.000} ms");

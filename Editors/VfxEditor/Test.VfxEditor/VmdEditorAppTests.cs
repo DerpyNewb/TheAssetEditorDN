@@ -14,7 +14,7 @@ using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.Core.ToolCreation;
 using Editors.Shared.Core.Editors.VariantMeshDefinition;
-using Shared.Ui.Editors.TextEditor;
+using Editors.Shared.Core.Editors.TextEditor;
 using Test.TestingUtility.Shared;
 
 namespace Test.VfxEditor
@@ -27,7 +27,7 @@ namespace Test.VfxEditor
 
         internal static (AssetEditorTestRunner Runner, VmdEditorViewModel Editor) Open(string text)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin(), new KitbasherPlugin(), new SuperViewPlugin()], forceValidateServiceScopes: false);
             var source = runner.CreateEmptyPackFile("source", false);
             runner.PackFileService.AddFilesToPack(source, [new NewPackFileEntry(Folder, PackFile.CreateFromBytes("unit.variantmeshdefinition", Encoding.UTF8.GetBytes(text)))]);
             runner.CreateOutputPack();
@@ -40,7 +40,7 @@ namespace Test.VfxEditor
         [Test]
         public void The_editor_database_offers_the_grid_for_a_variant_mesh()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin(), new KitbasherPlugin(), new SuperViewPlugin()], forceValidateServiceScopes: false);
             var database = (IEditorDatabase)runner.ServiceProvider.GetService(typeof(IEditorDatabase))!;
             var info = database.GetEditorInfos().Single(x => x.Id == VfxEditorPlugin.VariantMeshEditor);
             Assert.That(info.Extensions.Select(x => (x.Extension, x.Priority)), Is.EqualTo(new[] { (".variantmeshdefinition", EditorPriority.High + 1) }));
@@ -51,7 +51,7 @@ namespace Test.VfxEditor
         [Test]
         public void The_chooser_offers_the_grid_first()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin(), new KitbasherPlugin(), new SuperViewPlugin()], forceValidateServiceScopes: false);
             var registered = ((IEditorDatabase)runner.ServiceProvider.GetService(typeof(IEditorDatabase))!).GetEditorInfos();
             List<EditorId>? offered = null;
             var chooser = new Mock<IToolSelectorUiProvider>();
@@ -260,7 +260,7 @@ namespace Test.VfxEditor
         public void Browse_writes_a_cell_still_being_edited_first_as_its_own_step()
         {
             var (runner, editor) = Open(VmdFixtures.Unit);
-            runner.Dialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>()))
+            runner.PackFileDialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>()))
                 .Returns(new BrowseDialogResultFile(true, runner.PackFileService.FindFile(FilePath)!));
             editor.FlushPendingEdits = () => editor.Rows[0].Tags = "equipment";
 
@@ -292,7 +292,7 @@ namespace Test.VfxEditor
             var hub = new Mock<IGlobalEventHub>();
             hub.Setup(x => x.Register(It.IsAny<object>(), It.IsAny<Action<PackFileContainerManipulationEvent>>()))
                 .Callback<object, Action<PackFileContainerManipulationEvent>>((_, action) => packsChanged = action);
-            var editor = new VmdEditorViewModel(packs.Object, Mock.Of<IFileSaveService>(), Mock.Of<IStandardDialogs>(), Mock.Of<IUiCommandFactory>(), hub.Object, Mock.Of<IEditorManager>());
+            var editor = new VmdEditorViewModel(packs.Object, Mock.Of<IFileSaveService>(), Mock.Of<IStandardDialogs>(), Mock.Of<IPackFileDialogs>(), Mock.Of<IUiCommandFactory>(), hub.Object, Mock.Of<IEditorManager>());
             editor.LoadFile(PackFile.CreateFromBytes("unit.variantmeshdefinition", Encoding.UTF8.GetBytes(VmdFixtures.Unit)));
 
             editor.Rows[2].Probability = "0.5";
@@ -325,7 +325,7 @@ namespace Test.VfxEditor
         public void Plus_adds_what_browse_picked_and_a_definition_becomes_a_reference()
         {
             var (runner, editor) = Open(VmdFixtures.Unit);
-            runner.Dialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>()))
+            runner.PackFileDialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>()))
                 .Returns(new BrowseDialogResultFile(true, runner.PackFileService.FindFile(FilePath)!));
             editor.AddEntryCommand.Execute(editor.Rows[2]);
 

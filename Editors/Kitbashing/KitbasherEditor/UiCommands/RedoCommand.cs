@@ -1,4 +1,5 @@
-﻿using System.Windows.Input;
+﻿using Editors.KitbasherEditor.Core.MenuSystem;
+using System.Windows.Input;
 using Shared.Ui.Common.MenuSystem;
 using Editors.KitbasherEditor.Core.MenuBarViews;
 

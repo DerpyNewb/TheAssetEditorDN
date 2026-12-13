@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using Shared.Core.Games;
+using System.Runtime.InteropServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using DirectXTexNet;
@@ -28,7 +29,7 @@ namespace Test.TextureImportExport.Importing.Importers.PngToDds
     // texture whose sides were not a multiple of 4 was not a valid block-compressed texture. Each case here failed before.
     class PngToDdsImporterTests
     {
-        const GameTypeEnum Wh3 = GameTypeEnum.Warhammer3;
+        const Game Wh3 = Game.Warhammer3;
 
         [Test]
         public void A24BitPng_IsReadAndKeepsItsColour()
@@ -105,9 +106,9 @@ namespace Test.TextureImportExport.Importing.Importers.PngToDds
             ModelRoot.Load(gltf).SaveGLB(glb);
             try
             {
-                var pfs = PackFileSerivceTestHelper.Create(PathHelper.GetDataFolder("Data\\Karl_and_celestialgeneral_Pack"));
+                var pfs = PackFileServiceTestHelper.CreateFromFolder(PathHelper.GetDataFolder("Data\\Karl_and_celestialgeneral_Pack"));
                 var importer = new GltfImporter(pfs, new SkeletonAnimationLookUpHelper(pfs, new Mock<IGlobalEventHub>().Object), new RmvMaterialBuilder());
-                var container = PackFileContainer.CreatePackFile("new");
+                var container = PackFileContainer.CreatePackFile("new", Wh3);
 
                 var result = importer.Import(new GltfImporterSettings(glb, "skeletons", container, Wh3, true, true, true, true, false, 20.0f));
 
@@ -141,7 +142,7 @@ namespace Test.TextureImportExport.Importing.Importers.PngToDds
                 Assert.That(importer.CanImportFile(source), Is.EqualTo(ImportSupportEnum.HighPriority));
                 importer.Initialize(source);
                 Assert.That(importer.TextureType, Is.EqualTo(TextureType.Normal));
-                var result = importer.Execute(source, @"variantmeshes\tex", PackFileContainer.CreatePackFile("new"), Wh3, null, CancellationToken.None);
+                var result = importer.Execute(source, @"variantmeshes\tex", PackFileContainer.CreatePackFile("new", Wh3), Wh3, null, CancellationToken.None);
 
                 Assert.That(result.Succeeded, Is.True);
 

@@ -1,9 +1,9 @@
-﻿using GameWorld.Core.Commands;
+﻿using Editors.Shared.Core.Editors.BoneMapping;
+using GameWorld.Core.Commands;
 using GameWorld.Core.SceneNodes;
 using Shared.Core.Events;
 using Shared.Core.Misc;
 using Shared.Core.Services;
-using Shared.Ui.Editors.BoneMapping;
 
 namespace Editors.KitbasherEditor.ChildEditors.ReRiggingTool
 {
@@ -17,7 +17,7 @@ namespace Editors.KitbasherEditor.ChildEditors.ReRiggingTool
         public NotifyAttr<string> UnmappedUsedBonesText { get; } = new NotifyAttr<string>("");
         public NotifyAttr<bool> IsMappingComplete { get; } = new NotifyAttr<bool>(false);
 
-        public ReRiggingViewModel(IUiCommandFactory commandFactory, LocalizationManager localizationManager) : base(localizationManager)
+        public ReRiggingViewModel(IUiCommandFactory commandFactory, LocalizationManager localizationManager, IStandardDialogs standardDialogs) : base(localizationManager, standardDialogs)
         {
             _commandFactory = commandFactory;
         }

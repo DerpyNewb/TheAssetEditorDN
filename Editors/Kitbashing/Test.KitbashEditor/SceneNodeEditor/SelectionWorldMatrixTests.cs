@@ -1,3 +1,4 @@
+using Editors.KitbasherEditor;
 using Editors.KitbasherEditor.Core;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
@@ -19,7 +20,7 @@ namespace Test.KitbashEditor.SceneNodeEditor
         [Test]
         public void AMeshMovedByItsParent_IsBoxedAndPickedWhereItIsDrawn()
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(TestFiles.KarlPackFile, true);
             runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);

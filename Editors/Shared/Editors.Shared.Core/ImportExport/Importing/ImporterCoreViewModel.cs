@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿using Shared.Core.Services;
+using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -81,7 +82,7 @@ namespace Editors.Shared.Core.ImportExport.Importing
             var inputFile = _inputFile;
             var container = _destPackFileContainer;
             var game = _applicationSettings.CurrentSettings.CurrentGame;
-            var progress = new Progress<ImportProgress>(ApplyProgress);
+            var progress = new Progress<TaskProgress>(ApplyProgress);
 
             ProgressStatus = "Importing...";
             ProgressDetail = "";
@@ -113,7 +114,7 @@ namespace Editors.Shared.Core.ImportExport.Importing
 
         bool CanCancelImport() => IsOperationActive && _cancellation != null;
 
-        private void ApplyProgress(ImportProgress progress)
+        private void ApplyProgress(TaskProgress progress)
         {
             ProgressStatus = progress.Status;
             ProgressDetail = progress.Detail ?? "";

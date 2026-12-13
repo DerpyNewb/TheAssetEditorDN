@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.SuperView;
+using Editors.KitbasherEditor;
+using Editors.VfxEditor;
 using System.Globalization;
 using System.IO;
 using Editors.VfxEditor.Preview;
@@ -25,7 +29,7 @@ namespace Test.VfxEditor
             var output = Environment.GetEnvironmentVariable("VFX_PREVIEW_OUT")!;
             var distance = float.Parse(Environment.GetEnvironmentVariable("VFX_DISTANCE") ?? "3", CultureInfo.InvariantCulture);
             Directory.CreateDirectory(output);
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new VfxEditorPlugin(), new KitbasherPlugin(), new SuperViewPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var loader = runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
             foreach (var pack in new[] { "vfx_desc.pack", "vfx.pack", "vfx_models.pack", "models2.pack" })

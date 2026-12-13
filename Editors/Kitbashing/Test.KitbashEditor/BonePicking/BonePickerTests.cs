@@ -1,3 +1,8 @@
+using GameWorld.Core.Rendering;
+using Editors.KitbasherEditor.Core;
+using GameWorld.Core.WpfWindow.Input;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Skeleton;
+using Editors.KitbasherEditor;
 using System.Windows;
 using System.Windows.Controls;
 using VisualTreeHelper = System.Windows.Media.VisualTreeHelper;
@@ -6,15 +11,12 @@ using Editors.KitbasherEditor.ChildEditors.PinTool;
 using Editors.KitbasherEditor.ChildEditors.SnapTool;
 using Editors.KitbasherEditor.Events;
 using Editors.KitbasherEditor.Services;
-using Editors.KitbasherEditor.ViewModels;
-using Editors.KitbasherEditor.ViewModels.SceneExplorer.Nodes;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Input;
 using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Utility;
-using KitbasherEditor.Views.EditorViews;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Moq;
@@ -110,7 +112,7 @@ namespace Test.KitbashEditor.BonePicking
         [SetUp]
         public void OpenKarl()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(TestFiles.KarlPackFile, true);
             _runner.CommandFactory.Create<OpenEditorCommand>().Execute(_runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);

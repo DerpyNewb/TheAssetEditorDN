@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Diagnostics;
 using System.IO;
 using Editors.AnimIdMigrator;
@@ -51,7 +52,7 @@ namespace Test.AnimIdMigrator
             var dataFolder = Environment.GetEnvironmentVariable("WH3_DATA");
             if (dataFolder == null || !Directory.Exists(dataFolder))
                 return null;
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new AnimIdMigratorPlugin()], forceValidateServiceScopes: false);
             return runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>().CreateFromPackFile(PackFileContainerType.Normal, Path.Combine(dataFolder, "anim.pack"), true);
         });
 

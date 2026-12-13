@@ -13,6 +13,7 @@ namespace Editors.Shared.Core.Common.ReferenceModel
     {
         private readonly IPackFileService _pfs;
         private readonly IStandardDialogs _uiProvider;
+        private readonly IPackFileDialogs _packFileDialogs;
         private readonly SceneObjectEditor _sceneObjectBuilder;
         private readonly ISkeletonAnimationLookUpHelper _skeletonAnimationLookUpHelper;
         private bool _disposed;
@@ -25,6 +26,8 @@ namespace Editors.Shared.Core.Common.ReferenceModel
 
         [ObservableProperty] bool _isEnabled = true;
         [ObservableProperty] bool _isExpanded = true;
+        // Only tools that use META files (SuperView) offer picking them
+        [ObservableProperty] bool _canPickMetaFiles;
 
         public SkeletonPreviewViewModel SkeletonInformation { get; set; }
         public BinAnimationViewModel FragAndSlotSelection { get; set; }
@@ -33,20 +36,23 @@ namespace Editors.Shared.Core.Common.ReferenceModel
             IUiCommandFactory uiCommandFactory,
             IPackFileService packFileService,
             IStandardDialogs uiProvider,
+            IPackFileDialogs packFileDialogs,
             SceneObject data,
             string headerName,
             SceneObjectEditor sceneObjectBuilder,
-            ISkeletonAnimationLookUpHelper skeletonAnimationLookUpHelper)
+            ISkeletonAnimationLookUpHelper skeletonAnimationLookUpHelper,
+            LocalizationManager localizationManager)
         {
             _pfs = packFileService;
             _uiProvider = uiProvider;
+            _packFileDialogs = packFileDialogs;
             _sceneObjectBuilder = sceneObjectBuilder;
             _skeletonAnimationLookUpHelper = skeletonAnimationLookUpHelper;
             Data = data;
             HeaderName = headerName;
 
             SkeletonInformation = new SkeletonPreviewViewModel(Data);
-            FragAndSlotSelection = new BinAnimationViewModel(sceneObjectBuilder, _pfs, skeletonAnimationLookUpHelper, Data, uiCommandFactory);
+            FragAndSlotSelection = new BinAnimationViewModel(sceneObjectBuilder, _pfs, skeletonAnimationLookUpHelper, Data, uiCommandFactory, uiProvider, localizationManager);
 
             Data.AnimationChanged += OnDataAnimationChanged;
             Data.SkeletonChanged += OnDataSkeletonChanged;
@@ -81,7 +87,7 @@ namespace Editors.Shared.Core.Common.ReferenceModel
 
         public void BrowseMesh()
         {
-            var result = _uiProvider.DisplayBrowseDialog([.. ModelExtensions]);
+            var result = _packFileDialogs.DisplayBrowseDialog([.. ModelExtensions]);
             if (result.Result == true && result.File != null)
                 SetMesh(result.File);
         }
@@ -106,10 +112,28 @@ namespace Editors.Shared.Core.Common.ReferenceModel
                 .Select(x => x.AnimationFile)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var result = _uiProvider.DisplayBrowseDialog([".anim"], animationsForSkeleton.Contains);
+            var result = _packFileDialogs.DisplayBrowseDialog([".anim"], animationsForSkeleton.Contains);
             if (result.Result == true && result.File != null)
                 FragAndSlotSelection.SetAnimationFile(result.File);
         }
+
+        public void BrowseMetaFile()
+        {
+            var result = _packFileDialogs.DisplayBrowseDialog([".anm.meta"]);
+            if (result.Result == true && result.File != null)
+                FragAndSlotSelection.SetMetaFile(result.File);
+        }
+
+        public void ClearMetaFile() => FragAndSlotSelection.SetMetaFile(null);
+
+        public void BrowsePersistMetaFile()
+        {
+            var result = _packFileDialogs.DisplayBrowseDialog([".anm.meta"]);
+            if (result.Result == true && result.File != null)
+                FragAndSlotSelection.SetPersistMetaFile(result.File);
+        }
+
+        public void ClearPersistMetaFile() => FragAndSlotSelection.SetPersistMetaFile(null);
 
         public void Dispose()
         {

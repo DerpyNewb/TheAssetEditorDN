@@ -2,7 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using AnimationEditor.Common.BaseControl;
+using Editors.Shared.Core.Common.BaseControl;
 using AvalonDock.Layout;
 
 namespace Test.UnitSimulator

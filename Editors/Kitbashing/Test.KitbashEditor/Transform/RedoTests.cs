@@ -1,16 +1,18 @@
+using Editors.KitbasherEditor.Commands;
+using Editors.KitbasherEditor;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Gizmo;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Services;
-using KitbasherEditor.ViewModels.MenuBarViews;
+using Editors.KitbasherEditor.Core.MenuBarViews;
 using Microsoft.Xna.Framework;
 using Shared.Core.Commands;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
 using Test.KitbashEditor.LoadAndSave;
 using Test.TestingUtility.Shared;
-using static KitbasherEditor.ViewModels.MenuBarViews.TransformToolViewModel;
+using static Editors.KitbasherEditor.Core.MenuBarViews.TransformToolViewModel;
 
 namespace Test.KitbashEditor.Transform
 {
@@ -31,7 +33,7 @@ namespace Test.KitbashEditor.Transform
         [SetUp]
         public void OpenKarl()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(TestFiles.KarlPackFile, true);
             _runner.CommandFactory.Create<OpenEditorCommand>().Execute(_runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);
@@ -67,11 +69,11 @@ namespace Test.KitbashEditor.Transform
 
             _commands.Undo();
             AreClose(Vertex(0), before);
-            Assert.That(_commands.CanRedo(), Is.True);
+            Assert.That(_commands.CanRedo, Is.True);
 
             _commands.Redo();
             AreClose(Vertex(0), moved);
-            Assert.That(_commands.CanRedo(), Is.False);
+            Assert.That(_commands.CanRedo, Is.False);
 
             _commands.Undo();
             AreClose(Vertex(0), before);
@@ -86,7 +88,7 @@ namespace Test.KitbashEditor.Transform
             tool.SetMode(TransformMode.Translate);
             tool.Vector3.X.TextValue = "1";
             tool.Vector3.X.TextValue = "3";
-            Assert.That(_commands.CanRedo(), Is.False, "the preview the 3 replaced is a step to redo");
+            Assert.That(_commands.CanRedo, Is.False, "the preview the 3 replaced is a step to redo");
 
             _commands.Undo();
             _commands.Redo();
@@ -99,10 +101,10 @@ namespace Test.KitbashEditor.Transform
             var state = SelectMesh();
             Service<ObjectEditor>().DuplicateObject(state);
             _commands.Undo();
-            Assert.That(_commands.CanRedo(), Is.True);
+            Assert.That(_commands.CanRedo, Is.True);
 
             Service<ObjectEditor>().DuplicateObject(SelectMesh());
-            Assert.That(_commands.CanRedo(), Is.False);
+            Assert.That(_commands.CanRedo, Is.False);
         }
 
         [Test]

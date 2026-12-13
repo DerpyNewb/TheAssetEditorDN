@@ -18,7 +18,7 @@ namespace GameWorld.Core.Test.Services
 
         static SceneNode Load(string outer, string inner)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), false);
             var pack = runner.CreateOutputPack();

@@ -6,6 +6,7 @@ using CommunityToolkit.Diagnostics;
 using Editors.AnimationMeta.MetaEditor.Examples;
 using Editors.AnimationMeta.MetaEditor;
 using Shared.Core.Misc;
+using Shared.Ui.Common;
 using Shared.GameFormats.AnimationMeta.Parsing;
 
 namespace Editors.AnimationMeta.Presentation.View
@@ -26,7 +27,7 @@ namespace Editors.AnimationMeta.Presentation.View
 
             if (model.SelectedItem == null)
             {
-                MessageBox.Show("Nothing selected");
+                MessageBox.Show(LocExtension.GetText("NewMetaDataEntryWindow.NothingSelected"), Title);
                 return;
             }
 

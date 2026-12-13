@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.IO;
 using Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinWh3Converter;
 using GameWorld.Core.Services;
@@ -37,7 +38,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.BinGrid
             _animPack = animPack;
         }
 
-        static BaseAnimationSlotHelper Slots(AnimationBinWh3 table) => table.TableVersion == 4 ? AnimationSlotTypeHelperWh3.GetInstance() : AnimationSlotTypeHelper3k.GetInstance();
+        static BaseAnimationSlotHelper Slots(AnimationBinWh3 table) => table.TableVersion == 4 ? AnimationSlots.For(Game.Warhammer3) : AnimationSlots.For(Game.ThreeKingdoms);
 
         public List<BinFinding> Header(AnimationBinWh3 table, string filePath)
         {
@@ -312,7 +313,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.BinGrid
             var result = true;
 
             // Read once per Deep pass, not once per rider variant.
-            var animPack = _loadedAnimPack ??= AnimationPackSerializer.Load(animpack, pfs);
+            var animPack = _loadedAnimPack ??= AnimationPackSerializer.Load(animpack.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animpack));
             var itemNames = animPack.Files.ToList();
 
             var findMountBinReference = itemNames.Find(x => x.FileName.Contains(mountBinReference));
@@ -325,7 +326,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.BinGrid
             var mountBinBytes = findMountBinReference.ToByteArray();
 
             var mountBin = new AnimationBinWh3(findMountBinReference.FileName, mountBinBytes);
-            var mountSlots = mountBin.TableVersion == 4 ? AnimationSlotTypeHelperWh3.GetInstance() : AnimationSlotTypeHelper3k.GetInstance();
+            var mountSlots = mountBin.TableVersion == 4 ? AnimationSlots.For(Game.Warhammer3) : AnimationSlots.For(Game.ThreeKingdoms);
             var animations = mountBin.AnimationTableEntries.Select(x => BinXml.FromEntry(x, mountSlots)).ToList();
 
             var riderAnimationSlotWithoutPrefix = animationSlot.Substring(6);

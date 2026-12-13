@@ -1,13 +1,13 @@
-﻿using System.IO;
+﻿using Shared.Core.Services;
+using System.IO;
 using Editors.GltfImportExport.Importing.Importers.GltfToRmv.Helper;
 using GameWorld.Core.Services;
+using Shared.Core.Games;
 using GameWorld.Core.Services.SceneSaving.Material;
-using Shared.Core.ErrorHandling;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.FileSources;
 using Shared.Core.PackFiles.Utility;
-using Shared.Core.Settings;
 using Shared.GameFormats.Animation;
 using Shared.GameFormats.RigidModel;
 using SharpGLTF.Schema2;
@@ -38,14 +38,14 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
             return ImportSupportEnum.NotSupported;
         }
 
-        public GltfImportResult Import(GltfImporterSettings settings, IProgress<ImportProgress>? progress = null) =>
+        public GltfImportResult Import(GltfImporterSettings settings, IProgress<TaskProgress>? progress = null) =>
             Import(settings, progress, CancellationToken.None);
 
         /// <summary>
         /// Builds every output in memory first and writes them to the pack in one go,
         /// so a failed or cancelled import leaves the pack untouched.
         /// </summary>
-        public GltfImportResult Import(GltfImporterSettings settings, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
+        public GltfImportResult Import(GltfImporterSettings settings, IProgress<TaskProgress>? progress, CancellationToken cancellationToken)
         {
             try
             {
@@ -62,13 +62,13 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
             }
         }
 
-        private GltfImportResult ImportCore(GltfImporterSettings settings, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
+        private GltfImportResult ImportCore(GltfImporterSettings settings, IProgress<TaskProgress>? progress, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            progress?.Report(new ImportProgress("Reading and validating the glTF/GLB file...", Path.GetFileName(settings.InputGltfFile)));
+            progress?.Report(new TaskProgress("Reading and validating the glTF/GLB file...", Path.GetFileName(settings.InputGltfFile)));
             var modelRoot = CreateModelRoot(settings);
             cancellationToken.ThrowIfCancellationRequested();
-            progress?.Report(new ImportProgress(
+            progress?.Report(new TaskProgress(
                 "Checking the scene, skeleton and import settings...",
                 $"{RmvMeshBuilder.GetMeshSources(modelRoot).Count:N0} mesh parts · {modelRoot.LogicalMaterials.Count:N0} materials · {modelRoot.LogicalAnimations.Count:N0} animations"));
 
@@ -123,7 +123,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
                 pendingFiles.AddRange(CreateWsModelEntries(settings, rmv2File));
             }
 
-            progress?.Report(new ImportProgress("Checking the files to write...", $"{pendingFiles.Count:N0} files"));
+            progress?.Report(new TaskProgress("Checking the files to write...", $"{pendingFiles.Count:N0} files"));
             cancellationToken.ThrowIfCancellationRequested();
             var validation = ValidatePendingFiles(pendingFiles);
             if (validation.Errors.Count != 0)
@@ -132,7 +132,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
             if (validation.Files.Count != 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                progress?.Report(new ImportProgress("Writing to the pack...", $"{validation.Files.Count:N0} files"));
+                progress?.Report(new TaskProgress("Writing to the pack...", $"{validation.Files.Count:N0} files"));
                 var conflicts = PackFileDispatcherWriter.AddFilesToPackIfNoConflicts(_packFileService, settings.DestinationPackFileContainer, validation.Files, validation.Paths, settings.OverwriteExisting);
                 if (conflicts.Count != 0)
                 {
@@ -142,7 +142,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
                 }
             }
 
-            progress?.Report(new ImportProgress("Import finished", $"{validation.Files.Count:N0} files", validation.Files.Count, validation.Files.Count));
+            progress?.Report(new TaskProgress("Import finished", $"{validation.Files.Count:N0} files", validation.Files.Count, validation.Files.Count));
 
             var warnings = BuildMeshWarnings(meshSummary).ToList();
             if (blendMaterialNames.Count != 0)
@@ -157,7 +157,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
             AnimationFile? skeletonAnimFile,
             string skeletonName,
             float scaleFactor,
-            IProgress<ImportProgress>? progress,
+            IProgress<TaskProgress>? progress,
             CancellationToken cancellationToken)
         {
             if (modelRoot.LogicalAnimations.Count == 0)
@@ -184,9 +184,9 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
                         settings.AutoDetectAnimationKeysPerSecond),
                     skeletonAnimFile,
                     animation,
-                    (completed, total) => progress?.Report(new ImportProgress(status, $"Animation \"{animationName}\" · frame {completed:N0}/{total:N0}", completed, total)),
+                    (completed, total) => progress?.Report(new TaskProgress(status, $"Animation \"{animationName}\" · frame {completed:N0}/{total:N0}", completed, total)),
                     cancellationToken);
-                progress?.Report(new ImportProgress(status, $"Animation \"{animationName}\" · adjusting translations and facing"));
+                progress?.Report(new TaskProgress(status, $"Animation \"{animationName}\" · adjusting translations and facing"));
                 HumanoidScaleCalculator.ScaleTranslations(animFile, scaleFactor);
                 GltfSourceForwardConverter.ConvertAnimation(animFile, settings.SourceForwardDirection);
 
@@ -194,7 +194,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
                 var animBytes = AnimationFile.ConvertToBytes(animFile);
                 var packFileImported = new PackFile(candidateFileName, new MemorySource(animBytes));
                 animationEntries.Add(new NewPackFileEntry(settings.DestinationPackPath, packFileImported));
-                progress?.Report(new ImportProgress(status, candidateFileName, animationIndex + 1, animationCount));
+                progress?.Report(new TaskProgress(status, candidateFileName, animationIndex + 1, animationCount));
             }
 
             return animationEntries;
@@ -253,14 +253,14 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
                 return new HumanoidScaleImportSummary(false, null, null, 1, "Not applied: static models and assets with a game skeleton marker keep their size.");
 
             // The reference is only read for a humanoid, so a non-humanoid keeps its size in any game
-            return HumanoidScaleCalculator.Calculate(skeletonData.SkeletonAnimFile, () => settings.SelectedGame == GameTypeEnum.Warhammer3
+            return HumanoidScaleCalculator.Calculate(skeletonData.SkeletonAnimFile, () => settings.SelectedGame == Game.Warhammer3
                 ? GetCaHumanoidSkeleton()
                 : throw new InvalidDataException("Automatic humanoid scaling only supports Warhammer 3. Select Warhammer 3, or turn off automatic humanoid scaling."));
         }
 
         private AnimationFile GetCaHumanoidSkeleton()
         {
-            var caPacks = _packFileService.GetAllPackfileContainers().Where(container => container.IsCaPackFile).Reverse();
+            var caPacks = _packFileService.GetActiveGamePackFileContainers().Where(container => container.IsCaPackFile).Reverse();
             foreach (var container in caPacks)
             {
                 var file = container.FindFile(HumanoidSkeletonPath);
@@ -345,7 +345,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
 
             // Without the game's packs a game skeleton can't be told from a new one, and building one named like a game
             // skeleton (humanoid01) would put a copy in the mod that replaces it for every unit using it.
-            if (!_packFileService.GetAllPackfileContainers().Any(x => x.IsCaPackFile))
+            if (!_packFileService.GetActiveGamePackFileContainers().Any(x => x.IsCaPackFile))
                 throw new InvalidDataException($"Can't find the skeleton \"{skeletonName}\" and no CA pack files are loaded. Have you selected the correct game and loaded all CA pack files?");
 
             if (modelRoot.LogicalSkins.Count > 0)
@@ -360,7 +360,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
         private bool IsCaSkeleton(string skeletonName)
         {
             var path = $@"animations\skeletons\{Path.GetFileNameWithoutExtension(skeletonName)}.anim";
-            return _packFileService.GetAllPackfileContainers().Any(container => container.IsCaPackFile && container.FindFile(path) != null);
+            return _packFileService.GetActiveGamePackFileContainers().Any(container => container.IsCaPackFile && container.FindFile(path) != null);
         }
 
         private static NewPackFileEntry CreateSkeletonEntry(string skeletonName, AnimationFile skeleton)

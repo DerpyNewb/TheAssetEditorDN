@@ -1,6 +1,7 @@
 using System.Reflection;
+using AssetEditor.Hosting.Plugins;
 using AssetEditor.Services;
-using AssetEditor.Services.Plugins;
+using Shared.Core.Events;
 using Shared.Core.Plugins;
 
 namespace E2EVerification
@@ -34,13 +35,26 @@ namespace E2EVerification
             foreach (var candidate in FindAll())
             {
                 var manifest = candidate.Manifest!;
-                var plugin = BuiltInPlugins.CreatePlugin(Assembly.Load(Path.GetFileNameWithoutExtension(manifest.EntryAssembly)))!;
+                var plugin = PluginActivator.CreatePlugin(Assembly.Load(Path.GetFileNameWithoutExtension(manifest.EntryAssembly)))!;
 
                 Assert.That(manifest.Id, Is.EqualTo(plugin.Info.Id), manifest.EntryAssembly);
                 Assert.That(manifest.Name, Is.EqualTo(plugin.Info.Name), manifest.EntryAssembly);
                 Assert.That(Path.GetFileName(candidate.Folder), Is.EqualTo(manifest.Id));
-                Assert.That(manifest.AssetEditorVersion, Is.EqualTo(DependencyInjectionConfig.AssetEditorVersion));
+                Assert.That(manifest.AssetEditorVersion, Is.EqualTo(AssetEditorHost.Version));
             }
+        }
+
+        // A subscriber on the global hub outlives its editor unless it unregisters. The Audio Editor's file list didn't, so
+        // every one ever opened kept rebuilding its tree. An editor's own IEventHub gets the same events and is cleaned up.
+        [Test]
+        public void No_plugin_class_takes_the_global_event_hub()
+        {
+            var users = FindAll()
+                .SelectMany(x => Assembly.Load(Path.GetFileNameWithoutExtension(x.Manifest!.EntryAssembly)).GetTypes())
+                .Where(x => x.GetConstructors().SelectMany(c => c.GetParameters()).Any(p => p.ParameterType == typeof(IGlobalEventHub)))
+                .Select(x => x.FullName);
+
+            Assert.That(users, Is.Empty);
         }
 
         // Settings > Plugins shows each plugin's description, and a Documentation button for its help page, which for a
@@ -53,16 +67,18 @@ namespace E2EVerification
                 var manifest = candidate.Manifest!;
                 Assert.That(manifest.Description, Is.Not.Null.And.Not.Empty, $"{manifest.Id}: set PluginDescription in its csproj");
 
-                var helpPage = PluginLoader.ResolveHelpPage(manifest.HelpPage, candidate.Folder);
-                if (helpPage != null)
-                    Assert.That(File.Exists(helpPage), Is.True, $"{manifest.Id}: {helpPage}");
+                if (manifest.HelpPage == null)
+                    continue;
+                // The built-in plugins' pages are in AssetEditor's docs folder, beside their Plugins folder
+                var helpPage = PluginLoader.ResolveHelpPage(manifest.HelpPage, candidate.Folder, Path.GetDirectoryName(PluginsFolder()));
+                Assert.That(helpPage, Is.Not.Null, $"{manifest.Id}: {manifest.HelpPage} isn't a document in AssetEditor's folder");
+                Assert.That(File.Exists(helpPage), Is.True, $"{manifest.Id}: {helpPage}");
             }
         }
 
         // Plugin.props fills dependsOn from the plugin projects a plugin references, so the plugin whose code it uses
         // loads first, and turning that one off turns this one off too. MSBuild passes on project references, so that
-        // includes the plugins those plugins reference: the Music Script Viewer references the Audio Explorer, which
-        // references the audio library, so it lists both.
+        // includes the plugins those plugins reference.
         [Test]
         public void Each_plugin_depends_on_the_plugins_it_references()
         {
@@ -83,7 +99,7 @@ namespace E2EVerification
             }
 
             Assert.That(idByAssembly.Values.Where(x => candidates.Any(c => c.Manifest!.DependsOn.Contains(x))),
-                Is.EquivalentTo(new[] { "audio", "audio-explorer", "meta-editor", "texture-import-export", "kitbash", "superview", "keyframe-editor" }), "the plugins other plugins use");
+                Is.EquivalentTo(new[] { "audio", "meta-editor", "texture-import-export", "kitbash", "superview", "keyframe-editor" }), "the plugins other plugins use");
         }
 
         // The Export window is core and exporters are plugins, so Kitbash's Quick Export offers whichever are turned on.

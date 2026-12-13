@@ -1,13 +1,16 @@
+using Editors.KitbasherEditor.Core.RootScene;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.MainEditable;
+using Shared.Core.Games;
+using Editors.KitbasherEditor;
 using System.IO;
 using Editors.KitbasherEditor.ChildEditors.ReRiggingTool;
 using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using Editors.KitbasherEditor.Core;
 using Editors.KitbasherEditor.UiCommands;
-using Editors.KitbasherEditor.ViewModels.SceneExplorer.Nodes;
 using GameWorld.Core.Components;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Services;
-using GameWorld.Core.Services.SceneSaving;
+using Editors.KitbasherEditor.Services.SceneSaving;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Commands;
 using Shared.Core.Events;
@@ -16,7 +19,7 @@ using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.GameFormats.RigidModel;
 using Shared.GameFormats.RigidModel.MaterialHeaders;
-using Shared.Ui.Editors.BoneMapping;
+using Editors.Shared.Core.Editors.BoneMapping;
 using Test.TestingUtility.Shared;
 
 namespace Test.KitbashEditor.ReRigging
@@ -56,7 +59,7 @@ namespace Test.KitbashEditor.ReRigging
             var data = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(data != null && Directory.Exists(data), "set WH3_DATA to the game's data folder");
 
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new KitbasherPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var loader = runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
             foreach (var pack in new[] { "anim2.pack", "variants4.pack" })

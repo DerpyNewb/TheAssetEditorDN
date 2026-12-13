@@ -58,8 +58,8 @@ namespace Test.AnimationMeta
         string AddAttackVariant()
         {
             var pfs = _runner.PackFileService;
-            var animPack = PackFileServiceUtility.GetAllAnimPacks(pfs).First(x => AnimationPackSerializer.Load(x, pfs).GetGenericAnimationSets().Any(t => t.FullPath == ThrotTable));
-            var table = AnimationPackSerializer.Load(animPack, pfs).GetGenericAnimationSets().OfType<AnimationBinWh3>().Single(x => x.FileName == ThrotTable);
+            var animPack = PackFileServiceUtility.GetAllAnimPacks(pfs).First(x => AnimationPackSerializer.Load(x.DataSource.ReadDataAsChunk(), pfs.GetFullPath(x)).GetGenericAnimationSets().Any(t => t.FullPath == ThrotTable));
+            var table = AnimationPackSerializer.Load(animPack.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animPack)).GetGenericAnimationSets().OfType<AnimationBinWh3>().Single(x => x.FileName == ThrotTable);
             var slots = ((IAnimationBinGenericFormat)table).Entries;
             var attack = slots.Single(x => x.SlotName == "ATTACK_5");
             var other = slots.Select(x => x.AnimationFile).First(x => x != attack.AnimationFile && pfs.FindFile(x) != null);

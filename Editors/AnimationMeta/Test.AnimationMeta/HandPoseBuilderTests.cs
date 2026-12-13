@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using Editors.SuperView.Visualisation;
 using GameWorld.Core.Animation;
 using GameWorld.Core.SceneNodes;
@@ -36,7 +39,7 @@ namespace Test.AnimationMeta
         [TestCase(10)]
         public void AHandPoseTag_PosesItsHandsFingers_FromItsStartTime(int version)
         {
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var player = new AnimationPlayer();
             var skeleton = Skeleton(player);

@@ -1,19 +1,21 @@
-﻿using System.Collections.ObjectModel;
+﻿using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands;
+using Shared.Core.PackFiles.Models;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Windows.Input;
 using System.Windows;
 using AssetEditor.Services;
 using AssetEditor.UiCommands;
 using CommunityToolkit.Mvvm.Input;
 using Shared.Core.Events;
+using Shared.Core.Games;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles;
-using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.Core.Settings;
 using Shared.Core.ToolCreation;
-using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands;
 
 namespace AssetEditor.ViewModels
 {
@@ -24,10 +26,21 @@ namespace AssetEditor.ViewModels
         private readonly IEditorDatabase _editorDatabase;
         private readonly IUiCommandFactory _uiCommandFactory;
         private readonly TouchedFilesRecorder _touchedFilesRecorder;
-        private readonly IFileSaveService _packFileSaveService;
+        private readonly PackSaveService _packSaveService;
         private readonly IStandardDialogs _standardDialogs;
         private readonly LocalizationManager _localizationManager;
         private readonly MainMenuRegistry _mainMenuRegistry;
+
+        public IReadOnlyList<GamePackMenuItem> SupportedGames => GameInformationDatabase.Games.Values
+            .Select(game =>
+            {
+                var key = $"MenuBar.File.Game{game.Game}";
+                var translatedName = _localizationManager.Get(key);
+                return new GamePackMenuItem(translatedName == key ? game.DisplayName : translatedName, game.Game, OpenGamePacksCommand);
+            })
+            .ToList();
+
+        public sealed record GamePackMenuItem(string Header, Game Game, ICommand Command);
 
         public ObservableCollection<RecentPackFileItem> RecentPackFiles { get; set; } = [];
         /// <summary>File > Restore Backup: each pack opened lately that has backups, and under it the backups.</summary>
@@ -41,7 +54,7 @@ namespace AssetEditor.ViewModels
             IEditorDatabase editorDatabase, 
             IUiCommandFactory uiCommandFactory,
             TouchedFilesRecorder touchedFilesRecorder, 
-            IFileSaveService packFileSaveService,
+            PackSaveService packSaveService,
             IStandardDialogs standardDialogs,
             LocalizationManager localizationManager,
             MainMenuRegistry mainMenuRegistry)
@@ -51,7 +64,7 @@ namespace AssetEditor.ViewModels
             _editorDatabase = editorDatabase;
             _uiCommandFactory = uiCommandFactory;
             _touchedFilesRecorder = touchedFilesRecorder;
-            _packFileSaveService = packFileSaveService;
+            _packSaveService = packSaveService;
             _standardDialogs = standardDialogs;
             _localizationManager = localizationManager;
             _mainMenuRegistry = mainMenuRegistry;
@@ -131,10 +144,8 @@ namespace AssetEditor.ViewModels
                     return;
                 }
 
-                var game = GameInformationDatabase.GetGameById(_settingsService.CurrentSettings.CurrentGame);
-                pack = _packfileService.CreateNewPackFileContainer(Path.GetFileName(path), game.PackFileVersion, PackFileCAType.MOD);
-                pack.PackFileSettings.GameVersion = game.Type;
-                _packfileService.SavePackContainer(pack, path, false, game);
+                pack = _packfileService.CreateNewPackFileContainer(Path.GetFileName(path), PackFileCAType.MOD);
+                _packfileService.SavePackContainer(pack, path, false);
                 _packfileService.SetEditablePack(pack);
                 _settingsService.AddRecentlyOpenedPackFile(path, pack.ContainerType, false);
                 _settingsService.Save();
@@ -148,7 +159,7 @@ namespace AssetEditor.ViewModels
             }
         }
         
-        [RelayCommand] private void SaveActivePack() => _uiCommandFactory.Create<SavePackFileContainerCommand>().ExecuteForEditablePack();
+        [RelayCommand] private void SaveActivePack() => _packSaveService.SaveEditablePack();
 
 
         [RelayCommand] private void TouchedFileRecorderStart() => _touchedFilesRecorder.Start();
@@ -168,12 +179,7 @@ namespace AssetEditor.ViewModels
         [RelayCommand] private void ClearConsole() => Console.Clear();
         [RelayCommand] private void PrintScope() => _uiCommandFactory.Create<PrintScopesCommand>().Execute();
         [RelayCommand] private void PrintTrackedGraphicsResources() => _uiCommandFactory.Create<PrintTrackedGraphicsResourcesCommand>().Execute();
-        [RelayCommand] private void OpenAttilaPacks() => _uiCommandFactory.Create<OpenGamePackCommand>(x => x.Configure(GameTypeEnum.Attila)).Execute();
-        [RelayCommand] private void OpenRomeRemasteredPacks() => _uiCommandFactory.Create<OpenGamePackCommand>(x => x.Configure(GameTypeEnum.RomeRemastered)).Execute();
-        [RelayCommand] private void OpenThreeKingdomsPacks() => _uiCommandFactory.Create<OpenGamePackCommand>(x => x.Configure(GameTypeEnum.ThreeKingdoms)).Execute();
-        [RelayCommand] private void OpenWarhammer2Packs() => _uiCommandFactory.Create<OpenGamePackCommand>(x => x.Configure(GameTypeEnum.Warhammer2)).Execute();
-        [RelayCommand] private void OpenWarhammer3Packs() => _uiCommandFactory.Create<OpenGamePackCommand>(x => x.Configure(GameTypeEnum.Warhammer3)).Execute();
-        [RelayCommand] private void OpenTroyPacks() => _uiCommandFactory.Create<OpenGamePackCommand>(x => x.Configure(GameTypeEnum.Troy)).Execute();
+        [RelayCommand] private void OpenGamePacks(Game game) => _uiCommandFactory.Create<OpenGamePackCommand>(command => command.Configure(game)).Execute();
 
         [RelayCommand] private void OpenAnimatedPropTutorial() => _uiCommandFactory.Create<OpenWebpageCommand>(x => x.Configure("https://www.youtube.com/watch?v=b68hSHZ5raY")).Execute();
         [RelayCommand] private void OpenAnimationBasicsTutorial() => _uiCommandFactory.Create<OpenWebpageCommand>(x => x.Configure("https://youtu.be/H10jDrHJ_Uo?si=XnePs_0X5CQjxLZZ")).Execute();
@@ -203,8 +209,6 @@ namespace AssetEditor.ViewModels
         // Keeps the Plugins folder, so the user's installed plugins survive
         [RelayCommand] private static void ClearAssetEditorFolder() => ApplicationFolderCleaner.Clear(DirectoryHelper.ApplicationDirectory);
 
-        [RelayCommand] private void TogglePackFileExplorer() => _uiCommandFactory.Create<TogglePackFileExplorerCommand>().Execute();
-
         void CreateRecentPackFilesItems()
         {
             var settings = _settingsService.CurrentSettings;
@@ -233,10 +237,16 @@ namespace AssetEditor.ViewModels
                 previousGroup = item.Group;
 
                 var execute = item.Execute;
-                output.Add(new PluginMenuItemViewModel(_localizationManager.Get(item.LanguageKey), new RelayCommand(() => execute(_uiCommandFactory))));
+                output.Add(new PluginMenuItemViewModel(_localizationManager.Get(item.LanguageKey), new RelayCommand(() => execute(_uiCommandFactory)), _mainMenuRegistry.GetShortcut(item)));
             }
             return output;
         }
+
+        /// <summary>Every plugin menu item that has a shortcut, in every menu, for the main window to bind.</summary>
+        public IReadOnlyList<PluginMenuItemViewModel> GetPluginShortcuts() => _mainMenuRegistry.Menus
+            .SelectMany(GetPluginMenuItems)
+            .Where(x => x.Shortcut != null)
+            .ToList();
 
         /// <summary>The menus plugins added that the menu bar doesn't have, with their titles.</summary>
         public IReadOnlyList<(string Menu, string Title)> GetPluginOnlyMenus()

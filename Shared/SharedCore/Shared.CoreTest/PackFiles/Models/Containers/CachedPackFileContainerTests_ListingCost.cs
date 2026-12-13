@@ -1,3 +1,4 @@
+using Shared.Core.Games;
 using System.Diagnostics;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.Containers;
@@ -17,7 +18,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
                 .ToArray();
 
         static CachedPackFileContainer Cache(string folder, int count) =>
-            CachedPackFileContainer.CreateFromFileList("Cost", Files(folder, count), useInMemoryDb: true, systemFilePath: @"c:\game\data", sourcePackFilePath: @"c:\game\data\pack1.pack");
+            CachedPackFileContainer.CreateFromFileList("Cost", Files(folder, count), useInMemoryDb: true, game: Game.Warhammer3, systemFilePath: @"c:\game\data", sourcePackFilePath: @"c:\game\data\pack1.pack");
 
         static (T First, T Second, double FirstMs, double SecondMs) Twice<T>(Func<T> list)
         {
@@ -76,8 +77,8 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             Assert.That(container.GetAllFilesByFolder().Keys, Does.Contain("before0"));
             Assert.That(container.SearchFiles(null, [".dds"]).Select(x => x.Path), Has.None.EqualTo(@"after\new.dds"));
 
-            var parent = new PackedFileSourceParent { FilePath = @"c:\game\data\pack2.pack" };
-            var source = PackFileContainer.CreateCaPackFile("Saved", @"c:\game\data");
+            var parent = new PackedFileSourceParent { FilePath = @"c:\game\data\pack2.pack", Game = Game.Warhammer3 };
+            var source = PackFileContainer.CreateCaPackFile("Saved", Game.Warhammer3, @"c:\game\data");
             source.SourcePackFilePaths.Add(parent.FilePath);
             source.AddOrUpdateFile("after\\new.dds", new PackFile("new.dds", new PackedFileSource(parent, 0, 10, false, false, CompressionFormat.None, 0)));
             container.Save("second", source);

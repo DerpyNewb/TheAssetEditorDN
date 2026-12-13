@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.AnimationMeta;
+using Shared.Core.Games;
 using Editors.SuperView.Editing;
 using Editors.SuperView.Timeline;
 using System.IO;
@@ -36,7 +39,7 @@ namespace Test.AnimationMeta
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
             _superView = (SuperViewViewModel)_runner.CommandFactory.Create<OpenEditorCommand>().Execute(EditorEnums.SuperView_Editor);
@@ -44,7 +47,7 @@ namespace Test.AnimationMeta
             {
                 Mesh = _runner.PackFileService.FindFile(@"variantmeshes\variantmeshdefinitions\skv_throt.variantmeshdefinition")!,
                 FragmentName = @"animations/database/battle/bin/hu17_dlc16_throt.bin",
-                AnimationSlot = DefaultAnimationSlotTypeHelper.GetfromValue("ATTACK_5")
+                AnimationSlot = AnimationSlots.For(Game.Warhammer2).GetfromValue("ATTACK_5")
             });
             Assert.That(_superView.SlotGrid.SelectedRow?.Slot.SlotName, Is.EqualTo("ATTACK_5"), "Throt ATTACK_5 did not load");
         }
@@ -77,7 +80,7 @@ namespace Test.AnimationMeta
         static string Key(string? path) => path?.Replace('\\', '/').ToLowerInvariant() ?? "";
         string PathOf(PackFile? file) => file == null ? "" : Key(_runner.PackFileService.GetFullPath(file));
 
-        void AnswerBrowse(string path) => _runner.Dialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>(), It.IsAny<Func<string, bool>?>()))
+        void AnswerBrowse(string path) => _runner.PackFileDialogs.Setup(x => x.DisplayBrowseDialog(It.IsAny<List<string>>(), It.IsAny<Func<string, bool>?>()))
             .Returns(new BrowseDialogResultFile(true, _runner.PackFileService.FindFile(path)!));
 
         [Test]
@@ -224,7 +227,7 @@ namespace Test.AnimationMeta
         List<List<string>> AnswerSave(string path)
         {
             var offered = new List<List<string>>();
-            _runner.Dialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
+            _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Callback<IPackFileService, List<string>, string>((_, extensions, _) => offered.Add(extensions))
                 .Returns(new SaveDialogResult(true, null, path));
             return offered;

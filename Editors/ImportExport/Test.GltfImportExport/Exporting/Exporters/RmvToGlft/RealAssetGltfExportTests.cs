@@ -1,17 +1,14 @@
+﻿using Shared.Core.Games;
 using System.Drawing;
-using System.IO;
-using Editors.GltfImportExport;
-using Editors.TextureImportExport.Exporting.Exporters.DdsToMaterialPng;
-using Editors.TextureImportExport.Exporting.Exporters.DdsToNormalPng;
 using Editors.GltfImportExport.Exporting.Exporters.RmvToGltf;
 using Editors.GltfImportExport.Exporting.Exporters.RmvToGltf.Helpers;
-using GameWorld.Core.Services;
 using Editors.TextureImportExport;
+using Editors.TextureImportExport.Exporting.Exporters.DdsToMaterialPng;
+using Editors.TextureImportExport.Exporting.Exporters.DdsToNormalPng;
+using GameWorld.Core.Services;
 using Moq;
 using Shared.Core.Events;
 using Shared.Core.PackFiles;
-using Shared.Core.PackFiles.Models;
-using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.GameFormats.RigidModel.Types;
 using Shared.TestUtility;
@@ -40,7 +37,7 @@ public class RealAssetGltfExportTests
     [Test]
     public void RealKarlWsModelExportsReloadableGlbWithCorrectBaseColourAndMaskCleanup()
     {
-        var packFileService = PackFileSerivceTestHelper.CreateFromPackFile(
+        var packFileService = PackFileServiceTestHelper.CreateFromPackFile(
             PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"));
         var input = packFileService.FindFile(KarlWsModelPath);
         Assert.That(input, Is.Not.Null, "The tracked Karl WSModel was not found in the pack.");
@@ -146,7 +143,7 @@ public class RealAssetGltfExportTests
     [Test]
     public void RealThrotVariantMeshExportsOneAnimatedSharedSkeletonWithAttachmentHierarchy()
     {
-        var packFileService = PackFileSerivceTestHelper.CreateFromPackFile(
+        var packFileService = PackFileServiceTestHelper.CreateFromPackFile(
             PathHelper.GetDataFile("Throt.pack"));
         var input = packFileService.FindFile(ThrotVariantMeshPath);
         var animation = packFileService.FindFile(ThrotAnimationPath);
@@ -306,7 +303,7 @@ public class RealAssetGltfExportTests
     {
         const string Idle = @"animations\battle\humanoid01\2handed_hammer\stand\hu1_2hh_stand_idle_01.anim";
         const string BindPose = @"animations\skeletons\humanoid01.anim";
-        var pfs = PackFileSerivceTestHelper.CreateFromPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"));
+        var pfs = PackFileServiceTestHelper.CreateFromPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"));
         var model = pfs.FindFile(@"variantmeshes\wh_variantmodels\hu1\emp\emp_karl_franz\emp_karl_franz.rigid_model_v2")!;
         var dialogs = new Mock<IStandardDialogs>();
         var skeletonLookup = new SkeletonAnimationLookUpHelper(pfs, new Mock<IGlobalEventHub>().Object);
@@ -319,11 +316,11 @@ public class RealAssetGltfExportTests
                 ExportMaterials: false, ConvertMaterialTextureToBlender: false, ConvertNormalTextureToBlue: false, ExportAnimations: true, MirrorMesh: true));
             Assert.That(ModelRoot.Load(glb).LogicalAnimations, Has.Count.EqualTo(2), "the export carries both clips");
 
-            var container = Shared.Core.PackFiles.Models.Containers.PackFileContainer.CreatePackFile("new", "new.pack");
+            var container = Shared.Core.PackFiles.Models.Containers.PackFileContainer.CreatePackFile("new", Shared.Core.Games.Game.Warhammer3, "new.pack");
             var importer = new Editors.GltfImportExport.Importing.Importers.GltfToRmv.GltfImporter(pfs, skeletonLookup,
                 new Editors.GltfImportExport.Importing.Importers.GltfToRmv.Helper.RmvMaterialBuilder());
             var result = importer.Import(new Editors.GltfImportExport.Importing.Importers.GltfToRmv.GltfImporterSettings(glb, "imported", container,
-                Shared.Core.Settings.GameTypeEnum.Warhammer3, false, false, false, false, true, 20.0f, AutoDetectAnimationKeysPerSecond: false));
+                Shared.Core.Games.Game.Warhammer3, false, false, false, false, true, 20.0f, AutoDetectAnimationKeysPerSecond: false));
             Assert.That(result.Succeeded, Is.True, string.Join(Environment.NewLine, result.Errors));
 
             var anims = container.FileList.Where(x => x.Key.EndsWith(".anim")).OrderBy(x => x.Key).Select(x => x.Value).ToList();

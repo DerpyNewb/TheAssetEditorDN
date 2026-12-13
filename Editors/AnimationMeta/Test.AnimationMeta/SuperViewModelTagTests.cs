@@ -1,3 +1,6 @@
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.Reflection;
 using Editors.SuperView.Visualisation;
 using Editors.Shared.Core.Common;
@@ -24,7 +27,7 @@ namespace Test.AnimationMeta
         [SetUp]
         public void Setup()
         {
-            _runner = new AssetEditorTestRunner();
+            _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.CreateOutputPack();
             _builder = new MetaDataBuilder(null!, null!, null!, _runner.PackFileService, null!);

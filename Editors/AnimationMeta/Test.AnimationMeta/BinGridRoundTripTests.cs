@@ -1,3 +1,7 @@
+using Shared.Core.Games;
+using Editors.AnimationFragmentEditor;
+using Editors.SuperView;
+using Editors.AnimationMeta;
 using System.IO;
 using Editors.AnimationFragmentEditor.AnimationPack.BinGrid;
 using GameWorld.Core.Services;
@@ -30,7 +34,7 @@ namespace Test.AnimationMeta
             var data = Environment.GetEnvironmentVariable("WH3_DATA");
             Assume.That(data != null && Directory.Exists(data), "set WH3_DATA to the game's data folder");
 
-            var runner = new AssetEditorTestRunner();
+            var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             var loader = runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>();
             runner.PackFileService.AddContainer(loader.CreateFromPackFile(PackFileContainerType.Normal, Path.Combine(data!, "anim.pack"), true));
@@ -41,12 +45,13 @@ namespace Test.AnimationMeta
             var changed = new List<string>();
             foreach (var path in AnimPacks)
             {
-                var animPack = AnimationPackSerializer.Load(runner.PackFileService.FindFile(path)!, runner.PackFileService);
+                var animPackFile = runner.PackFileService.FindFile(path)!;
+                var animPack = AnimationPackSerializer.Load(animPackFile.DataSource.ReadDataAsChunk(), runner.PackFileService.GetFullPath(animPackFile));
                 foreach (var table in animPack.Files.OfType<AnimationBinWh3>().Where(x => x.TableVersion == 4))
                 {
                     tables++;
                     var before = table.ToByteArray();
-                    var grid = new BinGridViewModel(table, (_, _) => changed.Add($"{table.FileName} asked to edit"), checks, null!, null!, runner.PackFileService, skeletons, [], _ => null);
+                    var grid = new BinGridViewModel(table, (_, _) => changed.Add($"{table.FileName} asked to edit"), checks, null!, null!, null!, runner.PackFileService, skeletons, [], _ => null);
                     foreach (var property in typeof(BinGridViewModel).GetProperties().Where(x => x.GetIndexParameters().Length == 0))
                         _ = property.GetValue(grid);
                     foreach (var row in grid.Rows)
