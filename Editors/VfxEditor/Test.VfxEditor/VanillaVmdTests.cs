@@ -42,8 +42,8 @@ namespace Test.VfxEditor
                 opened++;
             }
 
-            // Survey of 2026-11-13: 3,483 files, 9 with mismatched tags (cth_clawspeaker and others).
-            Assert.That((opened, refused.Count), Is.EqualTo((3474, 9)), string.Join("\n", refused));
+            // Survey of 2026-12-14, after the game's patch of 2026-12-08: 3,484 files, 9 with mismatched tags (cth_clawspeaker and others).
+            Assert.That((opened, refused.Count), Is.EqualTo((3475, 9)), string.Join("\n", refused));
         }
     }
 }

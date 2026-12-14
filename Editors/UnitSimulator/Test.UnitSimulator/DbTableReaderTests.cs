@@ -15,14 +15,14 @@ namespace Test.UnitSimulator
         // A v12 battle_personalities row: key, table, variant, battle_entity, battle_entity_stats and the three flags.
         static object[] Row(string key, string variant = "derpy_test_variant") => [key, "hu1_test_table", variant, "", "", false, true, false];
 
-        // The counts tools/read_vanilla_db.py gives for CA's 9.0 db.pack.
+        // The counts tools/read_vanilla_db.py gives for CA's db.pack of 2026-12-08.
         [Test]
         public void VanillaDbPack_GivesTheRowCountsOfReadVanillaDb()
         {
             var pfs = VanillaGame.Load(withDb: true).PackFileService;
             Assert.That(DbTables.Read(pfs, Personalities), Has.Count.EqualTo(963));
             Assert.That(DbTables.Read(pfs, "land_units_to_battle_personalities_junctions_tables"), Has.Count.EqualTo(1507));
-            Assert.That(DbTables.Read(pfs, "variants_tables"), Has.Count.EqualTo(3368));
+            Assert.That(DbTables.Read(pfs, "variants_tables"), Has.Count.EqualTo(3369));
         }
 
         [Test]

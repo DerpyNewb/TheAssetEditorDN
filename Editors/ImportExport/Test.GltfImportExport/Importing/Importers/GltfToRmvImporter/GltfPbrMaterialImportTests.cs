@@ -140,6 +140,7 @@ public class GltfPbrMaterialImportTests
 
     // A glTF can't carry the faction colour mask, so importing an edited export lacks it. The model's own one must survive.
     // A second mesh with the same base colour uses the same mask; one with its own base colour gets its own stand-in.
+    // The fork writes a model's texture paths with forward slashes, as the game's models have them.
     [TestCase(false, true)]
     [TestCase(true, true)]
     [TestCase(false, false)]
@@ -171,8 +172,8 @@ public class GltfPbrMaterialImportTests
                 Assert.That(result.OutputPaths, Has.None.EqualTo(maskPath));
                 Assert.That(destination.FileList.ContainsKey(maskPath), Is.EqualTo(!inGamePack));
                 Assert.That((inGamePack ? game : destination).FileList[maskPath].DataSource.ReadData(), Is.EqualTo(new byte[] { 1, 2, 3 }));
-                Assert.That(rmv.ModelList[0][0].Material.GetTexture(TextureType.Mask)!.Value.Path, Is.EqualTo(maskPath));
-                Assert.That(rmv.ModelList[0][1].Material.GetTexture(TextureType.Mask)!.Value.Path, Is.EqualTo(secondMaskPath));
+                Assert.That(rmv.ModelList[0][0].Material.GetTexture(TextureType.Mask)!.Value.Path, Is.EqualTo(maskPath.Replace('\\', '/')));
+                Assert.That(rmv.ModelList[0][1].Material.GetTexture(TextureType.Mask)!.Value.Path, Is.EqualTo(secondMaskPath.Replace('\\', '/')));
                 Assert.That(destination.FileList.ContainsKey(@"models\tex\second_node_mask.dds"), Is.EqualTo(!sameBaseColour));
             });
         }
