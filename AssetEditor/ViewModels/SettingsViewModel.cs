@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Windows.Input;
@@ -19,7 +20,7 @@ using Shared.Ui.Common.MenuSystem;
 
 namespace AssetEditor.ViewModels
 {
-    partial class SettingsViewModel : ObservableObject
+    public partial class SettingsViewModel : ObservableObject
     {
         private readonly ApplicationSettingsService _settingsService;
         private readonly LocalizationManager _localizationManager;
@@ -87,7 +88,8 @@ namespace AssetEditor.ViewModels
 
             StartMaximised = _settingsService.CurrentSettings.StartMaximised;
             ShowStartPanel = _settingsService.CurrentSettings.ShowStartPanel;
-            Games = new ObservableCollection<Game>(GameInformationDatabase.Games.Values.OrderBy(game => game.DisplayName).Select(game => game.Game));
+            var selectableGames = GameInformationDatabase.GetSelectableGames(Debugger.IsAttached).OrderBy(game => game.DisplayName).ToList();
+            Games = new ObservableCollection<Game>(selectableGames.Select(game => game.Game));
             CurrentGame = _settingsService.CurrentSettings.CurrentGame;
             LoadCaPacksByDefault = _settingsService.CurrentSettings.LoadCaPacksByDefault;
             ShowCAWemFiles = _settingsService.CurrentSettings.ShowCAWemFiles;
@@ -103,7 +105,7 @@ namespace AssetEditor.ViewModels
                     localizationManager.Get("SettingsWindow.HotkeyClash")))
                 .OrderBy(x => x.Name).ToList();
 
-            foreach (var gameInformation in GameInformationDatabase.Games.Values.OrderBy(gameInformation => gameInformation.DisplayName))
+            foreach (var gameInformation in selectableGames)
             {
                 GameDirectores.Add(
                     new GamePathItem(standardDialogs, localizationManager)
@@ -150,7 +152,8 @@ namespace AssetEditor.ViewModels
             _settingsService.CurrentSettings.SelectedLangauge = SelectedLanguage;
             _settingsService.CurrentSettings.OnlyLoadLod0ForReferenceMeshes = OnlyLoadLod0ForReferenceMeshes;
             _settingsService.CurrentSettings.PreviewTintCapability = PreviewTintCapability;
-            _settingsService.CurrentSettings.GameDirectories.Clear();
+            // A game that isn't listed here keeps its folder
+            _settingsService.CurrentSettings.GameDirectories.RemoveAll(x => GameDirectores.Any(item => item.Game == x.Game));
             _settingsService.CurrentSettings.AutosaveMinutes = Math.Max(0, AutosaveMinutes);
             _settingsService.CurrentSettings.BackupBeforeSave = BackupBeforeSave;
             _settingsService.CurrentSettings.BackupsKept = Math.Max(1, BackupsKept);
@@ -178,7 +181,7 @@ namespace AssetEditor.ViewModels
         }
     }
 
-    class GamePathItem : NotifyPropertyChangedImpl
+    public class GamePathItem : NotifyPropertyChangedImpl
     {
         public Game Game { get; set; }
 
