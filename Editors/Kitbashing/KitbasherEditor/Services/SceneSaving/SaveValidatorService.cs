@@ -44,6 +44,9 @@ namespace Editors.KitbasherEditor.Services.SceneSaving
         {
             var errorList = new ErrorList();
 
+            if (mainNode.GetLodNodes().Count == 0)
+                return errorList;
+
             var skeleton = mainNode.SkeletonNode.Skeleton;
             var meshes = mainNode.GetMeshesInLod(0, settings.OnlySaveVisible);
             if (meshes.Count == 0)

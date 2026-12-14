@@ -175,6 +175,7 @@ namespace Editors.KeyframeEditor
             // Every selection change, on whichever selection state is current: the gizmo toolbox hears only the first one.
             eventHub.Register<SelectionChangedEvent>(this, x => Sheet.BonesPicked(x.NewState));
             eventHub.Register<CommandStackChangedEvent>(this, OnCommandStackChanged);
+            eventHub.Register<CommandStackUndoEvent>(this, OnCommandUndone);
         }
 
         readonly IEventHub _eventHub;
@@ -182,6 +183,13 @@ namespace Editors.KeyframeEditor
 
         // Every edit to the frames is an undoable command. Selecting bones is one too, but not a mutation
         void OnCommandStackChanged(CommandStackChangedEvent e)
+        {
+            if (e.IsMutation)
+                IsDirty.Value = true;
+        }
+
+        // The undone change may already be in the saved file
+        void OnCommandUndone(CommandStackUndoEvent e)
         {
             if (e.IsMutation)
                 IsDirty.Value = true;

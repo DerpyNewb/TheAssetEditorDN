@@ -119,6 +119,9 @@ namespace GameWorld.Core.SceneNodes
                 animationCapability.WeightViewBone = (GetParentModel() as MainEditableNode)?.SkeletonNode?.WeightViewBone ?? -1;
             }
 
+            if (Material.TryGetCapability<MetalRoughCapability>() is { BuildingBlend: not null } metalRough)
+                metalRough.ApplyBuildingBlend = Material.KeepsBuildingBlend(Geometry.VertexFormat);
+
             // Where the mesh is drawn, its parents included: selection boxes, picks and edits with it. Without the parents a mesh
             // placed by its parent node, as every BMD component is, was boxed and picked where it would stand unplaced.
             RenderMatrix = modelWithOffset * parentWorld;

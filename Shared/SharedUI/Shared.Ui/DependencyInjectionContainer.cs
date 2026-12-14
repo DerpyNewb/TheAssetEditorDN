@@ -39,7 +39,7 @@ namespace Shared.Ui
             services.AddSingleton<HotkeyService>();
             services.AddSingleton<PackFileIconLookup>();
             // Scoped, so a plugin's provider may be any lifetime
-            services.AddScoped<PackFileTooltipService>();
+            services.AddScoped(provider => new PackFileTooltipService(GetPluginServices<IPackFileTooltipProvider>(provider)));
 
             // Context menu
             services.AddSingleton(provider =>
@@ -48,8 +48,17 @@ namespace Shared.Ui
                 RegisterPackFileContextMenuItems(registry);
                 RegisterNewFileTemplates(registry, provider.GetServices<NewFileTemplate>());
 
-                foreach (var registration in provider.GetServices<IPackFileContextMenuRegistration>())
-                    registration.Register(registry);
+                foreach (var registration in GetPluginServices<IPackFileContextMenuRegistration>(provider))
+                {
+                    try
+                    {
+                        registration.Register(registry);
+                    }
+                    catch (Exception e)
+                    {
+                        Logging.CreateStatic(typeof(DependencyInjectionContainer)).Here().Error(e, $"The pack tree menu items of {registration.GetType().FullName} couldn't be added");
+                    }
+                }
 
                 return registry;
             });
@@ -81,6 +90,21 @@ namespace Shared.Ui
         }
 
         // Each plugin template is an item under Create, after Create Folder, in registration order
+        // The main window has the pack tree in it, so a plugin whose service can't be built must not stop the tree from being
+        // made. The container builds them all or none, so then the tree goes without any.
+        private static IReadOnlyList<T> GetPluginServices<T>(IServiceProvider provider)
+        {
+            try
+            {
+                return [.. provider.GetServices<T>()];
+            }
+            catch (Exception e)
+            {
+                Logging.CreateStatic(typeof(DependencyInjectionContainer)).Here().Error(e, $"One of the {typeof(T).Name}s couldn't be built, so none of them is used");
+                return [];
+            }
+        }
+
         private static void RegisterNewFileTemplates(PackFileContextMenuRegistry registry, IEnumerable<NewFileTemplate> templates)
         {
             var priority = 100;

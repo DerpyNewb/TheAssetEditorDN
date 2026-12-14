@@ -119,7 +119,7 @@ namespace Shared.CoreTest.Events
 
             _commands.Undo();
 
-            _eventHub.Verify(x => x.Publish(new CommandStackUndoEvent("Transform")), Times.Once);
+            _eventHub.Verify(x => x.Publish(It.Is<CommandStackUndoEvent>(e => e.HintText == "Transform")), Times.Once);
             _eventHub.Verify(x => x.Publish(It.IsAny<CommandStackUndoEvent>()), Times.Once);
         }
     }

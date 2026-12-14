@@ -3,6 +3,7 @@ using Editors.AnimationMeta.Presentation;
 using Shared.Core.Commands;
 using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.Ui.Common.Behaviors;
+using Shared.Core.PackFiles.Models;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
 
@@ -78,6 +79,20 @@ namespace Test.AnimationMeta
 
             editor.RedoCommand.Execute(null);
             Assert.That(Splash(editor).AoeShape, Is.EqualTo(15));
+        }
+
+        // Saving after the error would write the open file's tags over the one that couldn't be read
+        [Test]
+        public void A_file_that_cant_be_read_leaves_the_open_one_as_it_was()
+        {
+            var editor = Open();
+            var (open, name, count) = (editor.CurrentFile, editor.DisplayName, editor.Tags.Count);
+
+            Assert.That(() => editor.LoadFile(PackFile.CreateFromBytes("broken.anm.meta", [9, 0, 0, 0])), Throws.Exception);
+
+            Assert.That(editor.CurrentFile, Is.SameAs(open));
+            Assert.That(editor.DisplayName, Is.EqualTo(name));
+            Assert.That(editor.Tags, Has.Count.EqualTo(count));
         }
 
         [Test]

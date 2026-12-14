@@ -59,6 +59,22 @@ namespace Test.E2EVerification
             pfs.SaveFile(file, AnimationPackSerializer.ConvertToBytes(animPack));
         }
 
+        // Saving after the error would write the open AnimPack over the file that couldn't be read
+        [Test]
+        public void AFileThatCantBeRead_LeavesTheOpenOneAsItWas()
+        {
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
+            var editor = Open(runner);
+            var open = editor.CurrentFile;
+            var broken = PackFile.CreateFromBytes("broken.animpack", [1, 2, 3]);
+            runner.PackFileService.AddFilesToPack(runner.PackFileService.GetEditablePack()!, [new NewPackFileEntry("animations", broken)]);
+
+            Assert.That(() => editor.LoadFile(broken), Throws.Exception);
+
+            Assert.That(editor.CurrentFile, Is.SameAs(open));
+            Assert.That(Names(editor), Has.Count.EqualTo(2));
+        }
+
         static string GraphOfA(AnimPackViewModel editor) =>
             editor.AnimationPackItems.PossibleValues.OfType<AnimationBinWh3>().Single(x => x.FileName.EndsWith("derpy_a.bin")).LocomotionGraph;
 

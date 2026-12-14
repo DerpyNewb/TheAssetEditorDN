@@ -139,7 +139,7 @@ namespace AssetEditorUpdater
             {
                 var gitHubClient = new GitHubClient(new ProductHeaderValue("AssetEditor"));
                 var releases = await gitHubClient.Repository.Release.GetAll(ForkRelease.Owner, ForkRelease.Repository);
-                return ForkRelease.Newer(releases, x => x.TagName, new Version()).FirstOrDefault();
+                return ForkRelease.Newer(releases.Where(x => !x.Prerelease && !x.Draft), x => x.TagName, new Version()).FirstOrDefault();
             }
             catch (ApiException exception)
             {

@@ -20,7 +20,7 @@ namespace AssetEditor.Services
             if (releases == null || releases.Count == 0)
                 return null;
 
-            var newerReleases = ForkRelease.Newer(releases, x => x.TagName, ForkRelease.Current);
+            var newerReleases = ForkRelease.Newer(releases.Where(x => !x.Prerelease && !x.Draft), x => x.TagName, ForkRelease.Current);
             return newerReleases.Count > 0 ? newerReleases : null;
         }
 

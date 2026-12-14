@@ -115,13 +115,6 @@ namespace AssetEditor.ViewModels
             }
         }
 
-        public static void DeleteCacheDirectory()
-        {
-            var cacheDirectory = DirectoryHelper.CacheDirectory;
-            if (Directory.Exists(cacheDirectory))
-                Directory.Delete(cacheDirectory, true);
-        }
-
         public static void InstallOnExit(string releaseDirectory)
         {
             var mainWindow = Application.Current.MainWindow;
@@ -131,14 +124,8 @@ namespace AssetEditor.ViewModels
             if (!closed)
                 return;
 
-            try
-            {
-                DeleteCacheDirectory();
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                Logging.Create<UpdaterViewModel>().Warning($"The cache was not cleared: {exception.Message}");
-            }
+            foreach (var path in ApplicationFolderCleaner.ClearCache(DirectoryHelper.CacheDirectory))
+                Logging.Create<UpdaterViewModel>().Information($"Left '{path}' in the cache, as it couldn't be deleted");
 
             var startInfo = new ProcessStartInfo(Path.Combine(releaseDirectory, UpdateInstaller.UpdaterExe))
             {

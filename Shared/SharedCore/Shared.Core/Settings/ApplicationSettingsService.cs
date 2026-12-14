@@ -18,6 +18,8 @@ namespace Shared.Core.Settings
     {
         public record GamePathPair(Game Game, string Path);
 
+        internal static readonly Vector3 DefaultVertexSelectionColour = new(1.0f, 0.47f, 0.0f);
+
         public ObservableCollection<RecentPackFileInfo> RecentPackFiles { get; set; } = [];
         public ThemeType Theme { get; set; } = ThemeType.DarkTheme;
         public BackgroundColour RenderEngineBackgroundColour { get; set; } = BackgroundColour.DarkGrey;
@@ -37,7 +39,8 @@ namespace Shared.Core.Settings
         /// <summary>Whether a mesh loads with its Tint panel's Preview capability ticked, drawing its tint and faction colours.</summary>
         public bool PreviewTintCapability { get; set; } = false;
         public int VisualEditorsGridSize { get; set; } = 10;
-        public Vector3 VertexSelectionColour { get; set; } = new Vector3(1.0f, 0.47f, 0.0f);
+        [JsonConverter(typeof(VertexSelectionColourJsonConverter))]
+        public Vector3 VertexSelectionColour { get; set; } = DefaultVertexSelectionColour;
         public string SelectedLangauge { get; set; } = "en";
         /// <summary>Minutes between autosaves of a .pack edited in place, to the backup folder; 0 turns them off.</summary>
         public int AutosaveMinutes { get; set; } = 5;
@@ -85,7 +88,8 @@ namespace Shared.Core.Settings
         private readonly ILogger _logger = Logging.Create<ApplicationSettingsService>();
 
         // Enums are saved and read only by name, so adding or reordering enum members can't change what a saved setting means.
-        // A number, as older versions saved, fails to load and the settings are reset, except the ones LegacySettingsNumbers knows
+        // OldSettingsConverter turns the numbers that 0.79 and earlier saved into names before the settings are read, and
+        // LegacySettingsNumbers those of the fork's own fields
         private static readonly JsonSerializerOptions s_jsonOptions = new()
         {
             WriteIndented = true,
@@ -103,6 +107,9 @@ namespace Shared.Core.Settings
                 return Path.Combine(DirectoryHelper.ApplicationDirectory, "ApplicationSettings.json");
             }
         }
+
+        /// <summary>Where a settings file that couldn't be read is copied before the defaults replace it.</summary>
+        public static string UnreadableSettingsFile => SettingsFile + ".unreadable";
 
         private ApplicationSettings _currentSettings = new();
         public ApplicationSettings CurrentSettings
@@ -291,14 +298,31 @@ namespace Shared.Core.Settings
         {
             try
             {
-                LoadFromJson(json);
+                LoadFromJson(OldSettingsConverter.Convert(json));
             }
-            catch (Exception exception) when (exception is JsonException or InvalidDataException)
+            catch (Exception exception) when (exception is JsonException or InvalidDataException or ArgumentException)
             {
                 _logger.Here().Error($"Unable to read the settings, resetting them to the defaults: {exception.Message}");
                 CurrentSettings = new ApplicationSettings();
                 HasResetUnreadableSettings = true;
+                KeepUnreadableFile();
                 Save();
+            }
+        }
+
+        // So that the game folders and the like can still be copied out of it by hand
+        void KeepUnreadableFile()
+        {
+            if (AllowSettingsUpdate == false)
+                return;
+
+            try
+            {
+                File.Copy(SettingsFile, UnreadableSettingsFile, true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _logger.Here().Error($"Couldn't keep a copy of the unreadable settings: {exception.Message}");
             }
         }
 

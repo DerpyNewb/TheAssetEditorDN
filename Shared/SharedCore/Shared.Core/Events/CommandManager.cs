@@ -5,7 +5,7 @@ using Shared.Core.Services;
 namespace Shared.Core.Events
 {
     public record CommandStackChangedEvent(string HintText, bool IsMutation);
-    public record CommandStackUndoEvent(string HintText);
+    public record CommandStackUndoEvent(string HintText, bool IsMutation);
     public record CommandStackRedoEvent(string HintText);
     public record CommandReplayFailedEvent(string Operation, string HintText, string Reason);
 
@@ -163,7 +163,7 @@ namespace Shared.Core.Events
                 }
             }
 
-            _eventHub.Publish(new CommandStackUndoEvent(command.HintText));
+            _eventHub.Publish(new CommandStackUndoEvent(command.HintText, command.IsMutation));
             return succeeded;
         }
 
