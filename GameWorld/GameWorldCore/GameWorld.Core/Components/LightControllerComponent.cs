@@ -17,9 +17,11 @@ namespace GameWorld.Core.Components
         private readonly IKeyboardComponent _keyboardComponent;
         private readonly RenderEngineComponent _renderEngineComponent;
         private readonly SceneRenderParametersStore _sceneRenderParametersStore;
+        private readonly IDeviceResolver _deviceResolver;
 
-        public LightControllerComponent(IKeyboardComponent keyboardComponent, RenderEngineComponent renderEngineComponent, SceneRenderParametersStore sceneRenderParametersStore)
+        public LightControllerComponent(IKeyboardComponent keyboardComponent, RenderEngineComponent renderEngineComponent, SceneRenderParametersStore sceneRenderParametersStore, IDeviceResolver deviceResolver)
         {
+            _deviceResolver = deviceResolver;
             _keyboardComponent = keyboardComponent;
             _renderEngineComponent = renderEngineComponent;
             _sceneRenderParametersStore = sceneRenderParametersStore;
@@ -41,7 +43,7 @@ namespace GameWorld.Core.Components
                 if (lerpValue >= 1)
                     _animationStart = null;
 
-                _renderEngineComponent.AddRenderItem(RenderBuckedId.Font, new FontRenderItem(_renderEngineComponent, _animationText, new Vector2(5, 20), _renderEngineComponent.Guide(alphaValue)));
+                _renderEngineComponent.AddRenderItem(RenderBuckedId.Font, new FontRenderItem(_renderEngineComponent, _animationText, ScreenText.MessagePosition(_renderEngineComponent, _deviceResolver.Device.Viewport, _animationText), _renderEngineComponent.Guide(alphaValue)));
             }
 
             base.Draw(gameTime);

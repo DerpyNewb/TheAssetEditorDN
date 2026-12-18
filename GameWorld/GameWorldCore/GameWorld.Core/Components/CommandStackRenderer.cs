@@ -15,9 +15,11 @@ namespace GameWorld.Core.Components
         private readonly RenderEngineComponent _resourceLibrary;
         private readonly IEventHub _eventHub;
         private readonly RenderEngineComponent _renderEngineComponent;
+        private readonly IDeviceResolver _deviceResolver;
 
-        public CommandStackRenderer(RenderEngineComponent resourceLibrary, IEventHub eventHub, RenderEngineComponent renderEngineComponent)
+        public CommandStackRenderer(RenderEngineComponent resourceLibrary, IEventHub eventHub, RenderEngineComponent renderEngineComponent, IDeviceResolver deviceResolver)
         {
+            _deviceResolver = deviceResolver;
             _resourceLibrary = resourceLibrary;
             _eventHub = eventHub;
             _renderEngineComponent = renderEngineComponent;
@@ -38,7 +40,7 @@ namespace GameWorld.Core.Components
                 if (lerpValue >= 1)
                     _animationStart = null;
 
-                var renderItem = new FontRenderItem(_resourceLibrary,_animationText, new Vector2(5, 20), _renderEngineComponent.Guide(alphaValue));
+                var renderItem = new FontRenderItem(_resourceLibrary, _animationText, ScreenText.MessagePosition(_resourceLibrary, _deviceResolver.Device.Viewport, _animationText), _renderEngineComponent.Guide(alphaValue));
                 _renderEngineComponent.AddRenderItem(RenderBuckedId.Font, renderItem);
             }
         }

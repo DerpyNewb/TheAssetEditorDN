@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Input;
@@ -9,6 +10,7 @@ using AssetEditor.Themes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Xna.Framework;
+using Serilog.Events;
 using Shared.Core.Games;
 using Shared.Core.Misc;
 using Shared.Core.Plugins;
@@ -27,7 +29,7 @@ namespace AssetEditor.ViewModels
         private readonly HotkeyService _hotkeys;
         private readonly IStandardDialogs _standardDialogs;
 
-        public ObservableCollection<string> AvailableLangauges { get; set; } = [];
+        public ObservableCollection<LanguageOption> AvailableLangauges { get; set; } = [];
         public ObservableCollection<ThemeType> AvailableThemes { get; set; } = [];
         public ObservableCollection<BackgroundColour> RenderEngineBackgroundColours { get; set; } = [];
         public ObservableCollection<Game> Games { get; set; } = [];
@@ -42,6 +44,7 @@ namespace AssetEditor.ViewModels
         [ObservableProperty] private ColourPickerViewModel _vertexSelectionColour;
         [ObservableProperty] private bool _startMaximised;
         [ObservableProperty] private bool _showStartPanel;
+        [ObservableProperty] private bool _checkForUpdatesAtStartup;
         [ObservableProperty] private Game _currentGame;
         [ObservableProperty] private bool _loadCaPacksByDefault;
         [ObservableProperty] private bool _showCAWemFiles;
@@ -51,6 +54,18 @@ namespace AssetEditor.ViewModels
         [ObservableProperty] private bool _backupBeforeSave;
         [ObservableProperty] private int _backupsKept;
         [ObservableProperty] private string _backupFolder;
+        [ObservableProperty] private double _cameraZoomSpeed;
+        [ObservableProperty] private double _cameraOrbitSpeed;
+        [ObservableProperty] private double _cameraPanSpeed;
+        [ObservableProperty] private bool _invertCameraZoom;
+        [ObservableProperty] private int _maxRecentPackFiles;
+        [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(ClearRecentPackFilesCommand))] private int _recentPackFileCount;
+        [ObservableProperty] private bool _detailedLogging;
+        [ObservableProperty] private int _keepLogsForDays;
+
+        /// <summary>Settings > Storage's folders, each with its size</summary>
+        public ObservableCollection<StorageFolderViewModel> StorageFolders { get; } = [];
+        public string ApplicationFolder => DirectoryHelper.ApplicationDirectory;
 
         public PluginChangesViewModel PluginChanges { get; }
         public PluginListViewModel PluginList { get; }
@@ -75,7 +90,7 @@ namespace AssetEditor.ViewModels
             PluginList = new PluginListViewModel(pluginCatalog, settingsService.CurrentSettings, localizationManager, PluginChanges);
             PluginBrowser = new PluginBrowserViewModel(pluginListService, pluginInstaller, PluginChanges, standardDialogs, localizationManager, new Version(AssetEditorHost.Version));
 
-            AvailableLangauges = new ObservableCollection<string>(_localizationManager.GetPossibleLanguages());
+            AvailableLangauges = new ObservableCollection<LanguageOption>(_localizationManager.GetPossibleLanguages().Select(x => new LanguageOption(x, LanguageName(x))));
             SelectedLanguage = _localizationManager.SelectedLangauge;
 
             AvailableThemes = new ObservableCollection<ThemeType>((ThemeType[])Enum.GetValues(typeof(ThemeType)));
@@ -88,6 +103,7 @@ namespace AssetEditor.ViewModels
 
             StartMaximised = _settingsService.CurrentSettings.StartMaximised;
             ShowStartPanel = _settingsService.CurrentSettings.ShowStartPanel;
+            CheckForUpdatesAtStartup = _settingsService.CurrentSettings.CheckForUpdatesAtStartup;
             var selectableGames = GameInformationDatabase.GetSelectableGames(Debugger.IsAttached).OrderBy(game => game.DisplayName).ToList();
             Games = new ObservableCollection<Game>(selectableGames.Select(game => game.Game));
             CurrentGame = _settingsService.CurrentSettings.CurrentGame;
@@ -104,6 +120,14 @@ namespace AssetEditor.ViewModels
                     group.Select(x => new HotkeyRow(x, localizationManager.Get(x.Name), hotkeys.Get(x.Id))).OrderBy(x => x.Name).ToList(),
                     localizationManager.Get("SettingsWindow.HotkeyClash")))
                 .OrderBy(x => x.Name).ToList();
+            CameraZoomSpeed = _settingsService.CurrentSettings.CameraZoomSpeed;
+            CameraOrbitSpeed = _settingsService.CurrentSettings.CameraOrbitSpeed;
+            CameraPanSpeed = _settingsService.CurrentSettings.CameraPanSpeed;
+            InvertCameraZoom = _settingsService.CurrentSettings.InvertCameraZoom;
+            MaxRecentPackFiles = _settingsService.CurrentSettings.MaxRecentPackFiles;
+            RecentPackFileCount = _settingsService.CurrentSettings.RecentPackFiles.Count;
+            DetailedLogging = _settingsService.CurrentSettings.DetailedLogging;
+            KeepLogsForDays = _settingsService.CurrentSettings.KeepLogsForDays;
 
             foreach (var gameInformation in selectableGames)
             {
@@ -112,6 +136,7 @@ namespace AssetEditor.ViewModels
                     {
                         GameName = $"{gameInformation.DisplayName}",
                         Game = gameInformation.Game,
+                        PathHint = GamePathHint(gameInformation),
                         Path = _settingsService.CurrentSettings.GameDirectories.FirstOrDefault(x => x.Game == gameInformation.Game)?.Path
                     });
             }
@@ -122,6 +147,8 @@ namespace AssetEditor.ViewModels
             foreach (var page in pages)
                 PluginSettingsPages.Add(page);
             SelectedPluginSettingsPage = PluginSettingsPages.FirstOrDefault();
+
+            AddStorageFolders();
 
         }
 
@@ -146,6 +173,7 @@ namespace AssetEditor.ViewModels
             _settingsService.CurrentSettings.VertexSelectionColour = VertexSelectionColour.SelectedColour;
             _settingsService.CurrentSettings.StartMaximised = StartMaximised;
             _settingsService.CurrentSettings.ShowStartPanel = ShowStartPanel;
+            _settingsService.CurrentSettings.CheckForUpdatesAtStartup = CheckForUpdatesAtStartup;
             _settingsService.CurrentSettings.CurrentGame = CurrentGame;
             _settingsService.CurrentSettings.LoadCaPacksByDefault = LoadCaPacksByDefault;
             _settingsService.CurrentSettings.ShowCAWemFiles = ShowCAWemFiles;
@@ -158,6 +186,16 @@ namespace AssetEditor.ViewModels
             _settingsService.CurrentSettings.BackupBeforeSave = BackupBeforeSave;
             _settingsService.CurrentSettings.BackupsKept = Math.Max(1, BackupsKept);
             _settingsService.CurrentSettings.BackupFolder = BackupFolder?.Trim() ?? "";
+            _settingsService.CurrentSettings.CameraZoomSpeed = ClampCameraSpeed(CameraZoomSpeed);
+            _settingsService.CurrentSettings.CameraOrbitSpeed = ClampCameraSpeed(CameraOrbitSpeed);
+            _settingsService.CurrentSettings.CameraPanSpeed = ClampCameraSpeed(CameraPanSpeed);
+            _settingsService.CurrentSettings.InvertCameraZoom = InvertCameraZoom;
+            _settingsService.CurrentSettings.MaxRecentPackFiles = Math.Clamp(MaxRecentPackFiles, 0, 100);
+            _settingsService.TrimRecentPackFiles();
+            _settingsService.CurrentSettings.DetailedLogging = DetailedLogging;
+            _settingsService.CurrentSettings.KeepLogsForDays = Math.Max(0, KeepLogsForDays);
+            // Takes effect now, unlike most settings, so a problem can be reproduced without restarting
+            Logging.SetFileLevel(DetailedLogging ? LogEventLevel.Debug : LogEventLevel.Information);
             PluginList.ApplyTo(_settingsService.CurrentSettings);
             foreach (var page in PluginSettingsPages)
                 page.Apply(_settingsService);
@@ -179,7 +217,79 @@ namespace AssetEditor.ViewModels
             if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
                 BackupFolder = dialog.SelectedPath;
         }
+
+        // Shown in a game's empty folder box: that game's own example path where its Steam folder is known
+        private string GamePathHint(GameInformation game) => game.SteamInstallFolder is { } folder
+            ? string.Format(_localizationManager.Get("SettingsWindow.GameDataPathHint"), game.DisplayName, folder)
+            : string.Format(_localizationManager.Get("SettingsWindow.GameDataPathHintNoExample"), game.DisplayName);
+
+        /// <summary>A language as the language list shows it: its name in that language, then its standard tag. The
+        /// file codes are AssetEditor's own; "cn" holds Simplified Chinese.</summary>
+        public static string LanguageName(string code) => code switch
+        {
+            "en" => "English (en)",
+            "cn" => "简体中文 (zh-Hans)",
+            "fr" => "Français (fr)",
+            _ => NativeName(code),
+        };
+
+        // Windows makes up a culture for any well-formed tag, so only the ones it knows are named
+        private static string NativeName(string code)
+        {
+            var culture = CultureInfo.GetCultures(CultureTypes.AllCultures).FirstOrDefault(x => string.Equals(x.Name, code, StringComparison.OrdinalIgnoreCase));
+            return culture == null || culture.Name.Length == 0 ? code : $"{culture.NativeName} ({code})";
+        }
+
+        /// <summary>Asks, then resets the settings on every tab but the plugins' and saves them. Returns whether it did,
+        /// so the window can close: the values it shows are out of date then.</summary>
+        public bool ResetToDefaults()
+        {
+            var answer = _standardDialogs.ShowYesNoBox(_localizationManager.Get("SettingsWindow.ResetQuestion"), _localizationManager.Get("SettingsWindow.ResetButton"));
+            if (answer != ShowMessageBoxResult.OK)
+                return false;
+
+            _settingsService.ResetToDefaults();
+            _settingsService.Save();
+            Logging.SetFileLevel(_settingsService.CurrentSettings.DetailedLogging ? LogEventLevel.Debug : LogEventLevel.Information);
+            _standardDialogs.ShowDialogBox(_localizationManager.Get("SettingsWindow.RestartNeeded"), _localizationManager.Get("SettingsWindow.SavedTitle"));
+            return true;
+        }
+
+        // The sliders' range, rounded to their 0.1 steps
+        public const double MinCameraSpeed = 0.1, MaxCameraSpeed = 5;
+        private static float ClampCameraSpeed(double speed) =>
+            double.IsFinite(speed) ? (float)Math.Round(Math.Clamp(speed, MinCameraSpeed, MaxCameraSpeed), 1) : 1;
+
+        // Straight away, like the folders' Clear buttons, not on Save
+        [RelayCommand(CanExecute = nameof(HasRecentPackFiles))]
+        private void ClearRecentPackFiles()
+        {
+            _settingsService.CurrentSettings.RecentPackFiles.Clear();
+            _settingsService.Save();
+            RecentPackFileCount = 0;
+        }
+
+        private bool HasRecentPackFiles() => RecentPackFileCount > 0;
+
+        [RelayCommand] private static void OpenApplicationFolder() => DirectoryHelper.OpenOrFocusFolder(DirectoryHelper.ApplicationDirectory);
+
+        private void AddStorageFolders()
+        {
+            string Text(string key) => _localizationManager.Get(key);
+            StorageFolderViewModel Folder(string key, string path, Func<IReadOnlyList<string>> clear) =>
+                new(Text($"SettingsWindow.Folder.{key}"), Text($"SettingsWindow.Folder.{key}Tooltip"), path, Text($"SettingsWindow.Folder.{key}ClearTooltip"), clear);
+
+            StorageFolders.Add(Folder("Cache", DirectoryHelper.CacheDirectory, () => ApplicationFolderCleaner.ClearCache(DirectoryHelper.CacheDirectory)));
+            StorageFolders.Add(Folder("Logs", DirectoryHelper.LogDirectory, () => { Logging.DeleteAllLogs(DirectoryHelper.LogDirectory); return []; }));
+            StorageFolders.Add(Folder("Temp", DirectoryHelper.Temp, () => ApplicationFolderCleaner.ClearFolder(DirectoryHelper.Temp)));
+            StorageFolders.Add(Folder("Reports", DirectoryHelper.ReportsDirectory, () => ApplicationFolderCleaner.ClearFolder(DirectoryHelper.ReportsDirectory)));
+
+            foreach (var folder in StorageFolders)
+                _ = folder.RefreshSizeAsync();
+        }
     }
+
+    public record LanguageOption(string Code, string Name);
 
     public class GamePathItem : NotifyPropertyChangedImpl
     {
@@ -190,6 +300,8 @@ namespace AssetEditor.ViewModels
 
         string _path;
         public string Path { get => _path; set => SetAndNotify(ref _path, value); }
+
+        public string PathHint { get; init; } = string.Empty;
 
         public ICommand BrowseCommand { get; set; }
 

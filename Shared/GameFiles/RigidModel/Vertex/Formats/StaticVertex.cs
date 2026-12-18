@@ -25,7 +25,7 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
             var vertex = new CommonVertex()
             {
                 // VertexFormat = ´default` format has X and Z swapped 
-                Position = VertexLoadHelper.CreatVector4HalfFloat(vertexData.position).ToVector4(1),
+                Position = VertexLoadHelper.CreatVector4HalfFloat(vertexData.position, rmvVersion).ToVector4(1),
 
                 // 'bitangent' is stored before 'tangent' when VertexFormat = ´default`
                 Normal = SwapXZ(VertexLoadHelper.CreatVector4Byte(vertexData.normal).ToVector3()),
@@ -37,6 +37,7 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
 
                 Colour = VertexLoadHelper.CreateColourFromBytes(vertexData.RGBA),
 
+                RawPositionW = rmvVersion == RmvVersionEnum.RMV2_V9 ? BitConverter.ToHalf(vertexData.position, 6) : null,
                 BoneIndex = new byte[0],
                 BoneWeight = new float[0]
             };
@@ -49,7 +50,7 @@ namespace Shared.GameFormats.RigidModel.Vertex.Formats
             if (vertex.WeightCount != 0 || vertex.BoneIndex.Length != 0 || vertex.BoneWeight.Length != 0)
                 throw new Exception($"Unexpected vertex weights for {Type}");
 
-            var position = VertexLoadHelper.CreateHalfBytes(VertexLoadHelper.CreatePositionForVersion(vertex.Position, rmvVersion, isSkinned: false));
+            var position = VertexLoadHelper.CreateHalfBytes(VertexLoadHelper.CreatePositionForVersion(vertex.Position, rmvVersion, isSkinned: false, vertex.RawPositionW));
 
             var typedVert = new Data()
             {

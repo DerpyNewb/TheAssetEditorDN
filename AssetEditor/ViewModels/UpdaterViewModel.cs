@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using Octokit;
 using Shared.Core.Misc;
 using Shared.Core.Services;
+using Shared.Core.Settings;
 using Application = System.Windows.Application;
 
 namespace AssetEditor.ViewModels
@@ -20,9 +21,10 @@ namespace AssetEditor.ViewModels
         public string ReleaseNotes { get; } = release.Body;
     }
 
-    public partial class UpdaterViewModel(LocalizationManager localisationManager) : ObservableObject
+    public partial class UpdaterViewModel(LocalizationManager localisationManager, ApplicationSettingsService settingsService) : ObservableObject
     {
         private readonly LocalizationManager _localisationManager = localisationManager;
+        private readonly ApplicationSettingsService _settingsService = settingsService;
 
         private readonly ILogger _logger = Logging.Create<UpdaterViewModel>();
         private Action? _closeAction;
@@ -171,6 +173,16 @@ namespace AssetEditor.ViewModels
             {
                 return true;
             }
+        }
+
+        // Not offered again at startup until a newer release than this one comes out
+        [RelayCommand] public void SkipVersion()
+        {
+            var latestVersion = ForkRelease.Parse(_newerReleases[0].TagName);
+            _logger.Information($"Skipping the update to version {latestVersion}");
+            _settingsService.CurrentSettings.SkippedUpdateVersion = latestVersion?.ToString();
+            _settingsService.Save();
+            CloseWindowAction();
         }
 
         [RelayCommand] public void CloseWindowAction()

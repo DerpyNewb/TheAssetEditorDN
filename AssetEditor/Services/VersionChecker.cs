@@ -38,5 +38,10 @@ namespace AssetEditor.Services
                 return null;
             }
         }
+
+        /// <summary>Whether the user skipped this release, or a newer one, in the update window. A skipped version that
+        /// can't be read skips nothing.</summary>
+        public static bool IsSkipped(Release newestRelease, string? skippedVersion) =>
+            Version.TryParse(skippedVersion, out var skipped) && ForkRelease.Parse(newestRelease.TagName) is { } version && version <= skipped;
     }
 }

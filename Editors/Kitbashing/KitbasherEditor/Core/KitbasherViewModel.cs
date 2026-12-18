@@ -6,6 +6,7 @@ using Editors.KitbasherEditor.Core.Animation;
 using Editors.KitbasherEditor.Core.MenuBarViews;
 using Editors.KitbasherEditor.Core.SceneExplorer;
 using Editors.KitbasherEditor.Core.SceneNodeEditor;
+using Editors.KitbasherEditor.Events;
 using Editors.KitbasherEditor.Events.Handlers;
 using Editors.KitbasherEditor.Interactions;
 using Editors.KitbasherEditor.Services;
@@ -95,6 +96,7 @@ namespace Editors.KitbasherEditor.Core
             eventHub.Register<ScopedFileSavedEvent>(this, OnFileSaved);
             eventHub.Register<CommandStackChangedEvent>(this, OnCommandStackChanged);
             eventHub.Register<CommandStackUndoEvent>(this, OnCommandUndone);
+            eventHub.Register<KitbashPanelEditedEvent>(this, _ => HasUnsavedChanges = true);
             eventHub.Register<UiCommands.KitbashOpenModelRequestedEvent>(this, OnOpenModelRequested);
             skeletonChangedHandler.Subscribe(eventHub);
             

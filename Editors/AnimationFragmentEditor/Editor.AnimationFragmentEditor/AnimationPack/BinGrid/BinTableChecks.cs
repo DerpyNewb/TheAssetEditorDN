@@ -313,7 +313,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.BinGrid
             var result = true;
 
             // Read once per Deep pass, not once per rider variant.
-            var animPack = _loadedAnimPack ??= AnimationPackSerializer.Load(animpack.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animpack));
+            var animPack = _loadedAnimPack ??= AnimationPackSerializer.Load(animpack, pfs);
             var itemNames = animPack.Files.ToList();
 
             var findMountBinReference = itemNames.Find(x => x.FileName.Contains(mountBinReference));

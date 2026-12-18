@@ -6,6 +6,7 @@ using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material.Emissive;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material.MetalRough;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material.SpecGloss;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material.Tint;
+using Editors.KitbasherEditor.Events;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.Rendering;
@@ -31,6 +32,7 @@ namespace Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material
         private readonly IStandardDialogs _standardDialogs;
         private readonly LocalizationManager _localizationManager;
         private readonly global::Shared.Ui.Common.ValueUndo? _undo;
+        private readonly IEventHub _eventHub;
         Rmv2MeshNode? _currentNode;
 
         [ObservableProperty] List<CapabilityMaterialsEnum> _possibleMaterialTypes;
@@ -53,8 +55,10 @@ namespace Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material
             IPackFileDialogs packFileDialogs,
             IStandardDialogs standardDialogs,
             LocalizationManager localizationManager,
+            IEventHub eventHub,
             global::Shared.Ui.Common.ValueUndo? undo = null)
         {
+            _eventHub = eventHub;
             _standardDialogs = standardDialogs;
             _localizationManager = localizationManager;
             _uiCommandFactory = uiCommandFactory;
@@ -79,6 +83,9 @@ namespace Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material
             Blood = CreateCapabilityView<BloodCapability, BloodViewModel>(material, (cap) => new BloodViewModel(cap, _uiCommandFactory, _packFileService, _resourceLibrary, _packFileDialogs, _standardDialogs, _localizationManager));
             Emissive = CreateCapabilityView<EmissiveCapability, EmissiveViewModel>(material, (cap) => new EmissiveViewModel(cap, _uiCommandFactory, _packFileService, _resourceLibrary, _packFileDialogs, _standardDialogs, _localizationManager, _undo));
             Tint = CreateCapabilityView<TintCapability, TintViewModel>(material, (cap) => new TintViewModel(cap, _undo));
+
+            foreach (var panel in new ObservableObject?[] { MetalRough, SpecGloss, AdvanceRvmMaterial, Blood, Emissive, Tint })
+                KitbashPanelEditWatcher.Watch(panel, () => _eventHub.Publish(new KitbashPanelEditedEvent()));
         }
 
         partial void OnCurrentMaterialTypeChanged(CapabilityMaterialsEnum? oldValue, CapabilityMaterialsEnum? newValue)
@@ -89,6 +96,7 @@ namespace Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material
 
             var newMaterial = _materialFactory.ChangeMaterial(_currentNode.Material, newValue.Value);
             _currentNode.Material = newMaterial;
+            _eventHub.Publish(new KitbashPanelEditedEvent());
 
             // Hack to refresh selection and re-render the UI with the new material type selected
             var oldState = _selectionManager.GetStateCopy();

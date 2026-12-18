@@ -54,6 +54,7 @@ namespace Test.E2EVerification
                 "GameDirectores" => ViewModel("GamePathItem"),
                 "HotkeyGroups" => typeof(HotkeyGroup),
                 "Rows" => typeof(HotkeyRow),
+                "StorageFolders" => ViewModel("StorageFolderViewModel"),
                 var source => throw new InvalidOperationException($"a list of {source} the test does not know"),
             };
         }
@@ -72,21 +73,22 @@ namespace Test.E2EVerification
         }
 
         [Test]
-        public void TheView_IsFiveTabs_AndEverySettingSitsInOneOfThem_UnderAGroupTitle()
+        public void TheView_IsSixTabs_AndEverySettingSitsInOneOfThem_UnderAGroupTitle()
         {
             var view = View();
             var tabs = SettingsTabs(view);
             Assert.That(TopTabs(view).Count(IsPluginTab), Is.EqualTo(2), "the Plugins and Plugin settings tabs");
             // A setting is a field CommunityToolkit makes a property of; the generated name drops the underscore and capitalises.
-            // The plugin tabs' own state, such as the plugin settings page picked, is not one.
-            var pluginTabState = TopTabs(view).Where(IsPluginTab).SelectMany(Bindings).Select(x => x.Path).ToHashSet();
+            // The plugin tabs' own state, such as the plugin settings page picked, is not one, and neither is the count that
+            // enables the recent files' Clear button.
+            var pluginTabState = TopTabs(view).Where(IsPluginTab).SelectMany(Bindings).Select(x => x.Path).Append("RecentPackFileCount").ToHashSet();
             var settings = ViewModel("SettingsViewModel").GetFields(BindingFlags.NonPublic | BindingFlags.Instance)
                 .Where(f => f.GetCustomAttribute<ObservablePropertyAttribute>() != null)
                 .Select(f => char.ToUpperInvariant(f.Name[1]) + f.Name[2..]).Where(x => !pluginTabState.Contains(x)).ToList();
 
             var placed = settings.ToDictionary(s => s, s => tabs.Count(t => Bindings(t).Any(b => b.Path == s)));
 
-            Assert.That(tabs, Has.Count.EqualTo(5));
+            Assert.That(tabs, Has.Count.EqualTo(6));
             Assert.That(settings, Has.Count.GreaterThan(5), "the view model's settings were not found");
             Assert.That(placed.Where(x => x.Value != 1).Select(x => x.Key), Is.Empty, "a setting in no tab, or in two");
             Assert.That(tabs.Where(t => t.Descendants(Wpf + "TextBlock").Any(b => (string?)b.Attribute("Style") == "{StaticResource GroupTitle}") == false), Is.Empty,
@@ -158,8 +160,9 @@ namespace Test.E2EVerification
         internal static List<string> LocKeys(params string[] files) =>
             files.SelectMany(f => LocKey.Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value)).Distinct().ToList();
 
-        // The host's strings and every plugin's, which sit beside each plugin's csproj
-        internal static List<string> MissingInALanguage(List<string> keys) => new[] { "En", "Fr", "Cn" }.SelectMany(lang =>
+        // The host's strings and every plugin's, which sit beside each plugin's csproj. French holds only what has been
+        // translated since 0.81 and LocalizationManager falls back to English for the rest, so it is not required here.
+        internal static List<string> MissingInALanguage(List<string> keys) => new[] { "En", "Cn" }.SelectMany(lang =>
         {
             var files = new[] { Path.Combine(Root(), "AssetEditor", $"Language_{lang}.json") }
                 .Concat(Directory.EnumerateFiles(Path.Combine(Root(), "Editors"), $"Language_{lang}.json", SearchOption.AllDirectories)

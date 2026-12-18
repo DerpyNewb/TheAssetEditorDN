@@ -21,6 +21,9 @@ namespace Shared.Core.Settings
         internal static readonly Vector3 DefaultVertexSelectionColour = new(1.0f, 0.47f, 0.0f);
 
         public ObservableCollection<RecentPackFileInfo> RecentPackFiles { get; set; } = [];
+
+        // How many packs and projects File > Open Recent lists. 0 lists none
+        public int MaxRecentPackFiles { get; set; } = 15;
         public ThemeType Theme { get; set; } = ThemeType.DarkTheme;
         public BackgroundColour RenderEngineBackgroundColour { get; set; } = BackgroundColour.DarkGrey;
         /// <summary>The XML/HTML text editor's background, from the same list; its syntax colours are adjusted to read on it.</summary>
@@ -28,17 +31,34 @@ namespace Shared.Core.Settings
         public bool StartMaximised { get; set; } = false;
         /// <summary>The start panel (project or a .pack edited in place) each time the app opens.</summary>
         public bool ShowStartPanel { get; set; } = true;
+
+        // Asks GitHub for a newer release at startup and offers it. Nothing is installed unless the user clicks Update
+        public bool CheckForUpdatesAtStartup { get; set; } = true;
+
+        // The DN release the user chose to skip in the update window, e.g. "2.6". A newer one than it is offered again
+        public string? SkippedUpdateVersion { get; set; }
+
+        // Debug messages in the log file too, for a bug report
+        public bool DetailedLogging { get; set; } = false;
+
+        // Log files older than this are deleted at startup. 0 keeps them all
+        public int KeepLogsForDays { get; set; } = 30;
         public List<GamePathPair> GameDirectories { get; set; } = [];
         // The game specified determines pack file read and write and how tools handle some files.
         public Game CurrentGame { get; set; } = Game.Warhammer3;
         public bool LoadCaPacksByDefault { get; set; } = true;
         public bool ShowCAWemFiles { get; set; } = false;
         public bool IsFirstTimeStartingApplication { get; set; } = true;
-        public bool IsDeveloperRun { get; set; } = false;
         public bool OnlyLoadLod0ForReferenceMeshes { get; set; } = true;
         /// <summary>Whether a mesh loads with its Tint panel's Preview capability ticked, drawing its tint and faction colours.</summary>
         public bool PreviewTintCapability { get; set; } = false;
         public int VisualEditorsGridSize { get; set; } = 10;
+
+        // Multipliers for the 3D view's own Alt + mouse camera, 1 being the original speed
+        public float CameraZoomSpeed { get; set; } = 1;
+        public float CameraOrbitSpeed { get; set; } = 1;
+        public float CameraPanSpeed { get; set; } = 1;
+        public bool InvertCameraZoom { get; set; } = false;
         [JsonConverter(typeof(VertexSelectionColourJsonConverter))]
         public Vector3 VertexSelectionColour { get; set; } = DefaultVertexSelectionColour;
         public string SelectedLangauge { get; set; } = "en";
@@ -230,8 +250,46 @@ namespace Shared.Core.Settings
                 recentPackFiles.Remove(existing);
 
             recentPackFiles.Add(newEntry);
+            TrimRecentPackFiles();
+        }
 
-            if (recentPackFiles.Count > 15)
+        // What Reset to defaults keeps: the language, the plugins' settings and on/off state, and what isn't on the
+        // settings window. Unknown fields, which a newer version wrote, are kept too.
+        static readonly HashSet<string> s_keptOnReset =
+        [
+            nameof(ApplicationSettings.SelectedLangauge),
+            nameof(ApplicationSettings.Plugins),
+            nameof(ApplicationSettings.DisabledPlugins),
+            nameof(ApplicationSettings.HiddenPanels),
+            nameof(ApplicationSettings.RecentPackFiles),
+            nameof(ApplicationSettings.SkippedUpdateVersion),
+            nameof(ApplicationSettings.IsFirstTimeStartingApplication),
+            nameof(ApplicationSettings.OtherFields),
+            nameof(ApplicationSettings.KitbashSaveChoices),
+            nameof(ApplicationSettings.CustomMetaPrefix),
+            nameof(ApplicationSettings.BlenderPath),
+            nameof(ApplicationSettings.EnableDirectPackEditing),
+            nameof(ApplicationSettings.BackupPacksOnFirstSave),
+        ];
+
+        /// <summary>Settings > Reset to defaults: every other setting, the game folders included, goes back to its
+        /// default. The settings object stays the same one, so what holds it sees the change.</summary>
+        public void ResetToDefaults()
+        {
+            var defaults = new ApplicationSettings();
+            foreach (var property in typeof(ApplicationSettings).GetProperties())
+            {
+                if (property.CanWrite && !s_keptOnReset.Contains(property.Name))
+                    property.SetValue(CurrentSettings, property.GetValue(defaults));
+            }
+            TrimRecentPackFiles();
+        }
+
+        /// <summary>Drops the oldest recent packs past <see cref="ApplicationSettings.MaxRecentPackFiles"/>.</summary>
+        public void TrimRecentPackFiles()
+        {
+            var recentPackFiles = CurrentSettings.RecentPackFiles;
+            while (recentPackFiles.Count > Math.Max(0, CurrentSettings.MaxRecentPackFiles))
                 recentPackFiles.RemoveAt(0);
         }
 

@@ -84,15 +84,15 @@ namespace Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.MainEditable
 
         partial void OnSkeletonNameChanged(string? oldValue, string? newValue)
         {
-            var cleanSkeletonName = "";
-            if (!string.IsNullOrWhiteSpace(newValue))
-                cleanSkeletonName = Path.GetFileNameWithoutExtension(newValue);
+            // The filter box sends null each time typing refilters its list. That is not a pick, and since 0.81 the root scene
+            // clears its skeleton for a name it can't find, so it must not reach it.
+            if (string.IsNullOrWhiteSpace(newValue))
+                return;
             var skeletonBefore = _kitbasherRootScene.Skeleton?.SkeletonName;
-            _kitbasherRootScene.SetSkeletonFromName(cleanSkeletonName);
+            _kitbasherRootScene.SetSkeletonFromName(Path.GetFileNameWithoutExtension(newValue));
 
             // Changing the skeleton can make the current attachment points invalid, so rebuild them when the scene's skeleton
-            // changed - not when the name did. The filter box sends null each time typing refilters its list, and that keeps
-            // the skeleton; keyed on the old name, the pick that followed found it null and kept the old skeleton's points.
+            // changed - not when the name did: keyed on the old name, a pick after typing found it null and kept the old points.
             if (_kitbasherRootScene.Skeleton?.SkeletonName != skeletonBefore)
                 ResetAttachmentPointList();
         }
