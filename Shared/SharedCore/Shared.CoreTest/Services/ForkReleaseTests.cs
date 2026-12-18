@@ -30,6 +30,7 @@ namespace Shared.CoreTest.Services
             Assert.That(ForkRelease.Newer(new[] { "v0.79-dn-v2.3" }, x => x, new Version(2, 2)), Has.Count.EqualTo(1), "2.3 is offered to 2.2");
             Assert.That(ForkRelease.Newer(new[] { "v0.79.1-dn-v2.4" }, x => x, new Version(2, 3)), Has.Count.EqualTo(1), "2.4 is offered to 2.3");
             Assert.That(ForkRelease.Newer(new[] { "v0.80-dn-v2.5" }, x => x, new Version(2, 4)), Has.Count.EqualTo(1), "2.5 is offered to 2.4");
+            Assert.That(ForkRelease.Newer(new[] { "v0.81-dn-v2.6" }, x => x, new Version(2, 5)), Has.Count.EqualTo(1), "2.6 is offered to 2.5");
         }
 
         [Test]
