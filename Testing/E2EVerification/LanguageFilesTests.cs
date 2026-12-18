@@ -56,6 +56,20 @@ namespace E2EVerification
             }
         }
 
+        // Unlike French, the fork keeps its Chinese translation complete
+        [TestCaseSource(nameof(OwnerNames))]
+        public void Chinese_has_every_english_key(string owner)
+        {
+            var read = Owners().Single(x => x.Owner == owner).Read;
+            var english = read("En");
+            if (english == null)
+                return;
+
+            var chinese = read("Cn");
+            Assert.That(chinese, Is.Not.Null, $"{owner} has no Cn language file");
+            Assert.That(english.Keys.Except(chinese!.Keys), Is.Empty, $"keys in {owner}'s English file but not its Cn one");
+        }
+
         [Test]
         public void No_key_is_defined_by_two_owners()
         {

@@ -497,7 +497,7 @@
   "SettingsWindow.PreviewTintCapabilityTooltip": "Whether a mesh loads with Preview capability ticked in its Tint panel, which draws its tint and faction colours. Applies to meshes loaded after the change.",
   "MenuBar.File.CreateNewPack": "Create a new packfile",
   "MenuBar.File.RestoreBackup": "Restore backup",
-  "MenuBar.File.RestoreBackup.ToolTip": "Put a pack back to one of its backups (Settings > Saving), without opening it. Lists the packs opened lately that have backups.",
+  "MenuBar.File.RestoreBackup.ToolTip": "Put a pack back to one of its backups (Settings > Saving), without opening it. Lists every pack that has backups.",
   "MenuBar.File.ImportModel": "Import 3D model...",
   "MenuBar.File.OpenPack": "Open Packfile",
   "MenuBar.File.OpenPack.ToolTip": "Open a .pack to edit it directly: Save writes back into the same file. Don't have it open in RPFM at the same time.",

@@ -106,6 +106,14 @@ namespace Shared.CoreTest.PackFiles.Utility
         }
 
         [Test]
+        public void Packs_NamesEachBackedUpPackByItsPath()
+        {
+            Assert.That(PackBackups.Packs(_settings), Is.Empty);
+            PackBackups.CopyBeforeSave(_path, _settings);
+            Assert.That(PackBackups.Packs(_settings), Is.EqualTo(new[] { _path }));
+        }
+
+        [Test]
         public void NothingOnDisk_NothingCopied() =>
             Assert.That(PackBackups.CopyBeforeSave(Path.Combine(_dir, "new.pack"), _settings), Is.Null);
     }

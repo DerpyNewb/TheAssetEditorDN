@@ -83,6 +83,7 @@ namespace AssetEditor.ViewModels
             var packs = _settingsService.CurrentSettings.RecentPackFiles
                 .Where(x => x.ContainerType == PackFileContainerType.Normal && !x.IsReadOnly)
                 .Select(x => x.Path)
+                .Concat(PackBackups.Packs(_settingsService.CurrentSettings))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             foreach (var pack in packs)
             {

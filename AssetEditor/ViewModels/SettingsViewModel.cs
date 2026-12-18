@@ -248,9 +248,16 @@ namespace AssetEditor.ViewModels
             if (answer != ShowMessageBoxResult.OK)
                 return false;
 
+            var themeBefore = _settingsService.CurrentSettings.Theme;
             _settingsService.ResetToDefaults();
             _settingsService.Save();
-            Logging.SetFileLevel(_settingsService.CurrentSettings.DetailedLogging ? LogEventLevel.Debug : LogEventLevel.Information);
+            var settings = _settingsService.CurrentSettings;
+            // Applied now, as Save applies them, so the message's "everything else is already applied" holds
+            if (settings.Theme != themeBefore)
+                ThemesController.SetTheme(settings.Theme);
+            global::Editors.Shared.Core.Editors.TextEditor.TextEditorTheme.Apply(settings.TextEditorBackgroundColour);
+            _hotkeys.Set(_hotkeys.Definitions.ToDictionary(x => x.Id, x => x.Default));
+            Logging.SetFileLevel(settings.DetailedLogging ? LogEventLevel.Debug : LogEventLevel.Information);
             _standardDialogs.ShowDialogBox(_localizationManager.Get("SettingsWindow.RestartNeeded"), _localizationManager.Get("SettingsWindow.SavedTitle"));
             return true;
         }

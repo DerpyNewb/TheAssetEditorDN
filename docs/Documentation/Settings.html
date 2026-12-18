@@ -15,75 +15,100 @@
     </p>
 
     <p>
-        Click <b>Save</b> to keep your changes. Most of them take effect the next time AssetEditor starts. The camera
-        speeds and detailed logging apply as soon as you save. The <b>Clear</b> buttons on the Storage tab and
-        <b>Clear list</b> on the Pack files tab act straight away, without Save.
+        Click <b>Save</b> to keep your changes. A new game, game folder or language takes effect when AssetEditor restarts,
+        and everything else applies as soon as you save. The <b>Clear</b> buttons on the Storage tab and <b>Clear list</b>
+        on the General tab act straight away, without Save.
     </p>
 
     <h2>General</h2>
     <figure>
         <img class="doc-image" src="Images\AssetEditor_Settings_General.png" alt="The General tab of the settings window">
-        <figcaption>The General tab, with the Warhammer III data folder set.</figcaption>
     </figure>
     <ul>
         <li><b>Selected language</b> - the language of AssetEditor's menus and windows.</li>
-        <li><b>Theme</b> - dark or light colours.</li>
+        <li><b>Theme</b> - the colours of AssetEditor's windows.</li>
         <li><b>Start maximised</b> - opens the main window maximised.</li>
-        <li>
-            <b>Selected game</b> - the game you're modding. Its packs are loaded at startup, new packs are saved in its
-            format, and some tools work differently for it.
-        </li>
+        <li><b>Show the start panel</b> - asks each time AssetEditor opens whether to work on a project or edit a .pack directly.</li>
         <li>
             <b>Check for updates at startup</b> - each time AssetEditor starts, it asks GitHub whether there's a newer
             version, and offers it. Nothing is installed unless you click <b>Update</b>. See <a href="#updates">Updates</a>.
         </li>
         <li>
-            <b>Game Files</b> - each game's <code>data</code> folder, the one that holds its .pack files. Only the selected
-            game's folder is needed. Click <b>...</b> to choose it. An empty box shows an example of where that game's
-            folder usually is.
+            <b>Recent files to list</b> - how many packs and projects <b>File &gt; Open Recent</b> lists, up to 100.
+            0 lists none. <b>Clear list</b> empties it.
         </li>
-    </ul>
-
-    <div class="note">
-        If the selected game or its folder is wrong, parts of AssetEditor won't work as expected.
-    </div>
-
-    <h2>Pack files</h2>
-    <figure>
-        <img class="doc-image" src="Images\AssetEditor_Settings_PackFiles.png" alt="The Pack files tab of the settings window">
-    </figure>
-    <ul>
+        <li>
+            <b>Selected game</b> - the game you're modding. Its packs are loaded at startup, new packs are saved in its
+            format, and some tools work differently for it.
+        </li>
         <li>
             <b>Load game file on startup</b> - loads the selected game's packs when AssetEditor starts, so their files can
             be browsed and used. Turn it off to start faster.
         </li>
         <li><b>Show WEM files</b> - lists the .wem audio files of the game's own packs in the pack tree. There are many.</li>
-        <li>
-            <b>Also edit .pack files directly</b> and <b>Back up a .pack the first time it's saved</b> - see
-            <a href="PackFileHandling.html">PackFile Handling</a>.
-        </li>
-        <li>
-            <b>Recent files to list</b> - how many packs and projects <b>File &gt; Open Recent</b> lists, up to 100.
-            0 lists none. <b>Clear list</b> empties it.
-        </li>
     </ul>
 
-    <h2>Viewport</h2>
+    <div class="note">
+        If the selected game or its folder on the Game folders tab is wrong, parts of AssetEditor won't work as expected.
+    </div>
+
+    <h2>Rendering</h2>
     <figure>
-        <img class="doc-image" src="Images\AssetEditor_Settings_Viewport.png" alt="The Viewport tab of the settings window">
+        <img class="doc-image" src="Images\AssetEditor_Settings_Rendering.png" alt="The Rendering tab of the settings window">
     </figure>
     <ul>
         <li><b>Render engine background colour</b> - the background of the 3D views.</li>
-        <li><b>Only load Lod0 for reference meshes</b> - a reference mesh added in Kitbash brings only its first LOD, to save memory.</li>
         <li><b>Grid Size</b> - no editor uses this at the moment.</li>
-        <li><b>Vertex Selection Colour</b> - the colour of selected vertices. Click it to choose another.</li>
         <li>
             <b>Zoom speed</b>, <b>Orbit speed</b> and <b>Pan speed</b> - how fast the mouse wheel, Alt + left drag and
             Alt + right drag move the camera, from 0.1&times; to 5.0&times;. 1.0&times; is the speed AssetEditor always had.
             See <a href="CameraControl.html">Camera Control</a>.
         </li>
         <li><b>Invert zoom direction</b> - scrolling the wheel forward zooms out instead of in.</li>
+        <li><b>Background (XML, HTML)</b> - the background of the text editor, separate from the theme.</li>
+        <li><b>Only load Lod0 for reference meshes</b> - a reference mesh added in Kitbash brings only its first LOD, to save memory.</li>
+        <li><b>Vertex Selection Colour</b> - the colour of selected vertices. Click it to choose another.</li>
+        <li>
+            <b>Preview capability on new meshes</b> - whether a mesh loads with Preview capability ticked in its Tint panel,
+            which draws its tint and faction colours.
+        </li>
     </ul>
+
+    <h2>Saving</h2>
+    <figure>
+        <img class="doc-image" src="Images\AssetEditor_Settings_Saving.png" alt="The Saving tab of the settings window">
+    </figure>
+    <ul>
+        <li>
+            <b>Autosave every (minutes)</b> - a .pack you edit directly that has unsaved changes is written, changes
+            included, to the backup folder. The .pack itself is only written when you save. 0 turns autosave off. Projects
+            aren't autosaved, because each save already writes their files to the project folder.
+        </li>
+        <li><b>Back up the .pack before each save</b> - copies the .pack on disk to the backup folder before a save replaces it.</li>
+        <li><b>Backups kept per .pack</b> - autosaves and backups count together. Past this number, the oldest is deleted.</li>
+        <li>
+            <b>Backup folder</b> - where the backups go. Keep it out of the game's data folder, because the game loads every
+            .pack there.
+        </li>
+    </ul>
+    <p>To put a backup back, use <b>File &gt; Restore Backup</b>.</p>
+
+    <h2>Hotkeys</h2>
+    <p>
+        Click a box, then press the keys you want. Esc and Tab can't be used. <b>Default</b> puts a hotkey back and
+        <b>Clear</b> removes it. While the 3D view has focus it also reads a few keys itself: F1, F2, F3 and F9 change the
+        selection mode, and F4 resets the camera.
+    </p>
+
+    <h2>Game folders</h2>
+    <figure>
+        <img class="doc-image" src="Images\AssetEditor_Settings_GameFolders.png" alt="The Game folders tab of the settings window">
+        <figcaption>The Game folders tab, with the Warhammer III data folder set.</figcaption>
+    </figure>
+    <p>
+        Each game's <code>data</code> folder, the one that holds its .pack files. Only the selected game's folder is
+        needed. Click <b>...</b> to choose it. An empty box shows an example of where that game's folder usually is.
+    </p>
 
     <h2>Storage</h2>
     <figure>
@@ -117,10 +142,10 @@
 
     <h2>Reset to defaults</h2>
     <p>
-        <b>Reset to defaults</b> puts the settings on the General, Pack files, Viewport and Storage tabs back as they were
-        when AssetEditor was installed, after asking. That clears the game folders too, so set the selected game's folder
-        again afterwards. The language, the plugins and their settings, and the recent files are kept. Restart AssetEditor
-        afterwards.
+        <b>Reset to defaults</b> puts every setting outside the plugin tabs back as it was when AssetEditor was installed,
+        after asking. That clears the game folders and hotkeys too, so set the selected game's folder again afterwards.
+        The language, the plugins and their settings, and the recent files are kept, and so are settings you choose
+        elsewhere, such as Kitbash's save choices. Restart AssetEditor afterwards.
     </p>
 
     <h2 id="updates">Updates</h2>

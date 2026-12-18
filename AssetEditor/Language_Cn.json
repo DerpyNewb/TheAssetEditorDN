@@ -497,7 +497,7 @@
   "SettingsWindow.PreviewTintCapabilityTooltip": "网格加载时是否勾选其色调面板中的“预览能力”，以显示色调和阵营颜色。仅对更改后加载的网格生效。",
   "MenuBar.File.CreateNewPack": "新建 Pack 文件",
   "MenuBar.File.RestoreBackup": "恢复备份",
-  "MenuBar.File.RestoreBackup.ToolTip": "将包恢复为其备份之一（设置 > 保存），无需打开。列出最近打开且有备份的包。",
+  "MenuBar.File.RestoreBackup.ToolTip": "将包恢复为其备份之一（设置 > 保存），无需打开。列出所有有备份的包。",
   "MenuBar.File.ImportModel": "Import 3D model...",
   "MenuBar.File.OpenPack": "打开 Packfile",
   "MenuBar.File.OpenPack.ToolTip": "打开 .pack 直接编辑：保存时写回同一个文件。不要同时在 RPFM 中打开它。",

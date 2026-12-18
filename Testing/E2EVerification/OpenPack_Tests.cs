@@ -129,11 +129,12 @@ namespace Test.E2EVerification
             Assert.That(replaced, Is.EqualTo(saved), "the restore backed up the pack it replaced");
         }
 
-        // File > Restore Backup needs no pack open: it lists the backups of the packs opened lately, and puts one back over a pack
-        // that is closed, or that has been deleted since.
-        [TestCase(false)]
-        [TestCase(true)]
-        public void RestoreBackup_FromTheFileMenu_WithThePackClosedOrDeleted(bool deleted)
+        // File > Restore Backup needs no pack open: it lists the backups of every pack that has some, and puts one back over a pack
+        // that is closed, or that has been deleted since, even once the recent files list has been cleared.
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void RestoreBackup_FromTheFileMenu_WithThePackClosedOrDeleted(bool deleted, bool recentFilesCleared)
         {
             var before = ContentsOnDisk();
             var runner = OpenFromTheMenu();
@@ -143,7 +144,11 @@ namespace Test.E2EVerification
             runner.PackFileService.UnloadPackContainer(pack);
             if (deleted)
                 File.Delete(_path);
-            runner.ServiceProvider.GetRequiredService<ApplicationSettingsService>().AddRecentlyOpenedPackFile(_path, PackFileContainerType.Normal, false);
+            var settingsService = runner.ServiceProvider.GetRequiredService<ApplicationSettingsService>();
+            if (recentFilesCleared)
+                settingsService.CurrentSettings.RecentPackFiles.Clear();
+            else
+                settingsService.AddRecentlyOpenedPackFile(_path, PackFileContainerType.Normal, false);
             runner.Dialogs.Setup(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>())).Returns(ShowMessageBoxResult.OK);
             var shown = new List<string>();
             runner.Dialogs.Setup(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>())).Callback<string, string>((message, _) => shown.Add(message));

@@ -115,10 +115,29 @@ namespace Shared.Core.PackFiles.Utility
                 File.Delete(old);
         }
 
+        /// <summary>Each pack with backups in the folder, at the path it was last backed up from, so File > Restore Backup still
+        /// offers it once it has left the recent files.</summary>
+        public static List<string> Packs(ApplicationSettings settings)
+        {
+            var folder = Folder(settings);
+            if (!Directory.Exists(folder))
+                return [];
+
+            return Directory.GetFiles(folder, "*" + SourceSuffix)
+                .Select(File.ReadAllText)
+                .Where(x => Path.IsPathRooted(x) && List(x, settings).Count != 0)
+                .ToList();
+        }
+
+        // A backup's name holds only its pack's name, so where the pack lives is kept beside it
+        const string SourceSuffix = ".source.txt";
+
         static string NewPath(string packPath, string kind, ApplicationSettings settings)
         {
             var folder = Folder(settings);
             Directory.CreateDirectory(folder);
+            if (Path.IsPathRooted(packPath))
+                File.WriteAllText(Path.Combine(folder, Path.GetFileNameWithoutExtension(packPath) + SourceSuffix), Path.GetFullPath(packPath));
             return Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(packPath)}.{kind}.{DateTime.Now.ToString(Stamp, CultureInfo.InvariantCulture)}.pack");
         }
 
