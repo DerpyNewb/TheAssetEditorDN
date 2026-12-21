@@ -81,7 +81,7 @@ namespace Shared.Core.Settings
         /// <summary>The hotkeys changed in the settings window, by id, as text such as "Ctrl+Z"; empty is no hotkey. One left out keeps
         /// its default.</summary>
         public Dictionary<string, string> Hotkeys { get; set; } = [];
-        // Upstream's switch for opening and making .pack files to edit. The fork always does, so nothing here turns it off.
+        // Upstream's switch for opening and making .pack files to edit. The fork's menus do both without reading it.
         public bool EnablePackEditing { get; set; } = true;
 
         // Each plugin's own settings, keyed by plugin id (IPluginRegistrar.AddSettings). Sections of plugins that

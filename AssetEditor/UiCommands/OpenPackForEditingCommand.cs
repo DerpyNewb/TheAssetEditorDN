@@ -10,7 +10,7 @@ using Shared.Core.Settings;
 namespace AssetEditor.UiCommands
 {
     // Direct pack editing: opens a .pack to be edited in place, as AE did before folder projects
-    // (OpenPackFile in 32055ecf^). Its backup is kept by the first save, not here.
+    // (OpenPackFile in 32055ecf^).
     public class OpenPackForEditingCommand : IAeCommand
     {
         private readonly IPackFileService _packFileService;

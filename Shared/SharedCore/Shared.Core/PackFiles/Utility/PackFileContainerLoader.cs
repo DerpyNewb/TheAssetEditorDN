@@ -111,7 +111,20 @@ namespace Shared.Core.PackFiles.Utility
             }
 
             using var busy = BusyWork.Doing($"Opening the folder {Path.GetFileName(packFileSystemPath.TrimEnd('\\', '/'))}");
-            return _systemFolderContainerFactory.Create(AssetEditorProjectFileService.GetDefaultPath(packFileSystemPath));
+            return _systemFolderContainerFactory.Create(ProjectFileOf(packFileSystemPath));
+        }
+
+        // The folder's own project file, an old one updated first, as Open Project does. One named after the folder regardless
+        // would hide an aeproject.json, or sit beside a project file with another name.
+        static string ProjectFileOf(string folderPath)
+        {
+            var projectFiles = new AssetEditorProjectFileService(new FileSystemAccess());
+            var found = projectFiles.Find(folderPath);
+            if (found.Count > 1)
+                throw new InvalidOperationException($"'{folderPath}' has several project files. Open one of them with File > Open Project.");
+            if (found.Count == 0)
+                return AssetEditorProjectFileService.GetDefaultPath(folderPath);
+            return AssetEditorProjectFile.IsOld(found[0]) ? projectFiles.Update(found[0]) : found[0];
         }
 
         public IPackFileContainer CreateFromPackFile(PackFileContainerType type, string packFilePath, bool loadAsReadOnly)

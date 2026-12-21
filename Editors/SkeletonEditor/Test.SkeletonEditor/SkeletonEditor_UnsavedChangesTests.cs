@@ -218,7 +218,6 @@ namespace Test.SkeletonEditor
             Assert.That(editor.HasUnsavedChanges, Is.False);
         }
 
-        // The fork saves to the path in the editor's box, which still names the deleted file
         [Test]
         public void Saving_a_deleted_skeleton_writes_it_back_at_its_path()
         {

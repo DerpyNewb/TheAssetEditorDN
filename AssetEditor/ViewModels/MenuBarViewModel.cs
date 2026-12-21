@@ -1,5 +1,4 @@
 ﻿using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands;
-using Shared.Core.PackFiles.Models;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;

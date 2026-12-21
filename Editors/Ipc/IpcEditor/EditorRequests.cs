@@ -28,9 +28,11 @@ namespace Editors.Ipc
         readonly IScopeRepository _scopes;
         readonly IUiCommandFactory _commands;
         readonly IPackFileService _packFileService;
+        readonly EditorSaveService _editorSaveService;
 
-        public EditorRequests(IEditorManager editorManager, IScopeRepository scopes, IUiCommandFactory commands, IPackFileService packFileService)
+        public EditorRequests(IEditorManager editorManager, IScopeRepository scopes, IUiCommandFactory commands, IPackFileService packFileService, EditorSaveService editorSaveService)
         {
+            _editorSaveService = editorSaveService;
             _editorManager = editorManager;
             _scopes = scopes;
             _commands = commands;
@@ -289,14 +291,16 @@ namespace Editors.Ipc
 
         // The tab's own Save, as Ctrl+S runs it: into the editable pack in memory; savepack puts that on disk. A save that
         // asks first, as Kitbash's dialog does the first time, answers pending and the dialog is the user's.
-        static IpcResponse Save(IEditor editor)
+        IpcResponse Save(IEditor editor)
         {
-            if (editor is not ISaveEditor saveable)
+            if (editor is not ISaveEditor)
                 return IpcResponse.Failure($"{editor.DisplayName} ({editor.GetType().Name}) does not save");
-            return saveable.Save() ? IpcResponse.Success() : IpcResponse.Failure($"{editor.DisplayName} did not save; its status bar or the log says why");
+            if (!_editorSaveService.HasActiveProjectOrPack)
+                return IpcResponse.Failure("No project or pack is open to save into");
+            return _editorSaveService.Save(editor) ? IpcResponse.Success() : IpcResponse.Failure($"{editor.DisplayName} did not save; its status bar or the log says why");
         }
 
-        // File > Save: the editable pack to its file. A pack never saved asks where, and a failed save shows its error, both
+        // File > Save Pack: the editable pack to its file. A pack never saved asks where, and a failed save shows its error, both
         // in a dialog, so either answers pending.
         IpcResponse SavePack()
         {

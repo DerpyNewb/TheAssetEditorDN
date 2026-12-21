@@ -357,7 +357,6 @@ namespace Test.KitbashEditor.Core
             saveSettings.DisplayDialogOnNextSave = false;
             saveSettings.RefreshLodSettings();
             saveSettings.OutputName = @"models\new.rigid_model_v2";
-            // The fork checks the model first and asks in a window about one with no skeleton; a test answers on the command
             var saved = _runner.GetRequiredServiceInCurrentEditorScope<IUiCommandFactory>().Create<SaveCommand>(x => x.AskToSaveAnyway = (_, _) => true).ExecuteWithResult();
             Assert.That(saved?.Status, Is.True);
             Assert.That(editor.CurrentFile, Is.SameAs(_runner.PackFileService.FindFile(@"models\new.rigid_model_v2", _output)));

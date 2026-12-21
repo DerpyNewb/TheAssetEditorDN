@@ -498,7 +498,7 @@
   "StartPanel.Heading": "How do you want to work?",
   "StartPanel.Project.Title": "Work in a project",
   "StartPanel.Recommended": "Recommended",
-  "StartPanel.Project.Text": "Your files stay loose in a folder, and Save builds a .pack from them in the output folder you choose.",
+  "StartPanel.Project.Text": "Your files stay loose in a folder, and Build Pack for Project builds a .pack from them in the output folder you choose.",
   "StartPanel.Pack.Title": "Edit a .pack directly",
   "StartPanel.Pack.Text": "The v0.45 way: you edit the .pack itself, and Save writes back into it. The new file is checked before it replaces the old one.",
   "StartPanel.Pack.Warning": "Don't have the .pack open in RPFM at the same time. If RPFM saves it first, Save here is refused. If you save here first, RPFM's next save writes over your changes. Save in one, then reopen it in the other.",

@@ -47,7 +47,6 @@ namespace E2EVerification
             var commandFactory = new Mock<IUiCommandFactory>();
             commandFactory.Setup(x => x.Create<OpenProjectCommand>(It.IsAny<Action<OpenProjectCommand>>()))
                 .Returns(() => ActivatorUtilities.CreateInstance<OpenProjectCommand>(scope.ServiceProvider, _packFileService.Object, projectLoader, _dialogs.Object));
-            // The fork's Open Recent and its start panel open through one command, which hands a project to the one above
             commandFactory.Setup(x => x.Create<OpenRecentPackCommand>(It.IsAny<Action<OpenRecentPackCommand>>()))
                 .Returns((Action<OpenRecentPackCommand> configure) =>
                 {

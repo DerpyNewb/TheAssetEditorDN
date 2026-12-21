@@ -50,14 +50,14 @@
     <ul>
         <li><b>Reset pose</b> - puts the current frame back as it was when the animation was loaded. Not possible on a
         frame you added.</li>
+        <li><b>Undo pose</b> and <b>Redo pose</b> - undo and redo the last change, as <b>Edit &rarr; Undo</b> and
+        <b>Redo</b> do.</li>
     </ul>
 
     <h3>Options</h3>
     <ul>
         <li><b>Allow selecting animroot</b> - lets the selection include <code>animroot</code>. Moving it moves the whole
         model, so it is left out by default.</li>
-        <li><b>Go to the next frame after a copy or paste</b> - after <b>Copy</b> or any paste, steps to the next frame, so a
-        pose can be pasted over several frames in a row. Copying to the last frame doesn't step.</li>
         <li><b>Reselect the last bones on every frame</b> - when you step to another frame, selects the bones you last
         had selected, with the same gizmo tool.</li>
     </ul>
@@ -72,27 +72,20 @@
     </ul>
 
     <h2>Copy and paste</h2>
-    <p><b>Paste</b> (<b>Position</b>, <b>Rotation</b>) sets which parts of each bone the pastes and the interpolation
-    change.</p>
-    <p>These are in the <b>Edit</b> menu. They use the Windows clipboard, so frames can also be pasted into the animation open
-    in another Keyframe Editor tab. In the Rider Animation Editor, <b>Edit &rarr; Copy</b>
-    puts the preview's frames there too.</p>
+    <p><b>Paste position</b>, <b>Paste rotation</b> and <b>Paste scale</b> set which parts of each bone the pastes and the
+    interpolation change.</p>
+    <p>The <b>Keyframes</b> panel has an <b>All bones</b> row and a row for each selected bone, with the animation's frames
+    across. Drag over it to select frames. <b>Edit &rarr; Copy</b> and <b>Paste</b> (Ctrl+C and Ctrl+V in the panel, or
+    its right-click menu) work on that selection. They use the Windows clipboard, so frames can also be pasted into the
+    animation open in another Keyframe Editor tab. In the Rider Animation Editor, <b>Edit &rarr; Copy</b> puts the
+    preview's frames there too.</p>
     <ul>
-        <li><b>Copy</b> - copies the current frame. With <b>Copy from the current frame to the last</b> ticked, it copies
-        every frame from the current one to the end. A later change to the frame doesn't change what was copied.</li>
-        <li><b>Paste</b> - pastes the copied frame onto the current frame. With <b>Copy from the current frame to the
-        last</b> ticked, it pastes every copied frame from the animation's first frame on, after asking.</li>
-        <li><b>Paste into Selected Bones</b> - the same, into the selected bones only.</li>
-        <li><b>Paste Last Edited Bones</b> - pastes the bones you last moved or rotated, as they are on the frame you
-        edited, onto the current frame. It doesn't use the clipboard. Use it to repeat a fix over several frames.</li>
-    </ul>
-    <p>The <b>Copy and paste</b> section has the options:</p>
-    <ul>
-        <li><b>Paste only the paste length</b> and <b>Paste length</b> - paste this many frames, from the current frame on,
-        instead of every copied frame. <b>This animation</b> sets it to this animation's length, <b>Clipboard</b> to the number of frames on
-        the clipboard.</li>
-        <li><b>Don't ask when the skeletons differ</b> - pastes without the question the editor otherwise asks when the
-        copied frames come from another skeleton.</li>
+        <li><b>Copy</b> - copies the selected frames of the selected rows' bones, or of every bone when the
+        <b>All bones</b> row is in the selection.</li>
+        <li><b>Paste</b> - pastes the copied frames from the current frame on. Frames that would go past the end of the
+        animation are left out, and so are bones this skeleton doesn't have.</li>
+        <li><b>Paste flipped</b> (Ctrl+Shift+V, or the right-click menu) - pastes each copied bone onto its left or right
+        partner, mirrored.</li>
     </ul>
 
     <h2>Interpolate between two frames</h2>

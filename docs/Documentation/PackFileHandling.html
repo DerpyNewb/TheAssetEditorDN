@@ -92,7 +92,7 @@
         Its possible to import files from disk by right clicking on a folder and selecting "Import file". This will import the file into the packfile in the same location as the folder. If a file with the same name already exists, AssetEditor asks before replacing it.
         Right-click a file or folder in File Explorer to rename or delete it.
         Delete doesn't ask first, as <b>Edit &rarr; Undo</b> brings the item back.
-        Delete moves the file or the whole folder to the Windows Recycle Bin, in a project and in a pack you are editing. You can also restore it from there.
+        In a project, Delete moves the file or the whole folder to the Windows Recycle Bin, and you can also restore it from there. In a pack you are editing, it only takes the file out of the pack, which doesn't change on disk until you save it.
         If Windows cannot recycle the item, AssetEditor shows an error and leaves it in place.
         If a folder in a different packfile is selected, the user can right click and pick "Copy to main pack". This will copy the file or folder to the same location in the main pack. If a file with the same name already exists, AssetEditor asks before replacing it.
 
@@ -128,20 +128,15 @@
 
     <h2>Editing .pack files (advanced)</h2>
     <p>
-        If you would rather edit a .pack without making a project of it, for example because you also work on it in RPFM, turn on <b>Settings &rarr; Pack files &rarr; Also edit .pack files</b>.
-        Restart AssetEditor afterwards. Projects keep working as before; you can use both.<br />
-        The File menu then starts with <b>New Pack...</b>, <b>Open Pack...</b>, <b>Open Recent</b> and <b>Save active pack or project</b>, with the project items below them.
+        If you would rather edit a .pack without making a project of it, for example because you also work on it in RPFM, use <b>File &rarr; Open Packfile</b>, <b>File &rarr; Create a new packfile</b> or <b>File &rarr; Open Recent</b>. There is no setting to turn on.
+        Projects keep working as before; you can use both.<br />
         The status bar shows "Active pack: mymod.pack" and which game's rules a save follows.
     </p>
     <p>
-        Underneath, AssetEditor unpacks the pack into a folder of its own and works on it as a project.
-        The folder is kept when the pack is closed, so opening the pack again carries on in it without unpacking it again, as long as no other program has changed the pack since.
-        If one has, the pack is unpacked again. Closing the pack with unsaved changes you choose not to keep deletes its folder.
-        The folders are in AssetEditor's Temp folder: <b>Settings &rarr; Storage &rarr; Temp</b> shows how much space they take and clears them.
-        A file that a folder on disk can't hold as it is in the pack, such as one with the same name as a folder, is left out, and you are told which. Saving the pack removes those files from it.
-    </p>
-    <p>
-        The pack itself doesn't change until you save it (File &rarr; Save active pack or project, or right-click the pack &rarr; Save). Like a project's pack, it is saved without a backup.
+        AssetEditor works on the .pack itself. It isn't unpacked into a folder.
+        The pack on disk doesn't change until you save it (<b>File &rarr; Save Pack</b>, or right-click the pack &rarr; Save).
+        Before a save replaces the .pack, the version on disk is copied to the backup folder, and a pack with unsaved changes is also written there every few minutes.
+        <b>File &rarr; Restore backup</b> puts a pack back to one of these copies. The options are on the <b>Saving</b> tab of the <a href="Settings.html">settings</a>; with the copies turned off, the status bar says "no backup".<br />
         Every pack AssetEditor saves is written to a temporary file and read back first, and only replaces the old pack if every file in it is exactly what was meant to be written.
         The active game's rules decide which files are stored compressed, and that goes for files you didn't edit too. What is in them stays the same. A pack AssetEditor can't write back safely
         (encrypted, or the same file path listed twice) opens read-only, with a message saying why.

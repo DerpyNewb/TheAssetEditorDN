@@ -17,7 +17,7 @@
     <code>.anim</code>. It can also retarget many animations at once.</p>
     <p>Workflow:
         <br>
-        <b>Load both models => Map the bones => Apply Settings and check the result => Save</b>
+        <b>Load both models => Map the bones => Check the result => Save</b>
     </p>
 
     <h2>Before you start</h2>
@@ -35,8 +35,8 @@
         <li><b>Source</b> - the model the animation was made for, for example a human. Load its mesh, then pick the
         animation: a <b>Fragment</b> and <b>Slot</b>, or <b>Browse</b> next to <b>Animation File</b> for any animation
         made for its skeleton.</li>
-        <li><b>Generated</b> - the result: the target's mesh playing the retargeted animation. It is filled in by
-        <b>Apply Settings</b>.</li>
+        <li><b>Generated</b> - the result: the target's mesh playing the retargeted animation. It is filled in
+        once both skeletons and a source animation are loaded.</li>
     </ul>
     <p>The three models are drawn side by side. <b>Offset spacing</b> under <b>Render Settings</b> sets how far apart they
     are, and the <b>Generated Mesh</b> and <b>Generated Skeleton</b> check boxes show or hide the result.</p>
@@ -92,17 +92,17 @@
         <li><b>Apply Relative scale</b> - scales the movement of each bone by how much longer or shorter it is than its
         source bone. Use it when the skeletons have different proportions.</li>
     </ul>
-    <p>Select <b>Apply Settings</b> to make the animation with the current mapping and settings. The <b>Generated</b>
-    model plays it, and becomes the main animation in the player under the viewport. Change settings and apply again
-    until it looks right.</p>
+    <p>The animation is made again whenever the mapping, a setting or the source animation changes. The <b>Generated</b>
+    model plays it, and becomes the main animation in the player under the viewport. Change settings until it looks
+    right.</p>
 
     <h2>Saving</h2>
-    <p><b>File &rarr; Save</b> opens the save window. It is available once <b>Apply Settings</b> has made an animation, and
+    <p><b>File &rarr; Save</b> opens the save window. It is available once an animation has been made, and
     closing the tool with an animation that isn't saved asks first. The window has:</p>
     <ul>
         <li><b>Save Prefix</b> - put in front of the file name. <b>prefix_</b> by default.</li>
         <li><b>Format</b> - the <code>.anim</code> version to save, 5 to 8. Warhammer 3 uses 7.</li>
-        <li><b>Save</b> - saves the animation made by the last <b>Apply Settings</b> to the editable pack. It goes at the
+        <li><b>Save</b> - saves the generated animation to the editable pack. It goes at the
         source animation's path, with the source skeleton's name in the path replaced by the target's, and the prefix
         added to the file name. If the file exists, you are asked first.</li>
     </ul>

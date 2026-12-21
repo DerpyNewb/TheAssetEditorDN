@@ -22,7 +22,6 @@ namespace Shared.Core.Editors
 
         public void CloseEditor(IEditor editor);
 
-        /// <summary>Closes the editor without asking about its unsaved changes, which are lost.</summary>
         public void CloseEditorWithoutAsking(IEditor editor);
 
         /// <summary>True when any open editor, in a tab or a window of its own, has unsaved changes.</summary>

@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.ComponentModel;
+using System.Windows;
 using CommunityToolkit.Mvvm.Input;
 using Editors.AnimationFragmentEditor.AnimationPack.BinGrid;
 using Editors.AnimationFragmentEditor.AnimationPack.Commands;
@@ -46,7 +47,24 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
         public FilterCollection<IAnimationPackFile> AnimationPackItems { get; set; }
 
         SimpleTextEditorViewModel _selectedItemViewModel;
-        public SimpleTextEditorViewModel SelectedItemViewModel { get => _selectedItemViewModel; set => SetAndNotify(ref _selectedItemViewModel, value); }
+        public SimpleTextEditorViewModel SelectedItemViewModel
+        {
+            get => _selectedItemViewModel;
+            set
+            {
+                if (_selectedItemViewModel != null)
+                    _selectedItemViewModel.PropertyChanged -= OnTextChanged;
+                SetAndNotify(ref _selectedItemViewModel, value);
+                value.PropertyChanged += OnTextChanged;
+                NotifyPropertyChanged(nameof(HasUnsavedChanges));
+            }
+        }
+
+        void OnTextChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(SimpleTextEditorViewModel.HasUnsavedChanges))
+                NotifyPropertyChanged(nameof(HasUnsavedChanges));
+        }
 
         // A WH3 battle table also gets the grid, shown instead of the text unless ShowAsXml. The text editor is still built for it, so
         // the XML view is one toggle away and shows the same bytes.
@@ -288,7 +306,11 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
         public bool HasUnsavedChanges
         {
             get => _hasUnsavedPackChanges || SelectedItemViewModel.HasUnsavedChanges;
-            set => _hasUnsavedPackChanges = value;
+            set
+            {
+                _hasUnsavedPackChanges = value;
+                NotifyPropertyChanged();
+            }
         }
 
         // The editor writes its whole copy of the animpack back on save, so a table another editor saved into the same file since,
@@ -360,7 +382,6 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             if (!HasOpenAnimPack)
                 return false;
 
-            // Text typed and not applied yet is part of what is saved
             if (SelectedItemViewModel.HasUnsavedChanges && !SaveActiveFile())
                 return false;
 
@@ -406,7 +427,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             _packFile = file;
             AnimationPackItems.UpdatePossibleValues(itemNames);
             DisplayName = file.Name;
-            _hasUnsavedPackChanges = false;
+            HasUnsavedChanges = false;
             _undo.Clear();
             _redo.Clear();
             CreateEmptyWarhammer3AnimSetFileActionCommand.NotifyCanExecuteChanged();

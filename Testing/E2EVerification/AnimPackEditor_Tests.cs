@@ -167,5 +167,32 @@ namespace Test.E2EVerification
             editor.RedoAction();
             Assert.That(table.ToByteArray(), Is.EqualTo(after));
         }
+
+        // The tab's name turns red through this
+        [Test, Apartment(ApartmentState.STA)]
+        public void TheTabHearsAboutTypedTextAndAboutAChangeToThePack()
+        {
+            var editor = Open(new AppTestRunner(forceValidateServiceScopes: false));
+            editor.AnimationPackItems.SelectedItem = editor.AnimationPackItems.PossibleValues[0];
+            var text = editor.SelectedItemViewModel.Text;
+            var heard = new List<bool>();
+            editor.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ISaveEditor.HasUnsavedChanges))
+                    heard.Add(editor.HasUnsavedChanges);
+            };
+
+            editor.SelectedItemViewModel.Text = text + " ";
+            Assert.That(heard.LastOrDefault(), Is.True, "typed text");
+            editor.SelectedItemViewModel.Text = text;
+            Assert.That(heard.Last(), Is.False, "typing undone");
+
+            editor.SelectedItemViewModel.Text = text.Replace(GraphA, GraphB);
+            Assert.That(editor.SaveActiveFile(), Is.True);
+            Assert.That(heard.Last(), Is.True, "the text applied to the table");
+            var count = heard.Count;
+            Assert.That(editor.Save(), Is.True);
+            Assert.That((heard.Count > count, heard.Last()), Is.EqualTo((true, false)), "saved");
+        }
     }
 }

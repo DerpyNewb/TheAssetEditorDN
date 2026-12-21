@@ -15,6 +15,7 @@ using Shared.Core.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 using Shared.Core.Commands;
+using Shared.Core.Editors;
 using Shared.Core.Events;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
@@ -218,6 +219,35 @@ namespace Test.Ipc
         }
 
         [Test]
+        public void Save_WithNoProjectOrPackOpen_IsRefused()
+        {
+            MoveTheMesh();
+            _runner.PackFileService.SetEditablePack(null);
+
+            var refused = Send(new IpcRequest { Action = "save" });
+
+            Assert.That((refused.Ok, refused.Error), Is.EqualTo((false, "No project or pack is open to save into")));
+        }
+
+        // Another tab with the same file open reloads it on this event, which only EditorSaveService raises
+        [Test]
+        public void Save_SaysWhichFilesItOverwrote()
+        {
+            var settings = Service<GeometrySaveSettings>();
+            settings.IsUserInitialized = true;
+            settings.DisplayDialogOnNextSave = false;
+            MoveTheMesh();
+            Assert.That(Send(new IpcRequest { Action = "save" }).Ok, Is.True);
+            var heard = new List<EditorSavedEvent>();
+            _runner.ServiceProvider.GetRequiredService<IGlobalEventHub>().Register<EditorSavedEvent>(this, heard.Add);
+
+            MoveTheMesh();
+            Assert.That(Send(new IpcRequest { Action = "save" }).Ok, Is.True);
+
+            Assert.That(heard.Single().OverwrittenFiles, Is.Not.Empty);
+        }
+
+        [Test]
         public void SaveThenSavePack_PutsTheMovedModelOnDisk_AndTheTabClosesWithoutDiscard()
         {
             var path = Path.Combine(Path.GetTempPath(), $"ipc_savepack_{Guid.NewGuid():N}.pack");
@@ -300,7 +330,7 @@ namespace Test.Ipc
         [Test]
         public async Task ACommandStillRunning_AnswersPending_InsteadOfHoldingThePipe()
         {
-            var handler = new IpcRequestHandler(null!, null!, null!, null!, new EditorRequests(null!, null!, null!, null!), new NeverDispatcher());
+            var handler = new IpcRequestHandler(null!, null!, null!, null!, new EditorRequests(null!, null!, null!, null!, null!), new NeverDispatcher());
 
             var request = handler.HandleAsync(new IpcRequest { Action = "command", Name = "SaveCommand" }, CancellationToken.None);
             Assert.That(await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(30))), Is.SameAs(request), "the reply waited for the UI thread");

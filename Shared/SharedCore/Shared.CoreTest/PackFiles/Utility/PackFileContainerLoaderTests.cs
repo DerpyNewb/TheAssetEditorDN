@@ -91,6 +91,38 @@ namespace Shared.CoreTest.PackFiles.Utility
             _dialogs.Verify(d => d.ShowDialogBox(It.Is<string>(m => m.Contains("Karl_and_celestialgeneral")), It.IsAny<string>()), Times.Once);
         }
 
+        // Open Project updates an old project file. A folder passed as a pack was given a new one named after it instead, which
+        // hid the old file's output path and ignore list from then on.
+        [Test]
+        public void AFolderWithAnOldProjectFile_IsOpenedThroughItsUpdatedCopy()
+        {
+            var folder = Path.Combine(_tempGameDir, "derpy_project");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, AssetEditorProjectFile.OldFileName), "{ \"SaveLocationPath\": \"C:\\\\out\\\\derpy.pack\" }");
+            var factory = new Mock<ISystemFolderContainerFactory>();
+
+            new PackFileContainerLoader(_settingsService, _dialogs.Object, _localizationManager, _cacheHelper, factory.Object).CreateFromPackFile(PackFileContainerType.Normal, folder, true);
+
+            var projectFile = Path.Combine(folder, "derpy_project.aeproj");
+            factory.Verify(x => x.Create(projectFile), Times.Once);
+            Assert.That(new AssetEditorProjectFileService(new FileSystemAccess()).Load(projectFile).OutputPath, Is.EqualTo(@"C:\out\derpy.pack"));
+        }
+
+        [Test]
+        public void AFolderWhoseProjectFileHasAnotherName_IsOpenedThroughThatFile()
+        {
+            var folder = Path.Combine(_tempGameDir, "derpy_project");
+            Directory.CreateDirectory(folder);
+            var projectFile = Path.Combine(folder, "renamed.aeproj");
+            File.WriteAllText(projectFile, "{}");
+            var factory = new Mock<ISystemFolderContainerFactory>();
+
+            new PackFileContainerLoader(_settingsService, _dialogs.Object, _localizationManager, _cacheHelper, factory.Object).CreateFromPackFile(PackFileContainerType.Normal, folder, true);
+
+            factory.Verify(x => x.Create(projectFile), Times.Once);
+            Assert.That(Directory.GetFiles(folder), Is.EqualTo(new[] { projectFile }));
+        }
+
         // The IPC pipe and Open Recent pass whatever path they hold. A project folder opened as a pack was an empty read-only
         // pack, "not found, loading skipped", and Open Recent then remembered it that way in the project's place.
         [Test]

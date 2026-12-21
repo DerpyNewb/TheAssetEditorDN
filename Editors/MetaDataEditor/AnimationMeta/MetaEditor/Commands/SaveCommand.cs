@@ -39,7 +39,6 @@ namespace Editors.AnimationMeta.MetaEditor.Commands
         public bool SaveAs(MetaDataEditorViewModel editor) =>
             Save(editor, bytes => _packFileSaveService.SaveAs(ExtensionOf(editor.CurrentFile!), bytes));
 
-        // saveAs is null for Save, which writes to the open file's own path
         bool Save(MetaDataEditorViewModel editor, Func<byte[], PackFile?>? saveAs)
         {
             if (editor.ParsedFile == null || editor.CurrentFile == null)

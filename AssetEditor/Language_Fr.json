@@ -43,7 +43,7 @@
     "StartPanel.Heading": "Comment voulez-vous travailler ?",
     "StartPanel.Project.Title": "Travailler dans un projet",
     "StartPanel.Recommended": "Recommandé",
-    "StartPanel.Project.Text": "Vos fichiers restent dans un dossier, et Enregistrer en construit un .pack dans le dossier de sortie que vous choisissez.",
+    "StartPanel.Project.Text": "Vos fichiers restent dans un dossier, et « Build Pack for Project » en construit un .pack dans le dossier de sortie que vous choisissez.",
     "StartPanel.Pack.Title": "Modifier un .pack directement",
     "StartPanel.Pack.Text": "Comme en v0.45 : vous modifiez le .pack lui-même et Enregistrer écrit dedans. Le nouveau fichier est vérifié avant de remplacer l'ancien.",
     "StartPanel.Pack.Warning": "N'ouvrez pas le .pack dans RPFM en même temps. Si RPFM l'enregistre d'abord, Enregistrer est refusé ici. Si vous enregistrez ici d'abord, le prochain enregistrement de RPFM écrase vos modifications. Enregistrez dans l'un, puis rouvrez-le dans l'autre.",

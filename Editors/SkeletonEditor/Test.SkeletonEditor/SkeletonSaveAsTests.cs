@@ -34,7 +34,7 @@ namespace Test.SkeletonEditor
             var (runner, editor) = Open();
             runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>())).Returns(new SaveDialogResult(true, null, @"animations\skeletons\derpy_copy"));
 
-            editor.SaveSkeletonAsAction();
+            editor.SaveAs();
 
             var saved = InEditablePack(runner, @"animations\skeletons\derpy_copy.anim");
             Assert.That(saved, Is.Not.Null, "Save as wrote no .anim at the picked path");
@@ -52,7 +52,7 @@ namespace Test.SkeletonEditor
             var editableFiles = runner.PackFileService.GetEditablePack()!.GetFileCount();
             runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>())).Returns(new SaveDialogResult(false, null, null));
 
-            editor.SaveSkeletonAsAction();
+            editor.SaveAs();
 
             Assert.That(runner.PackFileService.GetEditablePack()!.GetFileCount(), Is.EqualTo(editableFiles));
             Assert.That(editor.SkeletonName, Is.EqualTo(Karl));
