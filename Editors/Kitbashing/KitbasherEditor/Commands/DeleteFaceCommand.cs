@@ -25,7 +25,7 @@ namespace Editors.KitbasherEditor.Commands
 
         public void Configure(MeshObject geoObject, List<int> facesToDelete)
         {
-            _facesToDelete = facesToDelete;
+            _facesToDelete = [.. facesToDelete]; // a copy: this is the selection's own list, which Execute clears
             _geo = geoObject;
         }
 
