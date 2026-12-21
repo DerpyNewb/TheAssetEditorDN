@@ -149,6 +149,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
         partial void OnShowSkeletonChanged(bool value) => _techSkeletonNode.ShowSkeleton.Value = value;
         partial void OnShowRefMeshChanged(bool value) => _techSkeletonNode.ShowMesh.Value = value;
         partial void OnSourceSkeletonNameChanged(string value) => HasUnsavedChanges = true;
+        partial void OnSkeletonNameChanged(string value) => HasUnsavedChanges = true;
 
 
         public PackFile CurrentFile { get; private set; }

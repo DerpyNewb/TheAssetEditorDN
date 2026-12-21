@@ -337,6 +337,22 @@ namespace Test.KitbashEditor.Interactions
         }
 
         [Test]
+        public void DeletedFacesCanBeRedoneAndUndoneAgain()
+        {
+            _graphics.Setup(context => context.Clone()).Returns(_graphics.Object);
+            var delete = Get<EditorDeleteService>();
+            var indices = _mesh.Geometry.IndexArray.ToArray();
+            Select(GeometrySelectionMode.Face);
+            delete.Delete();
+            Assert.That(_commands.TryUndo(), Is.True);
+
+            Assert.That(_commands.TryRedo(), Is.True);
+            Assert.That(_mesh.Geometry.GetIndexCount(), Is.EqualTo(indices.Length - 3));
+            Assert.That(_commands.TryUndo(), Is.True);
+            Assert.That(_mesh.Geometry.IndexArray, Is.EqualTo(indices));
+        }
+
+        [Test]
         public void TransformsCanBeUndoneAfterUndoingDeleteFaces()
         {
             _graphics.Setup(context => context.Clone()).Returns(_graphics.Object);

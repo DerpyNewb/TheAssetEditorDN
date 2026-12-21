@@ -390,9 +390,9 @@ namespace Editors.SuperView
 
         void Initialize()
         {
-            PersistentMetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub) { IsStandalone = false };
-            MetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub) { IsStandalone = false };
-            SoundMetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub) { IsStandalone = false };
+            PersistentMetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub);
+            MetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub);
+            SoundMetaEditor = new MetaDataEditorViewModel(_uiCommandFactory, _metaDataFileParser, _eventHub);
             // Check meta checks against the playing clip and the skeleton. A persistent meta plays under every clip of the set,
             // so its tab gets no clip length to check start times against.
             MetaEditor.CheckScene = () => new MetaCheckScene(_asset.Data.Player.AnimationClip?.PlayTimeInSec, _asset.Data.Skeleton?.BoneNames);
@@ -585,7 +585,7 @@ namespace Editors.SuperView
         public IEnumerable<PackFile> OpenFiles => new[] { PersistentMetaEditor?.CurrentFile, MetaEditor?.CurrentFile }.OfType<PackFile>().Distinct();
 
         // Save leaves an unchanged file alone
-        public IEnumerable<PackFile> FilesToSave => new[] { PersistentMetaEditor, MetaEditor }.Where(x => x.HasUnsavedChanges).Select(x => x.CurrentFile).OfType<PackFile>().Distinct();
+        public IEnumerable<PackFile> FilesToSave => AllEditors.Where(x => x.HasUnsavedChanges).Select(x => x.CurrentFile).OfType<PackFile>().Distinct();
 
         public void ReloadFile(PackFile file, PackFile newFile)
         {

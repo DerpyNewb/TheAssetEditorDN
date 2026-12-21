@@ -26,7 +26,7 @@ using Shared.Ui.Common;
 
 namespace Editors.AnimationFragmentEditor.AnimationPack
 {
-    public partial class AnimPackViewModel : NotifyPropertyChangedImpl, ISaveAsEditor, IFileEditor, IUndoRedoEditor, ICopyPasteEditor
+    public partial class AnimPackViewModel : NotifyPropertyChangedImpl, ISaveAsEditor, IFileEditor, IMultiFileEditor, IUndoRedoEditor, ICopyPasteEditor
     {
         private readonly ILogger _logger = Logging.Create<AnimPackViewModel>();
         private readonly IUiCommandFactory _uiCommandFactory;
@@ -132,7 +132,6 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
         readonly Stack<(Action Undo, Action Redo)> _undo = new();
         readonly Stack<(Action Undo, Action Redo)> _redo = new();
 
-        // The Edit menu's Undo and Redo. As Ctrl+Z in the text box does, the typing in the text shown goes first.
         public bool CanUndo => CanUndoTyping || _undo.Count != 0;
         public bool CanRedo => CanRedoTyping || _redo.Count != 0;
         private bool CanUndoTyping => !ShowGrid && SelectedItemViewModel.TextEditor?.CanUndo == true;
@@ -249,7 +248,6 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             }
         }
 
-        // Text typed in the file being left goes into it, as one undo step. Text that can't go in stays, unless the user drops it.
         bool BeforeItemSelected(IAnimationPackFile item) =>
             !SelectedItemViewModel.HasUnsavedChanges || SaveActiveFile() ||
             _dialogs.ShowYesNoBox(_localizationManager.Get("AnimPackEditor.LoseTypedText"), _localizationManager.Get("EditorManager.UnsavedChangesTitle")) == ShowMessageBoxResult.OK;
@@ -332,16 +330,20 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
                 _savedElsewhere = true;
                 return;
             }
+            ReloadFile(_packFile, file);
+        }
+
+        public void ReloadFile(PackFile file, PackFile newFile)
+        {
             var shown = AnimationPackItems.SelectedItem?.FileName;
-            LoadFile(file);
+            LoadFile(newFile);
+            _savedElsewhere = false;
             if (shown != null)
                 AnimationPackItems.SelectedItem = AnimationPackItems.PossibleValues.FirstOrDefault(x => x.FileName == shown);
         }
 
         public PackFile CurrentFile => _packFile;
 
-        /// <summary>The text typed in the selected file, into the file itself, as one undo step. False when the text has an error,
-        /// which is shown.</summary>
         public bool SaveActiveFile()
         {
             var seletedFile = AnimationPackItems.SelectedItem;

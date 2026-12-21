@@ -33,9 +33,6 @@ namespace Editors.AnimationMeta.Presentation
         /// CollectionChanged fires once per tag.</summary>
         public event Action<MetaDataEditorViewModel>? TagsRebuilt;
 
-        /// <summary>False where a host has its own Undo/Redo and picks the file itself (SuperView)</summary>
-        [ObservableProperty] bool _isStandalone = true;
-
         public bool HasUnsavedChanges
         {
             get => _changedBeforeRebuild || Tags.Any(tag => tag.Variables.Any(x => x.IsModified));

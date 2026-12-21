@@ -64,6 +64,23 @@ namespace Test.KeyframeEditor
         }
 
         [Test]
+        public void ADuplicatedOrRemovedFrameCanBeRedoneAndUndoneAgain()
+        {
+            var (runner, editor, _) = OpenOnRider();
+            runner.Dialogs.Setup(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>())).Returns(ShowMessageBoxResult.OK);
+            var frames = editor.Rider.AnimationClip.DynamicFrames.Count;
+            foreach (var (change, changed) in new (Action, int)[] { (editor.DuplicateFrame, frames + 1), (editor.RemoveFrame, frames - 1) })
+            {
+                change();
+                editor.Undo();
+                editor.Redo();
+                Assert.That(editor.Rider.AnimationClip.DynamicFrames.Count, Is.EqualTo(changed));
+                editor.Undo();
+                Assert.That(editor.Rider.AnimationClip.DynamicFrames.Count, Is.EqualTo(frames));
+            }
+        }
+
+        [Test]
         public void UndoingAfterASaveIsAnUnsavedChange()
         {
             var (runner, editor, _) = OpenOnRider();

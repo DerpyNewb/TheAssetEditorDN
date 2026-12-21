@@ -247,6 +247,7 @@ namespace Test.AnimationMeta
         {
             _superView.SlotSound = WriteSndMeta(SndMeta);
             EditFirstStart(0.35f);
+            Assert.That(_superView.FilesToSave, Is.EqualTo(new[] { _superView.SoundMetaEditor.CurrentFile }));
 
             Assert.That(_superView.Save(), Is.True);
 

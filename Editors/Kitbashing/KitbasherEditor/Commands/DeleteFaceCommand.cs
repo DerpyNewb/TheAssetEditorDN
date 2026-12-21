@@ -43,6 +43,7 @@ namespace Editors.KitbasherEditor.Commands
         public void Undo()
         {
             _originalSelectionState.RenderObject.Geometry = _originalGeometry;
+            _geo = _originalGeometry; // a redo has to cut the mesh the node holds now
             _selectionManager.SetState(_originalSelectionState);
         }
     }

@@ -9,8 +9,6 @@
   "SuperView.Edit3D.Select": "Select only: click a tag's marker in the view to select the tag",
   "SuperView.Edit3D.Move": "Move the selected tag in the view. Esc during a drag puts it back",
   "SuperView.Edit3D.Rotate": "Turn the selected tag in the view (EFFECT tags). Esc during a drag puts it back",
-  "SuperView.Edit3D.UndoTooltip": "Undo the last change in this tab's file, whether a move or turn made in the view or an edit in the list",
-  "SuperView.Edit3D.RedoTooltip": "Redo the last change undone in this tab's file",
   "SuperView.Edit3D.Focus": "Focus",
   "SuperView.Edit3D.FocusTooltip": "Centre the camera on the selected tag. Double-clicking its marker does the same",
   "SuperView.Problems.Header": "Problems ({0})",

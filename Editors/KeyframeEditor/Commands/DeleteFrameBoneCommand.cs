@@ -31,7 +31,7 @@ namespace Editors.KeyframeEditor.Commands
 
         public void Undo()
         {
-            _animation.DynamicFrames = _backupFrames;
+            _animation.DynamicFrames = _backupFrames.Select(x => x.Clone()).ToList(); // a copy, or a redo would edit the backup
         }
     }
 }

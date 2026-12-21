@@ -69,6 +69,19 @@ namespace Test.SkeletonEditor
         }
 
         [Test]
+        public void APathTypedInTheSkeletonBox_IsSomethingToSave()
+        {
+            var editor = Open();
+            const string copy = @"animations\skeletons\derpy01.anim";
+
+            editor.SkeletonName = copy;
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+
+            Assert.That(editor.Save(), Is.True);
+            Assert.That((_runner.PackFileService.FindFile(copy, _project) != null, editor.HasUnsavedChanges), Is.EqualTo((true, false)));
+        }
+
+        [Test]
         public void Edits_AreUnsavedUntilSaved()
         {
             var editor = Open();

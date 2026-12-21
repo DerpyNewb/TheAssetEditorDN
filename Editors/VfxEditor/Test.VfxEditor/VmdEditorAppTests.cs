@@ -38,6 +38,22 @@ namespace Test.VfxEditor
         static string Text(VmdEditorViewModel editor) => Encoding.UTF8.GetString(editor.Document!.Save());
 
         [Test]
+        public void The_Save_button_asks_before_replacing_the_packs_own_copy()
+        {
+            var (runner, editor) = Open(VmdFixtures.Unit);
+            var ownCopy = PackFile.CreateFromBytes("unit.variantmeshdefinition", Encoding.UTF8.GetBytes(VmdFixtures.Unit));
+            runner.PackFileService.AddFilesToPack(runner.PackFileService.GetEditablePack()!, [new NewPackFileEntry(Folder, ownCopy)]);
+            var before = ownCopy.DataSource.ReadData();
+            editor.Rows[2].Probability = "0.5";
+            runner.Dialogs.Setup(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>())).Returns(ShowMessageBoxResult.Cancel);
+
+            editor.SaveFileCommand.Execute(null);
+
+            runner.Dialogs.Verify(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+            Assert.That((ownCopy.DataSource.ReadData().SequenceEqual(before), editor.HasUnsavedChanges), Is.EqualTo((true, true)));
+        }
+
+        [Test]
         public void The_editor_database_offers_the_grid_for_a_variant_mesh()
         {
             var runner = new AssetEditorTestRunner([new VfxEditorPlugin(), new KitbasherPlugin(), new SuperViewPlugin()], forceValidateServiceScopes: false);
@@ -292,7 +308,7 @@ namespace Test.VfxEditor
             var hub = new Mock<IEventHub>();
             hub.Setup(x => x.Register(It.IsAny<object>(), It.IsAny<Action<PackFileContainerManipulationEvent>>()))
                 .Callback<object, Action<PackFileContainerManipulationEvent>>((_, action) => packsChanged = action);
-            var editor = new VmdEditorViewModel(packs.Object, Mock.Of<IFileSaveService>(), Mock.Of<IStandardDialogs>(), Mock.Of<IPackFileDialogs>(), Mock.Of<IUiCommandFactory>(), hub.Object, Mock.Of<IEditorManager>());
+            var editor = new VmdEditorViewModel(packs.Object, Mock.Of<IFileSaveService>(), Mock.Of<IStandardDialogs>(), Mock.Of<IPackFileDialogs>(), Mock.Of<IUiCommandFactory>(), hub.Object, Mock.Of<IEditorManager>(), null!);
             editor.LoadFile(PackFile.CreateFromBytes("unit.variantmeshdefinition", Encoding.UTF8.GetBytes(VmdFixtures.Unit)));
 
             editor.Rows[2].Probability = "0.5";

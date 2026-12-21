@@ -28,6 +28,7 @@ namespace Editors.VfxEditor.VariantMesh
         readonly IPackFileDialogs _packFileDialogs;
         readonly IUiCommandFactory _commands;
         readonly IEditorManager _editors;
+        readonly EditorSaveService _editorSaveService;
         readonly IEventHub _eventHub;
         List<VmdRowRef> _refs = [];
         Func<VmdRowRef, bool>? _select;
@@ -38,9 +39,10 @@ namespace Editors.VfxEditor.VariantMesh
         string? _ownPath;
 
         public VmdEditorViewModel(IPackFileService packFileService, IFileSaveService fileSaveService, IStandardDialogs dialogs, IPackFileDialogs packFileDialogs, IUiCommandFactory commands,
-            IEventHub eventHub, IEditorManager editors)
+            IEventHub eventHub, IEditorManager editors, EditorSaveService editorSaveService)
         {
             _editors = editors;
+            _editorSaveService = editorSaveService;
             _packFileService = packFileService;
             _fileSaveService = fileSaveService;
             _dialogs = dialogs;
@@ -466,7 +468,14 @@ namespace Editors.VfxEditor.VariantMesh
             Document?.Redo();
         }
 
-        [RelayCommand] void SaveFile() => Save();
+        [RelayCommand]
+        void SaveFile()
+        {
+            if (_editorSaveService.HasActiveProjectOrPack)
+                _editorSaveService.Save(this);
+            else
+                Save();
+        }
 
         public bool Save()
         {

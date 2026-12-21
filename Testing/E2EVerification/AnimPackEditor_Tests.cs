@@ -1,7 +1,9 @@
 ﻿using E2EVerification;
 using Editors.AnimationFragmentEditor.AnimationPack;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Shared.Core.Commands;
+using Shared.Core.Events;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.Services;
@@ -94,6 +96,20 @@ namespace Test.E2EVerification
             var shown = editor.AnimationPackItems.SelectedItem as AnimationBinWh3;
             Assert.That((shown?.FileName, shown?.LocomotionGraph, editor.AnimationPackItems.PossibleValues.Contains(shown!), editor.HasUnsavedChanges),
                 Is.EqualTo((listed[0].FileName, GraphB, true, false)));
+        }
+
+        [Test]
+        public void ASaveInAnotherTab_ReloadsThisOneInPlace()
+        {
+            var runner = new AppTestRunner(forceValidateServiceScopes: false);
+            var editor = Open(runner);
+            editor.AnimationPackItems.SelectedItem = editor.AnimationPackItems.PossibleValues.Single(x => x.FileName.EndsWith("derpy_b.bin"));
+
+            SaveElsewhere(runner);
+            runner.ServiceProvider.GetRequiredService<IGlobalEventHub>().PublishGlobalEvent(new EditorSavedEvent(Mock.Of<IEditor>(), [runner.PackFileService.FindFile(AnimPackPath)!]));
+
+            Assert.That(runner.ServiceProvider.GetRequiredService<IEditorManager>().GetAllEditors(), Does.Contain(editor), "the tab was replaced");
+            Assert.That((editor.AnimationPackItems.SelectedItem?.FileName.EndsWith("derpy_b.bin"), GraphOfA(editor)), Is.EqualTo((true, GraphB)));
         }
 
         // Edited, it keeps its edits, and its save asks before writing them over the other editor's change: No leaves the file as the
