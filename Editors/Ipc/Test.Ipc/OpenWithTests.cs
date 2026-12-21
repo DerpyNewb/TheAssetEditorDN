@@ -4,7 +4,7 @@ using Editors.Ipc;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 
 namespace Test.Ipc
@@ -33,7 +33,7 @@ namespace Test.Ipc
         }
 
         IpcResponse Send(IpcRequest request) => _handler.HandleAsync(request, CancellationToken.None).GetAwaiter().GetResult();
-        IList<IEditorInterface> Editors() => _runner.ServiceProvider.GetRequiredService<IEditorManager>().GetAllEditors();
+        IList<IEditor> Editors() => _runner.ServiceProvider.GetRequiredService<IEditorManager>().GetAllEditors();
 
         [Test]
         public void AWsmodel_OpensInTheEditorNamed_NotInKitbash()

@@ -19,14 +19,13 @@ namespace Test.KitbashEditor
         {
             var commands = new CommandManager(new Mock<IEventHub>().Object, MockScopedLogger.Create(), Mock.Of<IStandardDialogs>());
             var tint = new TintCapability { DiffuseTintVariation = 0.5f, DiffuseTintColour = new Vector3(0.2f) };
-            var panel = new TintViewModel(tint, new ValueUndo(commands));
+            var panel = new TintViewModel(tint, Mock.Of<IEventHub>(), null!, new ValueUndo(commands));
 
             ScrubGesture.Start();
             foreach (var value in new[] { 0.6f, 0.7f, 0.8f })
                 panel.TintVariation = value;
             ScrubGesture.Stop();
             panel.TintColour.PickedColor = System.Windows.Media.Color.FromRgb(255, 0, 0);
-            panel.TintColour.HandleColourChangedCommand.Execute(null);
             Assert.That((tint.DiffuseTintVariation, tint.DiffuseTintColour), Is.EqualTo((0.8f, new Vector3(1, 0, 0))));
 
             commands.Undo();
@@ -48,11 +47,10 @@ namespace Test.KitbashEditor
         public void APickedFactionColour_IsTheMeshsOwn()
         {
             var tint = new TintCapability();
-            var panel = new TintViewModel(tint, null);
+            var panel = new TintViewModel(tint, Mock.Of<IEventHub>(), null!);
             Assert.That(tint.HasOwnFactionColours, Is.False, "a mesh starts on the scene's colours");
 
             panel.FactionColour1.PickedColor = System.Windows.Media.Color.FromRgb(255, 0, 255);
-            panel.FactionColour1.HandleColourChangedCommand.Execute(null);
 
             Assert.That((tint.FactionColours[1], tint.HasOwnFactionColours), Is.EqualTo((new Vector3(1, 0, 1), true)));
         }

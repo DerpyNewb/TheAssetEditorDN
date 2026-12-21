@@ -4,6 +4,7 @@ using Moq;
 using Shared.Core.Events;
 using Shared.Core.Games;
 using Shared.Core.PackFiles;
+using Shared.Core.PackFiles.History;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.Containers;
 using Shared.Core.PackFiles.Serialization;
@@ -35,12 +36,13 @@ namespace Shared.TestUtility
         public static GameInformation PackGame => GameInformationDatabase.GetGameById(FixtureGame);
 
         internal static SystemFolderContainer OpenProject(
-            string path,
+            string folderPath,
             IFileSystemAccess fileSystem,
             IFileSystemWatcher? watcher = null,
             SynchronizationContext? syncContext = null)
         {
-            return new(path, FixtureGame, fileSystem, watcher, syncContext);
+            var projectFilePath = new AssetEditorProjectFileService(fileSystem).Find(folderPath).FirstOrDefault() ?? AssetEditorProjectFileService.GetDefaultPath(folderPath);
+            return new(projectFilePath, FixtureGame, fileSystem, watcher, syncContext);
         }
 
         internal static PackFileContainer CreatePackFile(string name, string? path = null, PackFileVersion? version = null)
@@ -67,7 +69,7 @@ namespace Shared.TestUtility
             return pack;
         }
 
-        internal static void SavePack(PackFileContainer pack, string path) => pack.SaveToDisk(path, false, PackGame);
+        internal static void SavePack(PackFileContainer pack, string path) => pack.SaveToDisk(path, PackGame);
 
         internal static PackFileContainer CreateGamePack(string name, string? path = null) => PackFileContainer.CreateCaPackFile(name, FixtureGame, path);
 
@@ -75,6 +77,9 @@ namespace Shared.TestUtility
         // run opens a modal window nobody can close, so testhost hangs instead of failing
         internal static PackFileService Create(IGlobalEventHub? globalEventHub = null, bool enforceGameFilesMustBeLoaded = true, ApplicationSettingsService? settingsService = null, IMessageDialogs? messageDialogs = null) =>
             new(globalEventHub, messageDialogs ?? new FailingMessageDialogs(), settingsService ?? CreateSettings()) { EnforceGameFilesMustBeLoaded = enforceGameFilesMustBeLoaded };
+
+        public static FileExplorerHistory CreateHistory(IPackFileService packFileService, IGlobalEventHub? globalEventHub = null, IMessageDialogs? messageDialogs = null) =>
+            new(packFileService, globalEventHub ?? new Mock<IGlobalEventHub>().Object, messageDialogs ?? new FailingMessageDialogs());
 
         // A service with the given folder loaded as a CA pack
         public static IPackFileService CreateFromFolder(string path, Game? game = null) => CreateWithCaPack(game, loader => loader.CreateFromSystemFolder(path));

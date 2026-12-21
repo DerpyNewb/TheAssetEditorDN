@@ -1,5 +1,5 @@
 using Shared.Core.Plugins;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 
 [assembly: AssetEditorPlugin(typeof(Editors.AnimIdMigrator.AnimIdMigratorPlugin))]
 
@@ -15,7 +15,7 @@ namespace Editors.AnimIdMigrator
         {
             registrar
                 .AddEditor<AnimIdMigratorViewModel, AnimIdMigratorView>(AnimIdMigrator, "Anim ID Migrator")
-                .AddToToolsMenu(ToolsMenuSection.Animation);
+                .AddToEditorsMenu(EditorsMenuSection.Animation);
         }
     }
 }

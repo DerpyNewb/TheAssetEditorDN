@@ -9,6 +9,7 @@ using Editors.Shared.Core.Common.AnimationPlayer;
 using Editors.Shared.Core.Common.BaseControl;
 using GameWorld.Core.Animation;
 using Microsoft.Xna.Framework;
+using Shared.Core.Editors;
 using Shared.Core.Events;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles;
@@ -33,7 +34,7 @@ namespace Editors.AnimatioReTarget.Editor
         public static string Generated => "Generated";
     }
 
-    public partial class AnimationRetargetEditor : EditorHostBase, IDisposable
+    public partial class AnimationRetargetEditor : EditorHostBase, ISaveEditor, IUndoRedoEditor, IDisposable
     {
         // private readonly ILogger _logger = Logging.Create<AnimationTransferToolViewModel>();
 
@@ -54,7 +55,8 @@ namespace Editors.AnimatioReTarget.Editor
 
 
         public override Type EditorViewModelType => typeof(EditorView);
-        public override global::Shared.Core.ToolCreation.EditorId LayoutKey => global::Shared.Core.ToolCreation.EditorEnums.AnimationRetarget_Editor;
+        public override global::Shared.Core.Editors.EditorId LayoutKey => global::Shared.Core.Editors.EditorEnums.AnimationRetarget_Editor;
+        public bool HasUnsavedChanges => SaveManager.HasUnsavedChanges;
 
         public AnimationRetargetEditor(
             IEditorHostParameters editorHostParameters,
@@ -91,6 +93,11 @@ namespace Editors.AnimatioReTarget.Editor
             _standardDialogs = standardDialogs;
             _eventHub = eventHub;
             _saveManager = saveManager;
+            _saveManager.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SaveManager.HasUnsavedChanges))
+                    OnPropertyChanged(nameof(HasUnsavedChanges));
+            };
 
             GameWorld.AddComponent(renderingComponent);
             _offsetHandle = offsetHandle;
@@ -140,9 +147,14 @@ namespace Editors.AnimatioReTarget.Editor
             // Another skeleton is another bone tree: the steps made on the last one do not apply to it.
             if (e.SkeletonChanged)
                 _history.Reset();
+            // The generated animation goes with its skeleton
+            if (e.Owner == _generated && e.SkeletonChanged)
+                SaveManager.HasUnsavedChanges = false;
 
             Rendering.ComputeOffsets();
         }
+
+        public bool Save() => SaveManager.ShowSaveSettings();
 
         public void LoadData(AnimationToolInput targetInput, AnimationToolInput sourceInput)
         {
@@ -208,8 +220,10 @@ namespace Editors.AnimatioReTarget.Editor
         /// <summary>Records the mapping and the settings as one undo step, if they changed since the last.</summary>
         public void Checkpoint() => _history.Checkpoint();
 
-        [RelayCommand] public void Undo() => _history.Undo();
-        [RelayCommand] public void Redo() => _history.Redo();
+        public bool CanUndo => _history.CanUndo;
+        public bool CanRedo => _history.CanRedo;
+        public void Undo() => _history.Undo();
+        public void Redo() => _history.Redo();
 
         /// <summary>Loads a preset onto the current skeletons. Returns what it could not place, or null when everything was placed.</summary>
         public string? LoadPreset(string path)
@@ -282,6 +296,7 @@ namespace Editors.AnimatioReTarget.Editor
 
             var newAnimationClip = UpdateAnimation(_source.AnimationClip);
             _sceneObjectEditor.SetAnimationClip(_generated, newAnimationClip, "Generated");
+            SaveManager.OnAnimationGenerated();
             _player.SelectedMainAnimation = _player.PlayerItems.First(x => x.Asset == _generated);
             
         }

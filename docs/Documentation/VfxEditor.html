@@ -86,12 +86,12 @@
     <p>Then either:</p>
 
     <ul>
-        <li>Tools &gt; VFX Editor opens an empty tab. Open picks an <code>.xml</code> from the loaded packs, and New starts an empty effect.</li>
+        <li>Editors &gt; VFX Editor opens an empty tab. File &gt; Open File picks an <code>.xml</code> from the loaded packs, and File &gt; New File &gt; VFX starts an empty effect.</li>
         <li>Double-click a file under <code>vfx/</code> in the pack explorer. The text editor claims <code>.xml</code> files too, so the AssetEditor asks which one you want. Pick the VFX editor.</li>
     </ul>
 
     <p>
-        Only files in a <code>vfx</code> folder open here. One that isn't an effect gets a message telling you to reopen it in the text editor.
+        Only files in a <code>vfx</code> folder open here. One that isn't an effect gets a message and a button that opens it in the text editor.
     </p>
 
     <p>
@@ -193,7 +193,7 @@
     <h2 id="saving">Saving</h2>
 
     <p>
-        Save (Ctrl+S) writes the file to its own path in your editable pack. Save As asks for a new path, and a new effect asks the first time you save it.
+        File &gt; Save (Ctrl+S) writes the file to its own path in your editable pack. File &gt; Save As asks for a new path, and a new effect asks the first time you save it.
     </p>
 
     <div class="warning">
@@ -204,7 +204,7 @@
 
     <p>
         Edits only touch the bytes they change, so a file you open and save without editing comes out byte for byte the same, in the same text encoding:
-        CA's are UTF-16, and a hand-written UTF-8 file stays UTF-8. The game reads both. Undo and Redo (Ctrl+Z, Ctrl+Y) go back 100 edits.
+        CA's are UTF-16, and a hand-written UTF-8 file stays UTF-8. The game reads both. Undo and Redo in the Edit menu (Ctrl+Z, Ctrl+Y) go back 100 edits.
     </p>
 
     <h2 id="preview-limits">What the preview won't tell you</h2>
@@ -238,7 +238,7 @@
     <h3>Step 1: open CA's steam</h3>
 
     <p>
-        Tools &gt; VFX Editor, then Open, and find <code>vfx/wh_main_machine_steam_exhaust.xml</code>. The browser's filter box saves scrolling past the other 8,307.
+        File &gt; Open File, find <code>vfx/wh_main_machine_steam_exhaust.xml</code>, and pick the VFX editor when the AssetEditor asks which editor to use. The browser's filter box saves scrolling past the other 8,307.
         You can also double-click it in the pack explorer, under <code>vfx_desc.pack</code>.
     </p>
 

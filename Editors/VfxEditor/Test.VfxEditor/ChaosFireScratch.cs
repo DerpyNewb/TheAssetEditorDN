@@ -13,7 +13,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Shared.Core.Commands;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 
 namespace Test.VfxEditor

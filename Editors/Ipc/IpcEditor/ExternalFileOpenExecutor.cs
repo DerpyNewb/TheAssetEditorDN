@@ -1,13 +1,9 @@
-﻿using System;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Windows;
+﻿using System.Windows;
 using Shared.Core.Commands;
+using Shared.Core.Editors;
 using Shared.Core.Events;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
-using Shared.Core.ToolCreation;
 
 namespace Editors.Ipc
 {
@@ -103,7 +99,7 @@ namespace Editors.Ipc
                 return false;
 
             target.Import(file);
-            _editorManager.SetEditorAsCurrent((IEditorInterface)target);
+            _editorManager.SetEditorAsCurrent(target);
             return true;
         }
 

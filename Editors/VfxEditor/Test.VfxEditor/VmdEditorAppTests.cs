@@ -12,7 +12,7 @@ using Shared.Core.PackFiles.Events;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Editors.Shared.Core.Editors.VariantMeshDefinition;
 using Editors.Shared.Core.Editors.TextEditor;
 using Test.TestingUtility.Shared;
@@ -54,7 +54,7 @@ namespace Test.VfxEditor
             var runner = new AssetEditorTestRunner([new VfxEditorPlugin(), new KitbasherPlugin(), new SuperViewPlugin()], forceValidateServiceScopes: false);
             var registered = ((IEditorDatabase)runner.ServiceProvider.GetService(typeof(IEditorDatabase))!).GetEditorInfos();
             List<EditorId>? offered = null;
-            var chooser = new Mock<IToolSelectorUiProvider>();
+            var chooser = new Mock<IEditorSelectorUiProvider>();
             chooser.Setup(x => x.CreateAndShow(It.IsAny<IReadOnlyList<EditorInfo>>()))
                 .Callback<IReadOnlyList<EditorInfo>>(x => offered = x.Select(e => e.Id).ToList()).Returns((EditorInfo?)null);
             var database = new EditorDatabase(Mock.Of<IScopeRepository>(), chooser.Object);

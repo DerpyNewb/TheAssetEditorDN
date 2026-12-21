@@ -10,7 +10,6 @@ using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.GameFormats.AnimationPack;
 using Shared.GameFormats.AnimationPack.AnimPackFileTypes.Wh3;
-using Shared.Ui.BaseDialogs.ErrorListDialog;
 
 namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinWh3Converter
 {
@@ -21,12 +20,14 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinW
 
 
         private readonly PackFile _animPackToValidate;
+        private readonly ErrorList _problems;
 
-        public AnimationBinWh3FileToXmlConverter(ISkeletonAnimationLookUpHelper skeletonAnimationLookUpHelper, MetaDataFileParser metaDataTagDeSerializer, PackFile animPackToValidate)
+        public AnimationBinWh3FileToXmlConverter(ISkeletonAnimationLookUpHelper skeletonAnimationLookUpHelper, MetaDataFileParser metaDataTagDeSerializer, PackFile animPackToValidate, ErrorList problems)
         {
             _skeletonAnimationLookUpHelper = skeletonAnimationLookUpHelper;
             _metaDataTagDeSerializer = metaDataTagDeSerializer;
             _animPackToValidate = animPackToValidate;
+            _problems = problems;
         }
 
         protected override string CleanUpXml(string xmlText)
@@ -83,8 +84,6 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinW
             return binFile.ToByteArray();
         }
 
-        /// <summary>Shows what the checks found. A test overrides it to read the list instead of opening a window.</summary>
-        protected virtual void ShowFindings(ErrorList errors) => ErrorListWindow.ShowDialog("Errors", errors, false);
 
         protected override ITextConverter.SaveError Validate(XmlFormat type, string s, IPackFileService pfs, string filepath)
         {
@@ -108,6 +107,9 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinW
             var errorList = new ErrorList();
             foreach (var animation in type.Animations.Where(x => BinXml.SlotId(slotHelper, x.Slot) == null))
                 errorList.Error(animation.Slot, $"Not a valid animation slot for game");
+            foreach (var animation in type.Animations.Where(x => !ValueConverterHelper.ValidateBoolArray(x.WeaponBone)))
+                errorList.Error(animation.Slot, "WeaponBone has to be six True or False values, separated by commas");
+
 
             if (errorList.Errors.Count == 0)
             {
@@ -122,8 +124,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationBinW
                 }
             }
 
-            if (errorList.Errors.Count != 0)
-                ShowFindings(errorList);
+            _problems.Errors.AddRange(errorList.Errors);
 
             var hasCriticalError = errorList.Errors.Where(x => x.IsError).Any();
             if (hasCriticalError)

@@ -7,7 +7,7 @@ using GameWorld.Core.Animation;
 using GameWorld.Core.Services;
 using Microsoft.Xna.Framework;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
 

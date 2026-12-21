@@ -37,8 +37,7 @@ namespace Editors.AnimatioReTarget.Editor.Saving
 
         private void SaveButtonClick(object sender, RoutedEventArgs e)
         {
-            _saveManager.SaveAnimation();
-            Close();
+            DialogResult = _saveManager.SaveAnimation();
         }
 
         private void ExportScaledMeshClick(object sender, RoutedEventArgs e) => _saveManager.ExportScaledMesh();

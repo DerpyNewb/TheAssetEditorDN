@@ -1,5 +1,5 @@
 {
-  "MenuBar.Tools.AnimIdMigrator_Editor": "动画 ID 迁移器",
+  "MenuBar.Editors.AnimIdMigrator_Editor": "动画 ID 迁移器",
   "AnimIdMigrator.OldTable": "旧槽位表：",
   "AnimIdMigrator.FromFile": "从文件...",
   "AnimIdMigrator.Scan": "扫描",

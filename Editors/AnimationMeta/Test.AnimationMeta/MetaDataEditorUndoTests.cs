@@ -1,5 +1,6 @@
 ﻿using Editors.AnimationMeta;
 using Editors.AnimationMeta.Presentation;
+using Moq;
 using Shared.Core.Commands;
 using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.Ui.Common.Behaviors;
@@ -53,11 +54,11 @@ namespace Test.AnimationMeta
         public void WithNoFileLoaded_SaveIsOff_AndDoesNotThrow()
         {
             var editor = Open();
-            Assert.That(editor.SaveActionCommand.CanExecute(null), Is.True, "a loaded file can be saved");
+            Assert.That(editor.CanSaveAs, Is.True, "a loaded file can be saved");
 
             editor.LoadFile(null);
 
-            Assert.That(editor.SaveActionCommand.CanExecute(null), Is.False, "the button is greyed out");
+            Assert.That(editor.CanSaveAs, Is.False, "the menu item is greyed out");
             Assert.That(editor.Save(), Is.False);
         }
 
@@ -79,6 +80,33 @@ namespace Test.AnimationMeta
 
             editor.RedoCommand.Execute(null);
             Assert.That(Splash(editor).AoeShape, Is.EqualTo(15));
+        }
+
+        // The tab's name turns red through this
+        [Test]
+        public void The_tab_hears_about_unsaved_changes()
+        {
+            var editor = Open();
+            var heard = new List<bool>();
+            editor.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(editor.HasUnsavedChanges))
+                    heard.Add(editor.HasUnsavedChanges);
+            };
+
+            editor.Tags[4].Variables[3].ValueAsString = "customstr";
+            Assert.That(heard.LastOrDefault(), Is.True, "edit");
+
+            editor.UndoCommand.Execute(null);
+            Assert.That(heard.Last(), Is.False, "undo");
+
+            editor.RedoCommand.Execute(null);
+            Assert.That(heard.Last(), Is.True, "redo");
+
+            // The file is another pack's, which the fork asks about: 1 saves it at its own path
+            _runner.Dialogs.Setup(x => x.ShowChoiceBox(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>())).Returns(1);
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(heard.Last(), Is.False, "save");
         }
 
         // Saving after the error would write the open file's tags over the one that couldn't be read

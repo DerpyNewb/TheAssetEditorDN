@@ -8,6 +8,8 @@ using Editors.AnimationFragmentEditor.AnimationPack.Converters.AnimationFragment
 using Editors.Shared.Core.Editors.TextEditor;
 using GameWorld.Core.Services;
 using Shared.ByteParsing;
+using Shared.Core.Editors;
+using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles;
@@ -15,8 +17,6 @@ using Shared.Core.PackFiles.Events;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.Settings;
-using Shared.Core.ToolCreation;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.GameFormats.AnimationPack;
 using Shared.GameFormats.AnimationPack.AnimPackFileTypes;
@@ -25,14 +25,13 @@ using Shared.Ui.Common;
 
 namespace Editors.AnimationFragmentEditor.AnimationPack
 {
-    public partial class AnimPackViewModel : NotifyPropertyChangedImpl, IEditorInterface, ISaveableEditor, IFileEditor
+    public partial class AnimPackViewModel : NotifyPropertyChangedImpl, ISaveAsEditor, IFileEditor, IUndoRedoEditor, ICopyPasteEditor
     {
         private readonly ILogger _logger = Logging.Create<AnimPackViewModel>();
         private readonly IUiCommandFactory _uiCommandFactory;
         private readonly IPackFileService _pfs;
         private readonly ISkeletonAnimationLookUpHelper _skeletonAnimationLookUpHelper;
         private ITextConverter? _activeConverter;
-        private readonly ApplicationSettingsService _appSettings;
         private readonly IFileSaveService _packFileSaveService;
         private readonly MetaDataFileParser _metaDataFileParser;
         private readonly IPackFileDialogs _packFileDialogs;
@@ -42,6 +41,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
         public string DisplayName { get => _displayName; set => SetAndNotify(ref _displayName, value); }
 
         PackFile _packFile;
+        private bool HasOpenAnimPack => _packFile != null;
 
         public FilterCollection<IAnimationPackFile> AnimationPackItems { get; set; }
 
@@ -73,7 +73,6 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
         public AnimPackViewModel(IUiCommandFactory uiCommandFactory,
             IPackFileService pfs,
             ISkeletonAnimationLookUpHelper skeletonAnimationLookUpHelper,
-            ApplicationSettingsService appSettings,
             IFileSaveService packFileSaveService,
             MetaDataFileParser metaDataFileParser,
             IStandardDialogs dialogs,
@@ -89,7 +88,6 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             _uiCommandFactory = uiCommandFactory;
             _pfs = pfs;
             _skeletonAnimationLookUpHelper = skeletonAnimationLookUpHelper;
-            _appSettings = appSettings;
             _packFileSaveService = packFileSaveService;
             _metaDataFileParser = metaDataFileParser;
             _dialogs = dialogs;
@@ -97,23 +95,54 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             {
                 SearchFilter = (value, rx) => { return rx.Match(value.FileName).Success; }
             };
+            OnItemSelected(null);
         }
 
         [RelayCommand] private void RenameAction() => _uiCommandFactory.Create<RenameSelectedFileCommand>(x => x.Configure(this)).Execute();
         [RelayCommand] private void RemoveAction() => _uiCommandFactory.Create<RemoveSelectedFileCommand>(x => x.Configure(this)).Execute();
-        [RelayCommand] private void CopyFullPathAction() => Clipboard.SetText(AnimationPackItems.SelectedItem.FileName);
-        [RelayCommand] private void CreateEmptyWarhammer3AnimSetFileAction() => _uiCommandFactory.Create<CreateEmptyWarhammer3AnimSetFileCommand>(x => x.Configure(this)).Execute();
+        private bool HasSelectedFile => AnimationPackItems.SelectedItem != null;
+        [RelayCommand(CanExecute = nameof(HasSelectedFile))] private void CopyFullPathAction() => Clipboard.SetText(AnimationPackItems.SelectedItem.FileName);
+        [RelayCommand(CanExecute = nameof(HasOpenAnimPack))] private void CreateEmptyWarhammer3AnimSetFileAction() => _uiCommandFactory.Create<CreateEmptyWarhammer3AnimSetFileCommand>(x => x.Configure(this)).Execute();
         [RelayCommand] private void ExportAnimationSlotsWh3Action() => _uiCommandFactory.Create<ExportAnimationSlotCommand>().Warhammer3();
         [RelayCommand] private void ExportAnimationSlotsWh2Action() => _uiCommandFactory.Create<ExportAnimationSlotCommand>().Warhammer2();
 
-        [RelayCommand] private void SaveAction() => Save();
-        [RelayCommand] public void UndoAction() => Step(_undo, _redo, x => x.Undo);
-        [RelayCommand] public void RedoAction() => Step(_redo, _undo, x => x.Redo);
+        public void UndoAction() => Step(_undo, _redo, x => x.Undo);
+        public void RedoAction() => Step(_redo, _undo, x => x.Redo);
 
         // Each change to the pack's list or an entry, as its own inverse: the pack can hold thousands of tables, too many to copy
         // for every step. A change to the text not yet applied has the text editor's own undo.
         readonly Stack<(Action Undo, Action Redo)> _undo = new();
         readonly Stack<(Action Undo, Action Redo)> _redo = new();
+
+        // The Edit menu's Undo and Redo. As Ctrl+Z in the text box does, the typing in the text shown goes first.
+        public bool CanUndo => CanUndoTyping || _undo.Count != 0;
+        public bool CanRedo => CanRedoTyping || _redo.Count != 0;
+        private bool CanUndoTyping => !ShowGrid && SelectedItemViewModel.TextEditor?.CanUndo == true;
+        private bool CanRedoTyping => !ShowGrid && SelectedItemViewModel.TextEditor?.CanRedo == true;
+
+        public void Undo()
+        {
+            if (CanUndoTyping)
+                SelectedItemViewModel.TextEditor.Undo();
+            else
+                UndoAction();
+        }
+
+        public void Redo()
+        {
+            if (CanRedoTyping)
+                SelectedItemViewModel.TextEditor.Redo();
+            else
+                RedoAction();
+        }
+
+        private bool IsShowingText => !ShowGrid && SelectedItemViewModel.TextEditor != null && !SelectedItemViewModel.IsReadOnly;
+        public bool CanCopy => IsShowingText;
+        public bool CanPaste => IsShowingText;
+
+        public void Copy() => SelectedItemViewModel.TextEditor.Copy();
+
+        public void Paste() => SelectedItemViewModel.TextEditor.Paste();
 
         /// <summary>A change made to the pack, recorded for undo. The pack has unsaved changes from here.</summary>
         public void Changed(Action undo, Action redo)
@@ -184,7 +213,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
                     {
                         ShowText(BinGrid.Table);
                     }
-                    else if (SelectedItemViewModel.HasUnsavedChanges())
+                    else if (SelectedItemViewModel.HasUnsavedChanges)
                     {
                         if (_dialogs.ShowYesNoBox("Apply the text edits to the table first?", "Show grid") != ShowMessageBoxResult.OK)
                             ShowText(BinGrid.Table);
@@ -202,22 +231,13 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             }
         }
 
-        // An .animpack picked from the loaded packs, the way a tab opened from the Tools menu gets one
-        [RelayCommand]
-        private void OpenAction()
-        {
-            if (HasUnsavedChanges && MessageBox.Show($"{DisplayName} has changes that are not saved. Open another file and lose them?", "Unsaved changes", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
-                return;
-            var result = _packFileDialogs.DisplayBrowseDialog([".animpack"]);
-            if (result.Result && result.File != null)
-                LoadFile(result.File);
-        }
-
+        // Text typed in the file being left goes into it, as one undo step. Text that can't go in stays, unless the user drops it.
         bool BeforeItemSelected(IAnimationPackFile item) =>
-            SelectedItemViewModel == null || !SelectedItemViewModel.HasUnsavedChanges() ||
+            !SelectedItemViewModel.HasUnsavedChanges || SaveActiveFile() ||
             _dialogs.ShowYesNoBox(_localizationManager.Get("AnimPackEditor.LoseTypedText"), _localizationManager.Get("EditorManager.UnsavedChangesTitle")) == ShowMessageBoxResult.OK;
 
-        string GetText(ITextConverter converter, IAnimationPackFile file)
+        // Null when the file can't be shown, as saving a blank text would lose what is in it
+        string? GetText(ITextConverter converter, IAnimationPackFile file)
         {
             try
             {
@@ -227,38 +247,28 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             {
                 _logger.Here().Error(e, $"Unable to show {file.FileName} as text");
                 _dialogs.ShowDialogBox(string.Format(_localizationManager.Get("Dialog.UnableToOpenFile"), e.Message), _localizationManager.Get("Dialog.ErrorTitle"));
-                return "";
+                return null;
             }
         }
 
-        void OnItemSelected(IAnimationPackFile seletedFile)
+        ITextConverter? CreateConverter(IAnimationPackFile? file, ErrorList problems) => file switch
         {
-            _activeConverter = null;
-            if (seletedFile is AnimationFragmentFile typedFragment)
-                _activeConverter = new AnimationFragmentFileToXmlConverter(_skeletonAnimationLookUpHelper, _appSettings.CurrentSettings.CurrentGame);
-            else if (seletedFile is AnimationBin typedBin)
-                _activeConverter = new AnimationBinFileToXmlConverter();
-            else if (seletedFile is AnimationBinWh3 wh3Bin)
-                _activeConverter = new AnimationBinWh3FileToXmlConverter(_skeletonAnimationLookUpHelper, _metaDataFileParser, CurrentFile);
+            AnimationFragmentFile fragment => new AnimationFragmentFileToXmlConverter(_skeletonAnimationLookUpHelper, fragment.Game, problems),
+            AnimationBin => new AnimationBinFileToXmlConverter(),
+            AnimationBinWh3 => new AnimationBinWh3FileToXmlConverter(_skeletonAnimationLookUpHelper, _metaDataFileParser, CurrentFile, problems),
+            _ => null,
+        };
 
-            if (seletedFile == null || _activeConverter == null || seletedFile.IsUnknownFile)
-            {
-                SelectedItemViewModel = new SimpleTextEditorViewModel();
-                SelectedItemViewModel.SaveCommand = null;
-                SelectedItemViewModel.TextEditor?.ShowLineNumbers(true);
-                SelectedItemViewModel.TextEditor?.SetSyntaxHighlighting("XML");
-                SelectedItemViewModel.Text = "";
-                SelectedItemViewModel.ResetChangeLog();
-            }
-            else
-            {
-                SelectedItemViewModel = new SimpleTextEditorViewModel();
-                SelectedItemViewModel.SaveCommand = new RelayCommand(() => SaveActiveFile());
-                SelectedItemViewModel.TextEditor?.ShowLineNumbers(true);
-                SelectedItemViewModel.TextEditor?.SetSyntaxHighlighting(_activeConverter.GetSyntaxType());
-                SelectedItemViewModel.Text = GetText(_activeConverter, seletedFile);
-                SelectedItemViewModel.ResetChangeLog();
-            }
+        void OnItemSelected(IAnimationPackFile? seletedFile)
+        {
+            _activeConverter = CreateConverter(seletedFile, new ErrorList());
+            var text = _activeConverter == null || seletedFile.IsUnknownFile ? null : GetText(_activeConverter, seletedFile);
+
+            SelectedItemViewModel = new SimpleTextEditorViewModel { IsReadOnly = text == null, Text = text ?? "" };
+            SelectedItemViewModel.ResetChangeLog();
+            SelectedItemViewModel.TextEditor?.ShowLineNumbers(true);
+            SelectedItemViewModel.TextEditor?.SetSyntaxHighlighting(text == null ? "XML" : _activeConverter.GetSyntaxType());
+            CopyFullPathActionCommand.NotifyCanExecuteChanged();
 
             BinGrid = seletedFile is AnimationBinWh3 { TableVersion: 4, IsUnknownFile: false } table ? CreateGrid(table) : null;
         }
@@ -277,7 +287,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
         private bool _hasUnsavedPackChanges;
         public bool HasUnsavedChanges
         {
-            get => _hasUnsavedPackChanges || SelectedItemViewModel?.HasUnsavedChanges() == true;
+            get => _hasUnsavedPackChanges || SelectedItemViewModel.HasUnsavedChanges;
             set => _hasUnsavedPackChanges = value;
         }
 
@@ -295,7 +305,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             var file = files.FirstOrDefault(x => Key(_pfs.GetFullPath(x, container)) == path);
             if (file == null)
                 return;
-            if (HasUnsavedChanges || SelectedItemViewModel?.HasUnsavedChanges() == true)
+            if (HasUnsavedChanges)
             {
                 _savedElsewhere = true;
                 return;
@@ -308,26 +318,27 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
 
         public PackFile CurrentFile => _packFile;
 
- 
+        /// <summary>The text typed in the selected file, into the file itself, as one undo step. False when the text has an error,
+        /// which is shown.</summary>
         public bool SaveActiveFile()
         {
-            if (_packFile == null)
-            {
-                _dialogs.ShowDialogBox(_localizationManager.Get("AnimPackEditor.NoFileOpen"), _localizationManager.Get("Dialog.ErrorTitle"));
+            var seletedFile = AnimationPackItems.SelectedItem;
+            var problems = new ErrorList();
+            var converter = CreateConverter(seletedFile, problems);
+            if (!HasOpenAnimPack || converter == null)
                 return false;
-            }
-      
-            var fileName = AnimationPackItems.SelectedItem.FileName;
-            var bytes = _activeConverter.ToBytes(SelectedItemViewModel.Text, fileName, _pfs, out var error);
+
+            var bytes = converter.ToBytes(SelectedItemViewModel.Text, seletedFile.FileName, _pfs, out var error);
+            if (problems.HasData)
+                _dialogs.ShowErrorViewDialog("Errors", problems, false);
 
             if (bytes == null || error != null)
             {
-                SelectedItemViewModel.TextEditor.HightLightText(error.ErrorLineNumber, error.ErrorPosition, error.ErrorLength);
-                _dialogs.ShowDialogBox(error.Text, _localizationManager.Get("Dialog.ErrorTitle"));
+                SelectedItemViewModel.TextEditor?.HightLightText(error.ErrorLineNumber, error.ErrorPosition, error.ErrorLength);
+                _dialogs.ShowDialogBox(string.Format(_localizationManager.Get("AnimPackEditor.TextError"), seletedFile.FileName, error.Text), _localizationManager.Get("Dialog.ErrorTitle"));
                 return false;
             }
 
-            var seletedFile = AnimationPackItems.SelectedItem;
             var before = seletedFile.ToByteArray();
             seletedFile.CreateFromBytes(bytes);
             seletedFile.IsChanged.Value = true;
@@ -338,20 +349,20 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             return true;
         }
 
+        public bool Save() => Save(bytes => _packFileSaveService.SaveOpenFile(_packFile, ".animpack", bytes), true);
 
-        public bool Save()
+        public bool CanSaveAs => HasOpenAnimPack;
+
+        public bool SaveAs() => Save(bytes => _packFileSaveService.SaveAs(".animpack", bytes), false);
+
+        bool Save(Func<byte[], PackFile?> save, bool writesOverOpenFile)
         {
-            if (_packFile == null)
-            {
-                _dialogs.ShowDialogBox(_localizationManager.Get("AnimPackEditor.NoFileOpen"), _localizationManager.Get("Dialog.ErrorTitle"));
+            if (!HasOpenAnimPack)
                 return false;
-            }
 
-            if (SelectedItemViewModel != null && SelectedItemViewModel.HasUnsavedChanges())
-            {
-                if (_dialogs.ShowYesNoBox(_localizationManager.Get("AnimPackEditor.SaveWithoutTypedText"), _localizationManager.Get("EditorManager.UnsavedChangesTitle")) != ShowMessageBoxResult.OK)
-                    return false;
-            }
+            // Text typed and not applied yet is part of what is saved
+            if (SelectedItemViewModel.HasUnsavedChanges && !SaveActiveFile())
+                return false;
 
             // The grid writes every edit, so a hard error is caught here rather than on an Apply. Only the tables edited since the
             // last save are checked: one that already failed, a skeleton from a pack not loaded say, does not hold up the rest.
@@ -361,7 +372,7 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
                 .ToList();
             if (problems.Count != 0 && _dialogs.ShowYesNoBox(string.Join("\n", problems) + "\n\nSave anyway?", "Save") != ShowMessageBoxResult.OK)
                 return false;
-            if (_savedElsewhere && _dialogs.ShowYesNoBox($"Another editor saved {DisplayName} after it was opened here, SuperView's slot grid perhaps. " +
+            if (writesOverOpenFile && _savedElsewhere && _dialogs.ShowYesNoBox($"Another editor saved {DisplayName} after it was opened here, SuperView's slot grid perhaps. " +
                     "Saving writes this editor's copy over that change.\n\nSave anyway?", "Save") != ShowMessageBoxResult.OK)
                 return false;
 
@@ -370,11 +381,12 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             foreach (var file in AnimationPackItems.PossibleValues)
                 newAnimPack.AddFile(file);
 
-            var result = _packFileSaveService.SaveOpenFile(_packFile, ".animpack", AnimationPackSerializer.ConvertToBytes(newAnimPack));
+            var result = save(AnimationPackSerializer.ConvertToBytes(newAnimPack));
             if (result == null)
                 return false;
 
             _packFile = result;
+            DisplayName = result.Name;
             HasUnsavedChanges = false;
             _savedElsewhere = false;
             foreach (var file in AnimationPackItems.PossibleValues)
@@ -389,13 +401,15 @@ namespace Editors.AnimationFragmentEditor.AnimationPack
             var animPack = AnimationPackSerializer.Load(file, _pfs);
             var itemNames = animPack.Files.ToList();
 
-            SelectedItemViewModel?.ResetChangeLog();
+            SelectedItemViewModel.ResetChangeLog();
             AnimationPackItems.SelectedItem = null;
             _packFile = file;
             AnimationPackItems.UpdatePossibleValues(itemNames);
-            DisplayName = animPack.FileName;
+            DisplayName = file.Name;
+            _hasUnsavedPackChanges = false;
             _undo.Clear();
             _redo.Clear();
+            CreateEmptyWarhammer3AnimSetFileActionCommand.NotifyCanExecuteChanged();
         }
     }
 }

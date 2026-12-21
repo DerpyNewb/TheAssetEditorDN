@@ -1,7 +1,7 @@
 using Editors.KeyframeEditor;
 using GameWorld.Core.Animation;
 using Microsoft.Extensions.DependencyInjection;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 
 namespace Test.UnitSimulator
 {

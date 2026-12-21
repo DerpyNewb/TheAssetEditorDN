@@ -11,11 +11,12 @@
     <DockPanel >
         <settings:SettingsView DockPanel.Dock="Top"/>
 
-        <Button DockPanel.Dock="Bottom" Content="{loc:Loc AnimationReTarget.Editor.Save}" Command="{Binding SaveManager.ShowSaveSettingsCommand}"  Margin="2" />
+
+        <Button DockPanel.Dock="Bottom" Content="{loc:Loc AnimationReTarget.Editor.BatchRetarget}" Command="{Binding SaveManager.BatchRetargetCommand}" Margin="2" />
         <Button DockPanel.Dock="Bottom" Content="{loc:Loc AnimationReTarget.Editor.OpenBoneMappingWindow}" Command="{Binding BoneManager.ShowBoneMappingWindowCommand}" Margin="2" />
         <UniformGrid DockPanel.Dock="Bottom" Rows="1">
-            <Button Content="{loc:Loc AnimationReTarget.Editor.Undo}" ToolTip="{loc:Loc AnimationReTarget.Editor.UndoTooltip}" Command="{Binding UndoCommand}" Margin="2"/>
-            <Button Content="{loc:Loc AnimationReTarget.Editor.Redo}" ToolTip="{loc:Loc AnimationReTarget.Editor.RedoTooltip}" Command="{Binding RedoCommand}" Margin="2"/>
+            <Button Content="{loc:Loc AnimationReTarget.Editor.Undo}" ToolTip="{loc:Loc AnimationReTarget.Editor.UndoTooltip}" Click="{s:MethodBinding Undo}" Margin="2"/>
+            <Button Content="{loc:Loc AnimationReTarget.Editor.Redo}" ToolTip="{loc:Loc AnimationReTarget.Editor.RedoTooltip}" Click="{s:MethodBinding Redo}" Margin="2"/>
         </UniformGrid>
         <UniformGrid DockPanel.Dock="Bottom" Rows="1">
             <Button Content="{loc:Loc AnimationReTarget.Editor.SavePreset}" ToolTip="{loc:Loc AnimationReTarget.Editor.SavePresetTooltip}" Command="{Binding SavePresetToFileCommand}" Margin="2" AutomationProperties.AutomationId="RetargetSavePreset"/>

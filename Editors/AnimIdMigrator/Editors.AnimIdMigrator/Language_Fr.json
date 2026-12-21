@@ -1,5 +1,5 @@
 {
-  "MenuBar.Tools.AnimIdMigrator_Editor": "Migrateur d'ID d'animation",
+  "MenuBar.Editors.AnimIdMigrator_Editor": "Migrateur d'ID d'animation",
   "AnimIdMigrator.OldTable": "Ancienne table des emplacements :",
   "AnimIdMigrator.FromFile": "Depuis un fichier...",
   "AnimIdMigrator.Scan": "Analyser",

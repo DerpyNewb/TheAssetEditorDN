@@ -6,7 +6,7 @@ using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 using static Test.AnimIdMigrator.SlotMigrationTests;
 
@@ -56,7 +56,7 @@ namespace Test.AnimIdMigrator
 
             _runner.ServiceProvider.GetRequiredService<LocalizationManager>().LoadLanguage("en");
 
-            Assert.That((info.ShowInToolsMenu, info.ToolsMenuSection, AnimIdMigratorPlugin.AnimIdMigrator.ToString()), Is.EqualTo((true, ToolsMenuSection.Animation, "AnimIdMigrator_Editor")));
+            Assert.That((info.ShowInEditorsMenu, info.EditorsMenuSection, AnimIdMigratorPlugin.AnimIdMigrator.ToString()), Is.EqualTo((true, EditorsMenuSection.Animation, "AnimIdMigrator_Editor")));
             Assert.That(Open().DisplayName, Is.EqualTo("Anim ID Migrator"));
         }
 
@@ -337,6 +337,7 @@ namespace Test.AnimIdMigrator
             }
 
             public PackFile? SaveAs(string fullPathWithExtention, byte[] content) => throw new NotSupportedException();
+            public string? AskForSavePath(string extention) => throw new NotSupportedException();
             public PackFile? SaveOpenFile(PackFile? file, string extention, byte[] content) => throw new NotSupportedException();
         }
     }

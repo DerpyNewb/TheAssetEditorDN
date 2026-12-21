@@ -293,6 +293,23 @@ namespace Shared.CoreTest.PackFiles
         }
 
         [Test]
+        public void GetUnsavedPacks_ReturnsWritablePacksWithUnsavedChanges()
+        {
+            var pfs = CreateServiceWithCaPack();
+            var changed = PackFileServiceTestHelper.CreatePackFile("Changed", "changed.pack");
+            var unchanged = PackFileServiceTestHelper.CreatePackFile("Unchanged", "unchanged.pack");
+            var reference = PackFileServiceTestHelper.CreatePackFile("Reference", "reference.pack");
+            pfs.AddContainer(changed, true);
+            pfs.AddContainer(unchanged);
+            pfs.AddContainer(reference);
+            foreach (var pack in new[] { changed, reference })
+                pfs.AddFilesToPack(pack, [new("folder", new PackFile("test.txt", new MemorySource([1, 2, 3])))]);
+            reference.IsReadOnly = true;
+
+            Assert.That(pfs.GetUnsavedPacks(), Is.EqualTo(new[] { changed }));
+        }
+
+        [Test]
         public void AddFilesToPack_AddsFiles()
         {
             var eventHub = new Mock<IGlobalEventHub>();

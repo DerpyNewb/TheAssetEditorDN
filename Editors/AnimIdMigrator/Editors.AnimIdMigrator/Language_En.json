@@ -1,5 +1,5 @@
 {
-  "MenuBar.Tools.AnimIdMigrator_Editor": "Anim ID Migrator",
+  "MenuBar.Editors.AnimIdMigrator_Editor": "Anim ID Migrator",
   "AnimIdMigrator.OldTable": "Old slot table:",
   "AnimIdMigrator.FromFile": "From file...",
   "AnimIdMigrator.Scan": "Scan",

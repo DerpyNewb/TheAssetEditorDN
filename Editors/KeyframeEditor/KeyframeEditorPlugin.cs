@@ -3,8 +3,8 @@ using Editors.Shared.Core.Common.BaseControl;
 using GameWorld.Core.Animation.Posing;
 using GameWorld.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Core.Editors;
 using Shared.Core.Plugins;
-using Shared.Core.ToolCreation;
 
 [assembly: AssetEditorPlugin(typeof(Editors.KeyframeEditor.KeyframeEditorPlugin))]
 
@@ -30,16 +30,16 @@ namespace Editors.KeyframeEditor
             serviceCollection.AddTransient<PasteIntoSelectedBonesTransformBoneCommand>();
             serviceCollection.AddTransient<PasteIntoSelectedBonesTransformFromClipboardBoneCommand>();
             serviceCollection.AddTransient<PasteWholeInRangeTransformFromClipboardBoneCommand>();
-            serviceCollection.AddTransient<PasteWholeTransformBoneCommand>();
             serviceCollection.AddTransient<PasteWholeTransformFromClipboardBoneCommand>();
             serviceCollection.AddTransient<ResetTransformBoneCommand>();
+            serviceCollection.AddTransient<SetDurationCommand>();
         }
 
         public override void Register(IPluginRegistrar registrar)
         {
             registrar
                 .AddEditor<AnimationKeyframeEditorViewModel, EditorHostView>(KeyframeEditor, "Keyframe Editor")
-                .AddToToolsMenu(ToolsMenuSection.Animation);
+                .AddToEditorsMenu(EditorsMenuSection.Animation);
         }
     }
 }

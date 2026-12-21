@@ -1,6 +1,4 @@
-﻿using System;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Xna.Framework;
 
 namespace Shared.Ui.BaseDialogs.ColourPickerButton
@@ -19,16 +17,15 @@ namespace Shared.Ui.BaseDialogs.ColourPickerButton
             _pickedColor = ToPicked(colour);
         }
 
-        // The picker raises ColorChanged when it is first drawn too. A colour it shows as the one stored is no change: writing it
-        // back would put the byte-rounded value in place of the exact one, and two copies of one material, one shown and one not,
-        // would then differ (Kitbash's combine refuses them).
-        [RelayCommand]
-        public void OnHandleColourChanged()
+        // Not on the picker's ColorChanged event, which it also raises when it is put away with nothing picked. A colour it shows
+        // as the one stored is no change: writing it back would put the byte-rounded value in place of the exact one, and two
+        // copies of one material, one shown and one not, would then differ (Kitbash's combine refuses them).
+        partial void OnPickedColorChanged(System.Windows.Media.Color value)
         {
-            if (PickedColor == ToPicked(SelectedColour))
+            if (value == ToPicked(SelectedColour))
                 return;
 
-            SelectedColour = new Vector3(PickedColor.R / 255f, PickedColor.G / 255f, PickedColor.B / 255f);
+            SelectedColour = new Vector3(value.R / 255f, value.G / 255f, value.B / 255f);
             _onColourChangedCallback?.Invoke(SelectedColour);
         }
 

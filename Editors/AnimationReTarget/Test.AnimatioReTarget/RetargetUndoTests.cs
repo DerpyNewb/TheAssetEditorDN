@@ -2,7 +2,7 @@ using Editors.AnimatioReTarget;
 using Editors.AnimatioReTarget.Editor;
 using Editors.AnimatioReTarget.Editor.BoneHandling;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
 

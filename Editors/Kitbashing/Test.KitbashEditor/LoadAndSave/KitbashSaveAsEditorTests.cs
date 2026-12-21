@@ -1,12 +1,12 @@
 using Editors.KitbasherEditor;
 using Editors.KitbasherEditor.Services.SceneSaving;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 
 namespace Test.KitbashEditor.LoadAndSave
 {
-    // Ctrl+S saves the open tab through ISaveableEditor.Save, which in Kitbash did nothing and said it had saved.
+    // Ctrl+S saves the open tab through ISaveEditor.Save, which in Kitbash did nothing and said it had saved.
     internal class KitbashSaveAsEditorTests
     {
         [Test]
@@ -16,7 +16,7 @@ namespace Test.KitbashEditor.LoadAndSave
             runner.CreateCaContainer();
             // Karl's pack stands in for the game's data: only a material that ships with the game or the mod is kept as loaded
             var outputPackFile = runner.LoadPackFile(TestFiles.KarlPackFile, true, loadAsGamePack: true);
-            var editor = (ISaveableEditor)runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);
+            var editor = (ISaveEditor)runner.CommandFactory.Create<OpenEditorCommand>().Execute(runner.PackFileService.FindFile(TestFiles.RmvFilePathKarl)!);
             var saveSettings = runner.GetRequiredServiceInCurrentEditorScope<GeometrySaveSettings>();
             saveSettings.IsUserInitialized = true;
             saveSettings.DisplayDialogOnNextSave = false;

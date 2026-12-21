@@ -3,17 +3,16 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.DependencyInjection;
+using Shared.Core.Editors;
 using Shared.Core.PackFiles;
 using Shared.Core.Plugins;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Ui.BaseDialogs.EditorSelector;
 using Shared.Ui.BaseDialogs.PackFileTree;
 using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu;
 using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands;
-using Shared.Ui.BaseDialogs.PackFileTree.Utility;
 using Shared.Ui.BaseDialogs.StandardDialog;
 using Shared.Ui.BaseDialogs.StandardDialog.LongRunningTask;
-using Shared.Ui.BaseDialogs.ToolSelector;
 using Shared.Ui.Common;
 
 namespace Shared.Ui
@@ -34,7 +33,7 @@ namespace Shared.Ui
             services.AddScoped<IStandardDialogs, StandardDialogs>();
             services.AddScoped<IPackFileDialogs, PackFileDialogs>();
             services.AddSingleton<ILongRunningTaskRunner, LongRunningTaskRunner>();
-            services.AddTransient<IToolSelectorUiProvider, ToolSelectorUiProvider>();
+            services.AddTransient<IEditorSelectorUiProvider, EditorSelectorUiProvider>();
             services.AddScoped<PackFileTreeViewFactory>();
             services.AddSingleton<HotkeyService>();
             services.AddSingleton<PackFileIconLookup>();

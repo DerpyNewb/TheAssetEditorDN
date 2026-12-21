@@ -67,6 +67,18 @@ namespace Shared.CoreTest.Settings
             Assert.That(settings.CurrentSettings.StartMaximised, Is.True);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Load_DirectPackEditingFrom081_IsKeptAsPackEditing(bool isEnabled)
+        {
+            var settings = new ApplicationSettingsService();
+
+            settings.LoadFromJsonOrReset($$"""{ "EnableDirectPackEditing": {{isEnabled.ToString().ToLowerInvariant()}}, "BackupPacksOnFirstSave": false }""");
+
+            Assert.That(settings.HasResetUnreadableSettings, Is.False);
+            Assert.That(settings.CurrentSettings.EnablePackEditing, Is.EqualTo(isEnabled));
+        }
+
         // As saved by 0.79, with the numbers of its own enums
         private const string SettingsFrom079 = """
             {
@@ -224,6 +236,39 @@ namespace Shared.CoreTest.Settings
             settings.TrimRecentPackFiles();
 
             Assert.That(settings.CurrentSettings.RecentPackFiles.Select(x => x.Path), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void RecentProject_ReplacesItsEarlierEntries_ButNotAnotherProjects()
+        {
+            var folder = Directory.CreateTempSubdirectory("RecentProject_").FullName;
+            try
+            {
+                var otherPath = Path.Combine(folder, "other.aeproj");
+                File.WriteAllText(otherPath, "{}");
+                var settings = new ApplicationSettingsService(Game.Warhammer3);
+                string[] paths = [folder, Path.Combine(folder, "old_name.aeproj"), otherPath, Path.Combine(folder, "my_mod.aeproj")];
+                foreach (var path in paths)
+                    settings.AddRecentlyOpenedPackFile(path, PackFileContainerType.SystemFolder, false);
+
+                Assert.That(settings.CurrentSettings.RecentPackFiles.Select(x => x.Path), Is.EqualTo(new[] { otherPath, paths[^1] }));
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        [TestCase("renamed.aeproj", true)]
+        [TestCase("deleted_project", false)]
+        public void Load_RecentProjectThatIsGone_IsKeptOnlyWhenItsFileMayHaveBeenRenamed(string name, bool isKept)
+        {
+            var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + name);
+            var settings = new ApplicationSettingsService(Game.Warhammer3);
+
+            settings.LoadFromJsonOrReset($$"""{ "RecentPackFiles": [ { "Path": {{JsonSerializer.Serialize(path)}}, "ContainerType": "SystemFolder", "IsReadOnly": false } ] }""");
+
+            Assert.That(settings.CurrentSettings.RecentPackFiles, Has.Count.EqualTo(isKept ? 1 : 0));
         }
     }
 }

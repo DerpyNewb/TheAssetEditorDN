@@ -17,7 +17,7 @@ using Shared.Core.Events;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.Animation;
 using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.GameFormats.AnimationMeta.Parsing;
@@ -29,7 +29,7 @@ namespace Editors.UnitSimulator
     /// <summary>A rider on its mount, played the way the game pairs them: the mount's slot X plays the rider's RIDER_X, both from one
     /// origin on one clock. Both tables are picked by hand: WH3 does not read a table's MountBin
     /// (docs/superpowers/specs/2026-10-13-unit-simulator-personalities-design.md). docs/superpowers/specs/2026-10-13-unit-simulator-design.md.</summary>
-    public partial class UnitSimulatorViewModel : EditorHostBase, ISaveableEditor
+    public partial class UnitSimulatorViewModel : EditorHostBase, ISaveEditor
     {
         readonly IPackFileService _pfs;
         readonly IFileSaveService _fileSaver;
@@ -56,7 +56,7 @@ namespace Editors.UnitSimulator
             new("Table", "UnitSimulator.Pane.Table", typeof(Views.TableView), this),
             new("Bake", "UnitSimulator.Pane.Bake", typeof(Views.BakeView), Bake),
         ];
-        public override global::Shared.Core.ToolCreation.EditorId LayoutKey => global::Shared.Core.ToolCreation.EditorEnums.UnitSimulator_Editor;
+        public override global::Shared.Core.Editors.EditorId LayoutKey => global::Shared.Core.Editors.EditorEnums.UnitSimulator_Editor;
 
         public SceneObjectViewModel Mount { get; }
         public SceneObjectViewModel Rider { get; }

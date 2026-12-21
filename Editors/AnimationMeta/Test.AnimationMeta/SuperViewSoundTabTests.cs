@@ -15,7 +15,7 @@ using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.GameFormats.AnimationPack;
@@ -567,7 +567,7 @@ namespace Test.AnimationMeta
             var shown = editor.ParsedFile;
             Assert.That((editor.HasUnsavedChanges, editor.UndoCommand.CanExecute(null)), Is.EqualTo((false, true)), "saved, and the edit can be undone");
 
-            editor.SaveActionCommand.Execute(null);
+            editor.Save();
 
             Assert.That((editor.ParsedFile, editor.UndoCommand.CanExecute(null), StartOf(0)), Is.EqualTo((shown, true, 0.35f)));
         }

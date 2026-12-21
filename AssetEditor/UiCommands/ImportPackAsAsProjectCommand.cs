@@ -16,7 +16,9 @@ namespace AssetEditor.UiCommands
         private readonly IPackFileContainerLoader _packFileContainerLoader;
         private readonly ISystemFolderContainerFactory _systemFolderContainerFactory;
         private readonly IStandardDialogs _standardDialogs;
-
+        private readonly AssetEditorProjectFileService _projectFileService;
+        private readonly IFileSystemAccess _fileSystemAccess;
+        private readonly PackExportService _packExportService;
         private readonly LocalizationManager _localizationManager;
 
         public ImportPackAsAsProjectCommand(
@@ -24,73 +26,69 @@ namespace AssetEditor.UiCommands
             IPackFileContainerLoader packFileContainerLoader,
             ISystemFolderContainerFactory systemFolderContainerFactory,
             IStandardDialogs standardDialogs,
+            AssetEditorProjectFileService projectFileService,
+            IFileSystemAccess fileSystemAccess,
+            PackExportService packExportService,
             LocalizationManager localizationManager)
         {
             _packFileService = packFileService;
             _packFileContainerLoader = packFileContainerLoader;
             _systemFolderContainerFactory = systemFolderContainerFactory;
             _standardDialogs = standardDialogs;
+            _projectFileService = projectFileService;
+            _fileSystemAccess = fileSystemAccess;
+            _packExportService = packExportService;
             _localizationManager = localizationManager;
         }
 
         public void Execute()
         {
-            var packDialog = _standardDialogs.ShowSystemOpenFileDialog(filter: "Pack files (*.pack)|*.pack|All files (*.*)|*.*");
-            if (!packDialog.Result || packDialog.FilePaths.Count == 0)
-                return;
+            var window = new NewProjectWindow(_projectFileService, _fileSystemAccess, _localizationManager, isFromPackfile: true);
+            if (window.ShowDialog() == true)
+                Create(window.Project);
+        }
 
-            var window = new NewPackFileWindow(_localizationManager);
-            if (window.ShowDialog() != true)
-                return;
+        public void Create(NewProjectDetails project)
+        {
+            var destinationFolder = project.FolderPath;
+            using var busy = BusyWork.Doing($"Creating the project {Path.GetFileNameWithoutExtension(project.FilePath)} from {Path.GetFileName(project.PackfilePath)}");
+            var packContainer = _packFileContainerLoader.CreateFromPackFile(PackFileContainerType.Normal, project.PackfilePath, false);
+            var allFiles = packContainer.GetAllFiles().ToDictionary(x => x.Key, x => x.Value);
 
-            var packFilePath = packDialog.FilePaths[0];
-
-            if (string.IsNullOrWhiteSpace(window.SelectedFolderPath))
-            {
-                _standardDialogs.ShowDialogBox("No folder was selected", "Error");
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(window.SelectedOutputFolderPath))
-            {
-                _standardDialogs.ShowDialogBox("No output folder was selected", "Error");
-                return;
-            }
-
-            var projectFolderName = Path.GetFileName(window.SelectedFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            if (string.IsNullOrWhiteSpace(projectFolderName))
-                projectFolderName = Path.GetFileNameWithoutExtension(packFilePath);
-
-            var destinationFolder = window.SelectedFolderPath;
-            var outputPackPath = Path.Combine(window.SelectedOutputFolderPath, projectFolderName + ".pack");
-
-            using var busy = BusyWork.Doing($"Creating the project {projectFolderName} from {Path.GetFileName(packFilePath)}");
-            var packContainer = _packFileContainerLoader.CreateFromPackFile(PackFileContainerType.Normal, packFilePath, false);
-            var allFiles = packContainer.GetAllFiles();
-
-            var problem = FindDestinationProblem(destinationFolder, allFiles.Keys);
+            var problem = FindDestinationProblem(destinationFolder, Path.GetFileName(project.FilePath), allFiles.Keys.ToList());
             if (problem != null)
             {
                 _standardDialogs.ShowDialogBox(problem, "Create project from Packfile");
                 return;
             }
 
-            foreach (var (relativePath, packFile) in allFiles)
-            {
-                var absolutePath = Path.Combine(destinationFolder, relativePath);
-                var directory = Path.GetDirectoryName(absolutePath);
-                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-                    Directory.CreateDirectory(directory);
+            var leftOut = PackExportService.FindPathsFolderCantHold(destinationFolder, allFiles.Keys);
+            foreach (var leftOutPath in leftOut)
+                allFiles.Remove(leftOutPath);
 
-                var data = packFile.DataSource.ReadData();
-                File.WriteAllBytes(absolutePath, data);
+            var projectFile = new AssetEditorProjectFile
+            {
+                OutputPath = project.OutputPath,
+                EnablePackFileCorruptionDetection = project.EnablePackFileCorruptionDetection
+            };
+            projectFile.CopyTypeAndDependencies(packContainer);
+
+            try
+            {
+                using (_standardDialogs.ShowWaitCursor())
+                    _packExportService.Unpack(allFiles, destinationFolder);
+
+                // A pack with no files left its folder unmade
+                _fileSystemAccess.DirectoryCreateDirectory(destinationFolder);
+                _projectFileService.Save(project.FilePath, projectFile);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _standardDialogs.ShowDialogBox(string.Format(_localizationManager.Get("NewProjectWindow.CreateFailed"), exception.Message), _localizationManager.Get("NewProjectWindow.ErrorTitle"));
+                return;
             }
 
-            var systemContainer = _systemFolderContainerFactory.Create(destinationFolder);
-
-            systemContainer.PackFileSettings.SaveLocationPath = outputPackPath;
-            systemContainer.PackFileSettings.EnablePackFileCorruptionDetection = window.EnablePackFileCorruptionDetection;
-            systemContainer.SaveSettings();
+            var systemContainer = _systemFolderContainerFactory.Create(project.FilePath);
             // Refused, e.g. already open or no game packs loaded: don't make a project that isn't loaded the editable pack
             if (_packFileService.AddContainer(systemContainer) == null)
             {
@@ -99,30 +97,20 @@ namespace AssetEditor.UiCommands
             }
             _packFileService.SetEditablePack(systemContainer);
 
+            if (leftOut.Count > 0)
+                _standardDialogs.ShowDialogBox("These files were left out of the project, because a folder on disk can't hold them as they are in the pack:\n\n" + PackExportService.ListPaths(leftOut), "Create project from Packfile");
         }
 
         /// <summary>Why the pack's files can't be written into <paramref name="destinationFolder"/>, or null. Checked before
         /// writing anything: a folder that already had files in it got them overwritten wherever the pack had the same path,
-        /// and a file standing where the pack needs a folder (issue #408) stopped the import halfway with an exception.</summary>
-        public static string? FindDestinationProblem(string destinationFolder, IEnumerable<string> relativePaths)
+        /// and a file in the pack with the project file's name would be overwritten by it.</summary>
+        public static string? FindDestinationProblem(string destinationFolder, string projectFileName, IReadOnlyCollection<string> relativePaths)
         {
             if (Directory.Exists(destinationFolder) && Directory.EnumerateFileSystemEntries(destinationFolder).Any())
                 return $"'{destinationFolder}' already has files or folders in it.\n\nCreate project from Packfile writes every file in the pack into the project folder, so pick an empty folder or make a new one.";
 
-            var files = relativePaths.Select(x => x.Replace('/', '\\').Trim('\\')).ToList();
-            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var file in files)
-            {
-                for (var folder = Path.GetDirectoryName(file); !string.IsNullOrEmpty(folder); folder = Path.GetDirectoryName(folder))
-                {
-                    if (!folders.Add(folder))
-                        break;
-                }
-            }
-
-            var clashes = files.Where(folders.Contains).Take(10).ToList();
-            if (clashes.Count > 0)
-                return "The pack has a file and a folder with the same name, which can't both exist in a folder on disk:\n\n  " + string.Join("\n  ", clashes);
+            if (relativePaths.Any(x => string.Equals(x.Replace('/', '\\').Trim('\\'), projectFileName, StringComparison.OrdinalIgnoreCase)))
+                return $"The pack has a file named '{projectFileName}', which the project file would overwrite.\n\nGive the project another name.";
 
             return null;
         }

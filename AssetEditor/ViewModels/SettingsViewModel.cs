@@ -2,14 +2,12 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Windows.Input;
 using AssetEditor.Hosting.Plugins;
 using AssetEditor.Services;
 using AssetEditor.Themes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Xna.Framework;
 using Serilog.Events;
 using Shared.Core.Games;
 using Shared.Core.Misc;

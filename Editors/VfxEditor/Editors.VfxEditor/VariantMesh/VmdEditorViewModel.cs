@@ -11,7 +11,7 @@ using Shared.Core.PackFiles.Events;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.CoreLog;
 using Editors.Shared.Core.Editors.TextEditor;
 
@@ -19,7 +19,7 @@ namespace Editors.VfxEditor.VariantMesh
 {
     /// <summary>The variant mesh grid (docs/superpowers/specs/2026-11-13-asseteditor-variant-mesh-grid-design.md). Every change is a
     /// set of splices applied to the document in one step, so undo is the document's own stack and untouched text never changes.</summary>
-    public sealed partial class VmdEditorViewModel : ObservableObject, IEditorInterface, IFileEditor, ISaveableEditor
+    public sealed partial class VmdEditorViewModel : ObservableObject, IEditor, IFileEditor, ISaveEditor
     {
         readonly ILogger _logger = Logging.Create<VmdEditorViewModel>();
         readonly IPackFileService _packFileService;
@@ -53,7 +53,6 @@ namespace Editors.VfxEditor.VariantMesh
                 _exists.Clear();
                 RunChecks();
             });
-            XmlView.SaveCommand = SaveFileCommand;
             // Typing in the XML view is an unsaved change, so closing the tab asks.
             XmlView.PropertyChanged += (_, _) =>
             {
@@ -101,7 +100,7 @@ namespace Editors.VfxEditor.VariantMesh
             if (CurrentFile is not { } file)
                 return;
             _editors.CreateFromFile(file, EditorEnums.XML_VariantMesh_Editor);
-            _editors.CloseTool(this);
+            _editors.CloseEditor(this);
         }
 
         /// <summary>The file as text in the shared text editor, shown instead of the grid while ShowAsXml is on.</summary>

@@ -3,28 +3,28 @@ using Editors.KitbasherEditor.Core.MenuSystem;
 using Editors.KitbasherEditor.Core.RootScene;
 using Editors.KitbasherEditor.ChildEditors.MeshFitter;
 using Editors.KitbasherEditor.ChildEditors.PhotoStudio;
-using Editors.KitbasherEditor.ChildEditors.PinTool.Presentation;
 using Editors.KitbasherEditor.ChildEditors.PinTool;
 using Editors.KitbasherEditor.ChildEditors.PinTool.Commands;
 using Editors.KitbasherEditor.ChildEditors.ReplaceTexturePaths;
-using Editors.KitbasherEditor.ChildEditors.SaveDialog;
+using Editors.KitbasherEditor.ChildEditors.PinTool.Presentation;
 using Editors.KitbasherEditor.ChildEditors.ReRiggingTool;
+using Editors.KitbasherEditor.ChildEditors.SaveDialog;
 using Editors.KitbasherEditor.ChildEditors.SnapTool;
 using Editors.KitbasherEditor.ChildEditors.VertexDebugger;
 using Editors.KitbasherEditor.Commands;
+using Editors.KitbasherEditor.Core;
 using Editors.KitbasherEditor.Core.Animation;
+using Editors.KitbasherEditor.Core.MenuBarViews;
 using Editors.KitbasherEditor.Core.SceneExplorer;
+using Editors.KitbasherEditor.Core.SceneNodeEditor;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Group;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.MainEditable;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Animation;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Geometry;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Weighted;
-using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Skeleton;
-using Editors.KitbasherEditor.Core.SceneNodeEditor;
-using Editors.KitbasherEditor.Core;
-using Editors.KitbasherEditor.Core.MenuBarViews;
 using Editors.KitbasherEditor.Events.Handlers;
 using Editors.KitbasherEditor.Interactions;
 using Editors.KitbasherEditor.Services;
@@ -43,8 +43,8 @@ using GameWorld.Core.Rendering.Geometry;
 using Shared.Core.DependencyInjection;
 using System.Runtime.CompilerServices;
 using Shared.Core.DevConfig;
+using Shared.Core.Editors;
 using Shared.Core.Plugins;
-using Shared.Core.ToolCreation;
 using Shared.Ui.Common.MenuSystem;
 
 [assembly: AssetEditorPlugin(typeof(Editors.KitbasherEditor.KitbasherPlugin))]
@@ -213,7 +213,7 @@ namespace Editors.KitbasherEditor
             registrar
                 .AddEditor<KitbasherViewModel, KitbasherView>(KitbashEditor, "Kitbash Tool")
                 .AddGameComponent<KitbashInteractionHost>()
-                .AddToToolsMenu(ToolsMenuSection.Top)
+                .AddToEditorsMenu(EditorsMenuSection.Top)
                 .AddExtension(".rigid_model_v2", EditorPriority.High)
                 .AddExtension(".variantmeshdefinition", EditorPriority.Default)
                 .AddExtension(".wsmodel", EditorPriority.High);

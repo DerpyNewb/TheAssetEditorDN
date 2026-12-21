@@ -1,5 +1,5 @@
 {
-  "MenuBar.Tools.UnitSimulator_Editor": "Unit Simulator",
+  "MenuBar.Editors.UnitSimulator_Editor": "Unit Simulator",
   "UnitSimulator.Pane.Pairing": "Pairing",
   "UnitSimulator.Pane.Personalities": "Personalities",
   "UnitSimulator.Pane.MountMeta": "Mount meta",

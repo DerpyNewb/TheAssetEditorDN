@@ -3,7 +3,7 @@ using Editors.Shared.Core.Common.ReferenceModel;
 using Editors.UnitSimulator;
 using Editors.UnitSimulator.Pairing;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 
 namespace Test.UnitSimulator

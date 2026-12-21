@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text;
+using System.Windows.Threading;
 using Shared.Core.Games;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.Containers;
@@ -19,11 +21,16 @@ namespace Shared.Core.PackFiles.Serialization
         public FileCompressionInfo CompressionInfo { get; set; } = compressionInfo;
     }
 
-    // The data source a saved file should read from once the new pack is in place
-    record PackFileSourceUpdate(PackFile PackFile, string Path, PackedFileSource NewSource);
+    // The data source a saved file should read from once the new pack is in place, and the hash of the bytes written for it
+    record PackFileSourceUpdate(PackFile PackFile, string Path, PackedFileSource NewSource, byte[] WrittenHash);
+
+    record PendingFile(PackFileWriteInformation WriteInformation, Task<byte[]> Data, int UncompressedSize);
 
     static class PackFileSerializerWriter
     {
+        // The maximum combined size of the files in memory at once. A file bigger than this is saved on its own.
+        internal const long MaxPendingSize = 256L * 1024 * 1024;
+
         private static readonly ILogger _logger = Logging.CreateStatic(typeof(PackFileSerializerWriter));
         private static readonly IReadOnlyList<(string Path, string Content)> PackFileCorruptionDetectionFiles =
         [
@@ -40,14 +47,9 @@ namespace Shared.Core.PackFiles.Serialization
             GameInformationDatabase.ValidateGame(currentGameInformation, container.PackFileSettings.Game);
             var stopWatch = Stopwatch.StartNew();
 
-            var ignoredFilePaths = container.PackFileSettings.IgnoredFilesWhenSerializing
-                .Where(x => string.IsNullOrWhiteSpace(x) == false)
-                .Select(PathNormalization.NormalizeFileName)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
             var enableCorruptionDetection = container.PackFileSettings.EnablePackFileCorruptionDetection;
             var allFiles = container.GetAllFiles();
-            var filesToSerialize = allFiles.Where(x => ignoredFilePaths.Contains(x.Key) == false && (!enableCorruptionDetection || !IsCorruptionDetectionFile(x.Key)));
+            var filesToSerialize = allFiles.Where(x => !enableCorruptionDetection || !IsCorruptionDetectionFile(x.Key));
             var sortedFiles = filesToSerialize.OrderBy(x => x.Key, PackFileSortHelper.PathComparer).ToList();
             foreach (var file in sortedFiles.Select(x => x.Value))
             {
@@ -101,9 +103,12 @@ namespace Shared.Core.PackFiles.Serialization
             return sourceUpdates;
         }
 
-        // Reads back the index just written and checks it lists exactly the files written, at the offsets
-        // and sizes they were written with, all inside the file. Only the index is read, so it is cheap,
-        // and unlike the corruption detection files it adds nothing to the pack.
+        // Reads back the pack just written and checks it lists exactly the files written, at the offsets and sizes
+        // they were written with, all inside the file, and that each file's bytes read back as they were written.
+        // Each file's source is read only once, by the writing, which checks every file it compresses decompresses to
+        // the source's data, so together they check each file in the pack against its source. The files are read back
+        // a piece at a time, so a large pack doesn't have to fit in memory. Unlike the corruption detection files it adds
+        // nothing to the pack.
         internal static void VerifyWrittenPack(string outputFileName, BinaryWriter writer, IReadOnlyList<PackFileSourceUpdate> written, Game game)
         {
             writer.Flush();
@@ -138,7 +143,28 @@ namespace Shared.Core.PackFiles.Serialization
 
                 if (entry.Offset != file.NewSource.Offset || entry.Size != file.NewSource.Size || entry.Offset + entry.Size > stream.Length)
                     throw new InvalidDataException($"The saved pack's entry for '{file.Path}' does not match the data written, so it was not used.");
+
+                if (HashStoredBytes(entry, stream).AsSpan().SequenceEqual(file.WrittenHash) == false)
+                    throw new InvalidDataException($"The saved pack's copy of '{file.Path}' differs from what was written for it, so it was not used.");
             }
+            stream.Position = originalPosition;
+        }
+
+        private static byte[] HashStoredBytes(PackedFileSource entry, Stream stream)
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer = new byte[(int)Math.Min(entry.Size, 1024 * 1024)];
+            stream.Position = entry.Offset;
+            var remaining = entry.Size;
+            while (remaining > 0)
+            {
+                var read = stream.Read(buffer, 0, (int)Math.Min(remaining, buffer.Length));
+                if (read == 0)
+                    break;
+                hash.AppendData(buffer, 0, read);
+                remaining -= read;
+            }
+            return hash.GetHashAndReset();
         }
 
         private static bool IsCorruptionDetectionFile(string relativePath)
@@ -220,7 +246,7 @@ namespace Shared.Core.PackFiles.Serialization
 
             var pack_file_index_size = 0;
             foreach (var file in header.DependantFiles)
-                pack_file_index_size += file.Length + 1;
+                pack_file_index_size += Encoding.UTF8.GetByteCount(file) + 1;
 
             writer.Write(pack_file_index_size);                                             // 16
             writer.Write(header.FileCount);                                                 // 20
@@ -410,70 +436,122 @@ namespace Shared.Core.PackFiles.Serialization
             var packedFileSourceParent = new PackedFileSourceParent { FilePath = outputFileName, Game = game };
 
             var hasUncompressedSizePrefix = version < PackFileVersion.PFH6;
+
+            // Waiting on the compression jobs on the UI thread would let WPF handle window messages meanwhile, so a click or
+            // timer could re-enter AE halfway through writing the pack
+            using var processingDisabled = Dispatcher.FromThread(Thread.CurrentThread)?.DisableProcessing();
+
+            var pendingFiles = new Queue<PendingFile>();
+            long pendingSize = 0;
+
             foreach (var fileMetaData in fileMetaDataTabel)
             {
-                var packFile = fileMetaData.PackFile;
-                byte[] data;
-                uint uncompressedSize = 0;
-                var shouldCompress = fileMetaData.CompressionInfo.IntendedCompressionFormat != CompressionFormat.None;
+                // Write files to the pack in order until there is room in memory for the next one
+                var size = GetUncompressedSize(fileMetaData.PackFile.DataSource);
+                while (pendingFiles.Count > 0 && (pendingFiles.Count >= Environment.ProcessorCount || pendingSize + size > MaxPendingSize))
+                {
+                    var nextFile = pendingFiles.Dequeue();
+                    sourceUpdates.Add(WriteFile(nextFile, packedFileSourceParent, hasUncompressedSizePrefix, writer));
+                    pendingSize -= nextFile.UncompressedSize;
+                }
 
                 // Read file data
-                if (fileMetaData.CompressionInfo.DecompressBeforeSaving == false && packFile.DataSource is PackedFileSource packedFileSource)
-                    data = packedFileSource.ReadDataWithoutDecompressing();
-                else
-                    data = packFile.DataSource.ReadData();
+                var uncompressedData = ReadFile(fileMetaData);
 
                 // Compress if needed
-                if (shouldCompress)
-                {
-                    var uncompressedData = packFile.DataSource.ReadData();
-                    uncompressedSize = (uint)uncompressedData.Length;
+                var data = Task.FromResult(uncompressedData);
+                if (fileMetaData.CompressionInfo.IntendedCompressionFormat != CompressionFormat.None)
+                    data = Task.Run(() => CompressFile(fileMetaData, uncompressedData, hasUncompressedSizePrefix));
 
-                    // Compress the data into the right format
-                    var compressedData = FileCompression.Compress(uncompressedData, fileMetaData.CompressionInfo.IntendedCompressionFormat, hasUncompressedSizePrefix);
-                    data = compressedData;
-
-                    // Validate new compression
-                    var decompressedData = FileCompression.Decompress(compressedData, uncompressedData.Length, fileMetaData.CompressionInfo.IntendedCompressionFormat, hasUncompressedSizePrefix);
-                    if (decompressedData.Length != uncompressedData.Length)
-                        throw new InvalidDataException($"Decompressed bytes {decompressedData.Length:N0} does not match the expected uncompressed bytes {uncompressedData.Length:N0}.");
-                    if (!decompressedData.AsSpan().SequenceEqual(uncompressedData))
-                        throw new InvalidDataException($"'{fileMetaData.FullFileName}' does not decompress to the same content, so the pack was not saved.");
-                }
-
-                // Write the data
-                var offset = writer.BaseStream.Position;
-                writer.Write(data);
-
-                // Patch the size from the position stored earlier
-                var currentPosition = writer.BaseStream.Position;
-                writer.BaseStream.Position = fileMetaData.SizePosition;
-                writer.Write(data.Length);
-
-                if (shouldCompress && !hasUncompressedSizePrefix)
-                {
-                    writer.BaseStream.Position = fileMetaData.UncompressedSizePosition;
-                    writer.Write(uncompressedSize);
-                }
-
-                writer.BaseStream.Position = currentPosition;
-
-                var newSource = new PackedFileSource(
-                    packedFileSourceParent,
-                    offset,
-                    data.Length,
-                    false,     // We do not encrypt
-                    shouldCompress,
-                    fileMetaData.CompressionInfo.IntendedCompressionFormat,
-                    uncompressedSize)
-                {
-                    UncompressedSizePrefix = hasUncompressedSizePrefix
-                };
-                sourceUpdates.Add(new PackFileSourceUpdate(packFile, fileMetaData.FullFileName, newSource));
+                pendingFiles.Enqueue(new PendingFile(fileMetaData, data, uncompressedData.Length));
+                pendingSize += uncompressedData.Length;
             }
+
+            // Write the remaining files
+            foreach (var file in pendingFiles)
+                sourceUpdates.Add(WriteFile(file, packedFileSourceParent, hasUncompressedSizePrefix, writer));
 
             _logger.Here().Information("Finished SerialiseFileBlob");
             return sourceUpdates;
+        }
+
+        private static PackFileSourceUpdate WriteFile(PendingFile file, PackedFileSourceParent packedFileSourceParent, bool hasUncompressedSizePrefix, BinaryWriter writer)
+        {
+            var fileMetaData = file.WriteInformation;
+            var data = file.Data.GetAwaiter().GetResult();
+            uint uncompressedSize = 0;
+            var shouldCompress = fileMetaData.CompressionInfo.IntendedCompressionFormat != CompressionFormat.None;
+            if (shouldCompress)
+                uncompressedSize = (uint)file.UncompressedSize;
+
+            // Write the data
+            var offset = writer.BaseStream.Position;
+            writer.Write(data);
+
+            // Patch the size from the position stored earlier
+            var currentPosition = writer.BaseStream.Position;
+            writer.BaseStream.Position = fileMetaData.SizePosition;
+            writer.Write(data.Length);
+
+            if (shouldCompress && !hasUncompressedSizePrefix)
+            {
+                writer.BaseStream.Position = fileMetaData.UncompressedSizePosition;
+                writer.Write(uncompressedSize);
+            }
+
+            writer.BaseStream.Position = currentPosition;
+
+            var newSource = new PackedFileSource(
+                packedFileSourceParent,
+                offset,
+                data.Length,
+                false, // We do not encrypt
+                shouldCompress,
+                fileMetaData.CompressionInfo.IntendedCompressionFormat,
+                uncompressedSize)
+            {
+                UncompressedSizePrefix = hasUncompressedSizePrefix
+            };
+
+            return new PackFileSourceUpdate(fileMetaData.PackFile, fileMetaData.FullFileName, newSource, SHA256.HashData(data));
+        }
+
+        private static byte[] ReadFile(PackFileWriteInformation fileMetaData)
+        {
+            var dataSource = fileMetaData.PackFile.DataSource;
+            var shouldCompress = fileMetaData.CompressionInfo.IntendedCompressionFormat != CompressionFormat.None;
+
+            // Compressing needs the uncompressed data
+            if (shouldCompress)
+                return dataSource.ReadData();
+
+            if (fileMetaData.CompressionInfo.DecompressBeforeSaving == false && dataSource is PackedFileSource packedFileSource)
+                return packedFileSource.ReadDataWithoutDecompressing();
+
+            return dataSource.ReadData();
+        }
+
+        private static byte[] CompressFile(PackFileWriteInformation fileMetaData, byte[] uncompressedData, bool hasUncompressedSizePrefix)
+        {
+            var compressionFormat = fileMetaData.CompressionInfo.IntendedCompressionFormat;
+            var compressedData = FileCompression.Compress(uncompressedData, compressionFormat, hasUncompressedSizePrefix);
+
+            // Sanity check
+            var decompressedData = FileCompression.Decompress(compressedData, uncompressedData.Length, compressionFormat, hasUncompressedSizePrefix);
+            if (decompressedData.Length != uncompressedData.Length)
+                throw new InvalidDataException($"Decompressed bytes {decompressedData.Length:N0} does not match the expected uncompressed bytes {uncompressedData.Length:N0}.");
+            if (!decompressedData.AsSpan().SequenceEqual(uncompressedData))
+                throw new InvalidDataException($"'{fileMetaData.FullFileName}' does not decompress to the same content, so the pack was not saved.");
+
+            return compressedData;
+        }
+
+        internal static long GetUncompressedSize(IDataSource dataSource)
+        {
+            if (dataSource is PackedFileSource packedFileSource && packedFileSource.IsCompressed)
+                return packedFileSource.UncompressedSize;
+
+            return dataSource.Size;
         }
     }
 }

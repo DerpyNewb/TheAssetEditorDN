@@ -25,7 +25,7 @@ namespace Test.E2EVerification
         {
             var methods = Regex.Matches(File.ReadAllText(ViewFile()), @"\{s:MethodBinding (\w+)\}").Select(m => m.Groups[1].Value).Distinct().ToList();
 
-            Assert.That(methods, Does.Contain(nameof(SkeletonEditorViewModel.SaveSkeletonAsAction)));
+            Assert.That(methods, Does.Contain(nameof(SkeletonEditorViewModel.BakeSkeletonAction)));
             Assert.That(methods.Where(m => typeof(SkeletonEditorViewModel).GetMethod(m) == null), Is.Empty);
         }
 
@@ -34,7 +34,7 @@ namespace Test.E2EVerification
         {
             var keys = SettingsView_Tests.LocKeys(ViewFile());
 
-            Assert.That(keys, Does.Contain("SkeletonEditor.Buttons.SaveAs"));
+            Assert.That(keys, Does.Contain("SkeletonEditor.Buttons.Bake"));
             Assert.That(SettingsView_Tests.MissingInALanguage(keys), Is.Empty);
         }
     }

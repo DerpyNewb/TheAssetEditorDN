@@ -21,7 +21,7 @@ using Material.Icons;
 using Material.Icons.WPF;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.GameFormats.AnimationPack;
@@ -162,17 +162,17 @@ namespace Test.AnimationMeta
             {
                 Assert.That(moved, Is.Not.EqualTo(start), "the drag moved the tag");
                 Assert.That(_superView.HasUnsavedChanges, Is.True);
-                Assert.That(_superView.CanUndoEditIn3D, Is.True);
+                Assert.That(_superView.CanUndo, Is.True);
             });
 
-            _superView.UndoEditIn3DCommand.Execute(null);
+            _superView.Undo();
             Assert.That((Last().Position, Last().EndTime), Is.EqualTo((moved, 0.1f)), "the typed edit after the drag");
-            _superView.UndoEditIn3DCommand.Execute(null);
+            _superView.Undo();
             Assert.That((Last().Position, Last().StartTime), Is.EqualTo((start, 0.2f)), "the whole drag, as one step");
-            _superView.UndoEditIn3DCommand.Execute(null);
+            _superView.Undo();
             Assert.That(Last().StartTime, Is.EqualTo(0.1f), "the typed edit before it");
-            _superView.RedoEditIn3DCommand.Execute(null);
-            _superView.RedoEditIn3DCommand.Execute(null);
+            _superView.Redo();
+            _superView.Redo();
             Assert.That((Last().Position, Last().StartTime), Is.EqualTo((moved, 0.2f)), "redone");
             Assert.That(session.CurrentSource, Is.SameAs(Last()), "the gizmo follows the pick to the tag the undo read back");
         }

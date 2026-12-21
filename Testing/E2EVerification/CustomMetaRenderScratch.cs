@@ -8,7 +8,7 @@ using Moq;
 using Shared.Core.Commands;
 using Shared.Core.PackFiles;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.Ui.BaseDialogs.StandardDialog;
 using Shared.Ui.Common;
 using Test.TestingUtility.Shared;

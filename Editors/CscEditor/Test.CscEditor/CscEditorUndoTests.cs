@@ -11,7 +11,8 @@ namespace Test.CscEditor
     // each, and undo and redo rebuild the scene and select the element the step was made in.
     public class CscEditorUndoTests
     {
-        [Test]
+        // Undo writes a text box still being typed in first, which asks WPF for the keyboard focus
+        [Test, Apartment(ApartmentState.STA)]
         public void AddReparentAndEdit_UndoAndRedo()
         {
             var runner = new AssetEditorTestRunner([new CscEditorPlugin()], forceValidateServiceScopes: false);

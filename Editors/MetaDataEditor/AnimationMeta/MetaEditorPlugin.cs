@@ -5,8 +5,8 @@ using Editors.AnimationMeta.Presentation;
 using Editors.AnimationMeta.Presentation.View;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.DevConfig;
+using Shared.Core.Editors;
 using Shared.Core.Plugins;
-using Shared.Core.ToolCreation;
 
 [assembly: AssetEditorPlugin(typeof(Editors.AnimationMeta.MetaEditorPlugin))]
 
@@ -33,7 +33,6 @@ namespace Editors.AnimationMeta
             serviceCollection.AddTransient<MoveEntryCommand>();
             serviceCollection.AddTransient<NewEntryCommand>();
             serviceCollection.AddTransient<SaveCommand>();
-            serviceCollection.AddTransient<OpenMetaFileCommand>();
 
             RegisterAllAsInterface<IDeveloperConfiguration>(serviceCollection, ServiceLifetime.Transient);
         }
@@ -42,7 +41,7 @@ namespace Editors.AnimationMeta
         {
             registrar
                 .AddEditor<MetaDataEditorViewModel, MainEditorView>(MetaEditor, "META Editor")
-                .AddToToolsMenu(ToolsMenuSection.Animation)
+                .AddToEditorsMenu(EditorsMenuSection.Animation)
                 .AddExtension(".anm.meta", EditorPriority.High)
                 .AddExtension(".meta", EditorPriority.High)
                 .AddExtension(".snd.meta", EditorPriority.High);

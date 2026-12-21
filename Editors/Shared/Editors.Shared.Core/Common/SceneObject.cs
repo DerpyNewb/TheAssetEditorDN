@@ -42,6 +42,7 @@ namespace Editors.Shared.Core.Common
 
         public GameSkeleton Skeleton { get; set; }
         public AnimationClip AnimationClip { get; set; }
+        public PackFile? AnimationFile { get; set; }
         public PackFile? MetaData { get; set; }
         public PackFile? PersistMetaData { get; set; }
         /// <summary>The .snd.meta the played slot names, and the one named on the row the persistent meta came from.</summary>

@@ -1,6 +1,4 @@
 {
-  "MetadataEditor.Buttons.Undo": "Annuler",
-  "MetadataEditor.Buttons.Redo": "Rétablir",
   "MetadataEditor.Buttons.SetStartToNow": "Début à maintenant",
   "MetadataEditor.Buttons.SetStartToNow.Tooltip": "Règle le Start Time de la balise sélectionnée sur le temps actuel du lecteur.",
   "MetadataEditor.Buttons.SetEndToNow": "Fin à maintenant",

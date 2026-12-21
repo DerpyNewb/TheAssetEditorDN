@@ -8,7 +8,7 @@ using DirectXTexNet;
 using Editors.TextureEditor.ViewModels;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.RigidModel.Types;
 using Test.TestingUtility.Shared;
 using Shared.Core.Commands;

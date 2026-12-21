@@ -66,6 +66,7 @@ namespace Test.E2EVerification
             var older = Directory.CreateTempSubdirectory("ae_recent_").FullName;
             var latest = Directory.CreateTempSubdirectory("ae_recent_").FullName;
             File.WriteAllText(Path.Combine(latest, "a.txt"), "a");
+            File.WriteAllText(Path.Combine(latest, "aeproject.json"), "{}");
             try
             {
                 var (panel, runner, settings) = Open();

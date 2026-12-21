@@ -15,12 +15,12 @@ using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.CoreLog;
 
 namespace Editors.PortraitSettingsEditor
 {
-    public partial class PortraitSettingsViewModel : EditorHostBase, IFileEditor, ISaveableEditor
+    public partial class PortraitSettingsViewModel : EditorHostBase, IFileEditor, ISaveEditor
     {
         readonly IPackFileService _packFileService;
         readonly IFileSaveService _fileSaveService;

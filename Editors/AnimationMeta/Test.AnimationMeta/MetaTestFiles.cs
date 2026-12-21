@@ -41,7 +41,7 @@ namespace Test.AnimationMeta
             var pack = runner.CreateEmptyPackFile("open", true);
             runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry("animations/test", PackFile.CreateFromBytes("test.anm.meta", Bytes(tags)))]);
             var file = runner.PackFileService.FindFile("animations/test/test.anm.meta", pack)!;
-            return runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(file, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+            return runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(file, Shared.Core.Editors.EditorEnums.Meta_Editor);
         }
     }
 }

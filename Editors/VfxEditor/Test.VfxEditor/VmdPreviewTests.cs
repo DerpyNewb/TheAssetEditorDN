@@ -5,7 +5,7 @@ using Editors.Shared.Core.Common.BaseControl;
 using Editors.VfxEditor.VariantMesh;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
 

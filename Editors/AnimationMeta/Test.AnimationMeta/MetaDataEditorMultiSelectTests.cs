@@ -1,5 +1,8 @@
-﻿using Editors.AnimationMeta;
+﻿using System.Windows;
+using System.Windows.Controls;
+using Editors.AnimationMeta;
 using Editors.AnimationMeta.Presentation;
+using Editors.AnimationMeta.Presentation.View;
 using Shared.Core.Commands;
 using Shared.Core.PackFiles.Models;
 using Shared.GameFormats.AnimationMeta.Parsing;
@@ -45,7 +48,7 @@ namespace Test.AnimationMeta
             tag1.IsSelected = true;
             tag2.IsSelected = true;
 
-            _editor.DeleteActionCommand.Execute(null);
+            _editor.Delete();
 
             // Assert: Both selected tags should be removed
             Assert.That(_editor.Tags.Count, Is.EqualTo(initialCount - 2));
@@ -53,13 +56,33 @@ namespace Test.AnimationMeta
             Assert.That(_editor.Tags, Does.Not.Contain(tag2));
 
             // Verify persistence
-            _editor.SaveActionCommand.Execute(null);
+            _editor.Save();
             var savedFile = _runner.PackFileService.FindFile(FilePath, _output);
             Assert.That(savedFile, Is.Not.Null);
 
             var parser = _runner.GetRequiredServiceInCurrentEditorScope<MetaDataFileParser>();
             var parsedFile = parser.ParseFile(savedFile);
             Assert.That(parsedFile.Attributes.Count, Is.EqualTo(initialCount - 2));
+        }
+
+        [Test]
+        [Apartment(ApartmentState.STA)]
+        public void Entries_out_of_view_are_selected_too()
+        {
+            var entry = _editor.ParsedFile!.Attributes[4];
+            _editor.ParsedFile.Attributes.AddRange(Enumerable.Repeat(entry, 100));
+            _editor.UpdateView();
+            var view = new MetaDataEntryView { DataContext = _editor };
+            view.Measure(new Size(300, 250));
+            view.Arrange(new Rect(0, 0, 300, 250));
+            view.UpdateLayout();
+            var list = ((DockPanel)view.Content).Children.OfType<ListView>().Single();
+
+            list.SelectedItem = _editor.Tags.Last();
+            Assert.That(_editor.Tags.Where(x => x.IsSelected), Is.EqualTo(new[] { _editor.Tags.Last() }));
+
+            list.SelectAll();
+            Assert.That(_editor.Tags.All(x => x.IsSelected), Is.True);
         }
 
         [Test]
@@ -72,7 +95,7 @@ namespace Test.AnimationMeta
             var tagToDelete = _editor.Tags.Last();
             tagToDelete.IsSelected = true;
 
-            _editor.DeleteActionCommand.Execute(null);
+            _editor.Delete();
 
             // Assert
             Assert.That(_editor.Tags.Count, Is.EqualTo(initialCount - 1));
@@ -90,7 +113,7 @@ namespace Test.AnimationMeta
                 tag.IsSelected = false;
 
             // Act
-            _editor.DeleteActionCommand.Execute(null);
+            _editor.Delete();
 
             // Assert: No tags should be deleted
             Assert.That(_editor.Tags.Count, Is.EqualTo(initialCount));
@@ -162,7 +185,7 @@ namespace Test.AnimationMeta
             Assert.That(_editor.Tags[3]._input, Is.SameAs(input));
 
             // Verify persistence
-            _editor.SaveActionCommand.Execute(null);
+            _editor.Save();
             var savedFile = _runner.PackFileService.FindFile(FilePath, _output);
             var parser = _runner.GetRequiredServiceInCurrentEditorScope<MetaDataFileParser>();
             var parsedFile = parser.ParseFile(savedFile);

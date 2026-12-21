@@ -1,11 +1,10 @@
-using Editors.AnimationMeta;
 using Editors.Shared.Core.Common.BaseControl;
 using Editors.SuperView;
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Core.Editors;
 using Shared.Core.Games;
 using Moq;
 using Shared.Core.PackFiles.Models;
-using Shared.Core.ToolCreation;
 using Shared.GameFormats.AnimationPack;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;

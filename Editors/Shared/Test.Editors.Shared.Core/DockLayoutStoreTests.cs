@@ -5,7 +5,7 @@ using System.Windows.Threading;
 using AvalonDock;
 using AvalonDock.Layout;
 using Editors.Shared.Core.Common.BaseControl;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 
 namespace Test.Editors.Shared.Core
 {

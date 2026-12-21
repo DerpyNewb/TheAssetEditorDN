@@ -31,7 +31,7 @@ namespace AssetEditor.UiCommands
 
         public void Execute()
         {
-            if (_settingsService.CurrentSettings.EnableDirectPackEditing == false)
+            if (_settingsService.CurrentSettings.EnablePackEditing == false)
                 return;
 
             var input = _standardDialogs.ShowTextInputDialog(_localizationManager.Get("CreateNewPackCommand.Title"));

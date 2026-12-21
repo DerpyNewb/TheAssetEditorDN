@@ -1,12 +1,16 @@
 ﻿using System.IO;
 using System.Windows;
 using Shared.Core.DependencyInjection;
+using Shared.Core.Editors;
 using Shared.Core.ErrorHandling;
 using Shared.Core.ErrorHandling.Exceptions;
 using Shared.Core.Events;
+using Shared.Core.Games;
+using Shared.Core.PackFiles.ErrorHandling;
+using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
 using Shared.Ui.BaseDialogs.ErrorListDialog;
+using Shared.Ui.BaseDialogs.PackExportFilterDialog;
 using Shared.Ui.BaseDialogs.StandardDialog.ExceptionHandling;
 
 namespace Shared.Ui.BaseDialogs.StandardDialog
@@ -110,6 +114,12 @@ namespace Shared.Ui.BaseDialogs.StandardDialog
                     }
                 }
 
+                if (isInputCorrect && PathNormalization.IsValidName(newFolderName) == false)
+                {
+                    ShowFolderNameError("Dialog.FolderName.Invalid", newFolderName);
+                    isInputCorrect = false;
+                }
+
                 if (isInputCorrect)
                     return newFolderName;
             }
@@ -122,6 +132,13 @@ namespace Shared.Ui.BaseDialogs.StandardDialog
 
         public void ShowExceptionWindow(Exception e, string userInfo = "")
         {
+            if (e is GameMismatchException or InvalidProjectPathException)
+            {
+                var message = string.IsNullOrWhiteSpace(userInfo) ? e.Message : userInfo + "\n\n" + e.Message;
+                ShowDialogBox(message, _localizationManager.Get("Dialog.ErrorTitle"));
+                return;
+            }
+
             var extendedException = _exceptionService.Create(e);
             var errorWindow = new CustomExceptionWindow(extendedException, this, _eventHub, _scopeToken, _scopeRepository);
             errorWindow.Owner = ErrorWindowOwner(errorWindow, Application.Current.MainWindow);
@@ -147,7 +164,14 @@ namespace Shared.Ui.BaseDialogs.StandardDialog
             return new TextInputDialogResult(result!.Value, window.TextValue);
         }
 
+        public PackExportFilter? ShowPackExportFilterDialog(PackExportAnalysis analysis)
+        {
+            var viewModel = new PackExportFilterViewModel(analysis, _localizationManager);
+            var window = new PackExportFilterWindow(viewModel);
+            return window.ShowDialog() == true ? viewModel.CreateFilter() : null;
+        }
 
-        // Show Tool?
+
+        // Show Editor?
     }
 }

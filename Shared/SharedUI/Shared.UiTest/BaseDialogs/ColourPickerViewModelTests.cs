@@ -5,19 +5,19 @@ namespace Shared.UiTest.BaseDialogs
 {
     internal class ColourPickerViewModelTests
     {
-        // A sun dragon's emissive gradient, split into submeshes: each one whose panel was shown four times read 79/256, the rest
-        // 84/256, and Combine refused them as different materials.
+        // A colour set from outside, as an undo does, is shown without being written back byte-rounded: 0.328125 would come back
+        // as 84/255, and two copies of one material would then differ (Kitbash's combine refuses them).
         [Test]
-        public void ShownAgainAndAgain_TheColourIsLeftExactlyAsItWas()
+        public void AColourShownFromOutside_IsLeftExactlyAsItWas()
         {
             var written = new List<Vector3>();
-            var picker = new ColourPickerViewModel(new Vector3(0.328125f), written.Add);
+            var picker = new ColourPickerViewModel(Vector3.Zero, written.Add);
 
-            for (var i = 0; i < 4; i++)
-                picker.HandleColourChangedCommand.Execute(null);
+            picker.Show(new Vector3(0.328125f));
 
             Assert.That(written, Is.Empty);
             Assert.That(picker.SelectedColour, Is.EqualTo(new Vector3(0.328125f)));
+            Assert.That(picker.PickedColor, Is.EqualTo(System.Windows.Media.Color.FromRgb(84, 84, 84)));
         }
 
         [Test]
@@ -27,8 +27,7 @@ namespace Shared.UiTest.BaseDialogs
             var picker = new ColourPickerViewModel(new Vector3(0.328125f), written.Add);
 
             picker.PickedColor = System.Windows.Media.Color.FromRgb(255, 128, 0);
-            picker.HandleColourChangedCommand.Execute(null);
-            picker.HandleColourChangedCommand.Execute(null);
+            picker.PickedColor = System.Windows.Media.Color.FromRgb(255, 128, 0);
 
             Assert.That(written, Is.EqualTo(new[] { new Vector3(1, 128 / 255f, 0) }));
         }

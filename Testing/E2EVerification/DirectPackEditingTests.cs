@@ -29,7 +29,7 @@ namespace E2EVerification
             File.WriteAllBytes(_packPath, [1, 2, 3]);
 
             _settings = new ApplicationSettingsService(Game.Warhammer3);
-            _settings.CurrentSettings.EnableDirectPackEditing = true;
+            _settings.CurrentSettings.EnablePackEditing = true;
             _packFileService = new Mock<IPackFileService>();
             _loader = new Mock<IPackFileContainerLoader>();
             _dialogs = new Mock<IStandardDialogs>();
@@ -82,7 +82,7 @@ namespace E2EVerification
             CreateCommand().Open(_packPath);
 
             _loader.VerifyNoOtherCalls();
-            _packFileService.Verify(x => x.AddContainer(It.IsAny<IPackFileContainer>(), It.IsAny<bool>()), Times.Never);
+            _packFileService.Verify(x => x.AddContainer(It.IsAny<IPackFileContainer>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Never);
             _dialogs.Verify(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
         }
 

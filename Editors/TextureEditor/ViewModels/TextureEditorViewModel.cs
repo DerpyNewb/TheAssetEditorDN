@@ -9,7 +9,7 @@ using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.Core.Settings;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.RigidModel.Types;
 
 namespace Editors.TextureEditor.ViewModels
@@ -19,27 +19,17 @@ namespace Editors.TextureEditor.ViewModels
         public override string ToString() => Label;
     }
 
-    public class TextureEditorViewModel : NotifyPropertyChangedImpl, IEditorInterface, IFileEditor, IDisposable
+    public class TextureEditorViewModel : NotifyPropertyChangedImpl, IFileEditor, IDisposable
     {
         private readonly IPackFileService _pfs;
         private readonly TextureBuilder _textureBuilder;
         private readonly IStandardDialogs _dialogs;
-        private readonly IPackFileDialogs _packFileDialogs;
+
         private readonly IFileSaveService _fileSaveService;
         private readonly ApplicationSettingsService _settings;
 
         string _displayName = "Texture Viewer";
         public string DisplayName { get => _displayName; set => SetAndNotify(ref _displayName, value); }
-
-        // A texture picked from the loaded packs, the way a tab opened from the Tools menu gets one
-        public System.Windows.Input.ICommand OpenCommand { get; }
-
-        void Open()
-        {
-            var result = _packFileDialogs.DisplayBrowseDialog([".dds", ".png", ".jpeg"]);
-            if (result.Result && result.File != null)
-                LoadFile(result.File);
-        }
 
         PackFile _packFile;
         public PackFile CurrentFile => _packFile;
@@ -68,16 +58,16 @@ namespace Editors.TextureEditor.ViewModels
         public NotifyAttr<bool> ReplaceMipmaps { get; } = new(true);
         public NotifyAttr<bool> ReplaceConvert { get; } = new(true);
 
-        public TextureEditorViewModel(IPackFileService pfs, TextureBuilder textureBuilder, IStandardDialogs dialogs, IPackFileDialogs packFileDialogs, IFileSaveService fileSaveService, ApplicationSettingsService settings)
+        public TextureEditorViewModel(IPackFileService pfs, TextureBuilder textureBuilder, IStandardDialogs dialogs, IFileSaveService fileSaveService, ApplicationSettingsService settings)
         {
             _pfs = pfs;
             _textureBuilder = textureBuilder;
             _dialogs = dialogs;
-            _packFileDialogs = packFileDialogs;
+
             _fileSaveService = fileSaveService;
             _settings = settings;
             ReplaceFormat.Value = ReplaceFormats[0];
-            OpenCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(Open);
+
         }
 
         public void LoadFile(PackFile packFile)

@@ -6,7 +6,7 @@ using Editors.Audio.SoundTriggers;
 using Editors.SuperView;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Events;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.GameFormats.AnimationPack;

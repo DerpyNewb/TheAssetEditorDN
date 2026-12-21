@@ -8,7 +8,7 @@ using Editors.Shared.Core.Common.BaseControl;
 using Microsoft.Xna.Framework;
 using Game = Shared.Core.Games.Game;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.GameFormats.AnimationPack;

@@ -26,13 +26,30 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
             if (container == null)
                 return;
 
+            var nodePath = _node.NodeType == NodeType.Root ? "" : _node.GetFullPath();
+
+            // A single file has nothing to filter
+            PackExportFilter? filter = null;
+            if (_node.NodeType != NodeType.File)
+            {
+                filter = standardDialogs.ShowPackExportFilterDialog(packExportService.Analyse(container, nodePath));
+                if (filter == null)
+                {
+                    _logger.Here().Information($"Export cancelled for node '{CommandLoggingHelper.DescribeNode(_node)}'");
+                    return;
+                }
+            }
+
             var folderDialogResult = standardDialogs.ShowSystemFolderBrowserDialog();
             if (folderDialogResult.Result && !string.IsNullOrEmpty(folderDialogResult.FolderPath))
             {
                 _logger.Here().Information($"Exporting node '{CommandLoggingHelper.DescribeNode(_node)}' to system folder '{folderDialogResult.FolderPath}'");
-                var fileCounter = packExportService.Export(container, _node.NodeType == NodeType.Root ? "" : _node.GetFullPath(), folderDialogResult.FolderPath);
-                standardDialogs.ShowDialogBox(string.Format(localization.Get("PackFileTree.Exported"), fileCounter), localization.Get("PackFileTree.ContextMenu.ExportToFolder"));
-                _logger.Here().Information($"Exported {fileCounter} file(s) from '{CommandLoggingHelper.DescribeNode(_node)}' to '{folderDialogResult.FolderPath}'");
+                var result = packExportService.Export(container, nodePath, folderDialogResult.FolderPath, filter);
+                var message = string.Format(localization.Get("PackFileTree.Exported"), result.ExportedCount);
+                if (result.LeftOut.Count > 0)
+                    message += "\n\n" + string.Format(localization.Get("PackFileTree.ExportLeftOut"), PackExportService.ListPaths(result.LeftOut));
+                standardDialogs.ShowDialogBox(message, localization.Get("PackFileTree.ContextMenu.ExportToFolder"));
+                _logger.Here().Information($"Exported {result.ExportedCount} file(s) from '{CommandLoggingHelper.DescribeNode(_node)}' to '{folderDialogResult.FolderPath}', leaving out {result.LeftOut.Count}");
             }
             else
             {

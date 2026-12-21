@@ -64,7 +64,7 @@ namespace Test.VfxEditor
                 // Its button opens the file in the text editor in this tab's place.
                 var button = Descendants(window).OfType<Button>().Single(b => b.IsVisible && b.Content as string == "Open in text editor");
                 button.Command.Execute(button.CommandParameter);
-                var editors = (Shared.Core.ToolCreation.IEditorManager)runner.ServiceProvider.GetService(typeof(Shared.Core.ToolCreation.IEditorManager))!;
+                var editors = (Shared.Core.Editors.IEditorManager)runner.ServiceProvider.GetService(typeof(Shared.Core.Editors.IEditorManager))!;
                 Assert.That(editors.GetAllEditors().Single(), Is.Not.SameAs(editor));
             }
             finally

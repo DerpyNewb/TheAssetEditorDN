@@ -44,7 +44,7 @@ namespace Test.AnimationMeta
         {
             _throt.IsCaPackFile = vanilla;
             _editor = _runner.CommandFactory.Create<OpenEditorCommand>()
-                .Execute<MetaDataEditorViewModel>(_runner.PackFileService.FindFile(Attack)!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+                .Execute<MetaDataEditorViewModel>(_runner.PackFileService.FindFile(Attack)!, Shared.Core.Editors.EditorEnums.Meta_Editor);
             var field = _editor.Tags.SelectMany(x => x.Variables).First(x => !x.IsReadOnly && x.Scrub == Shared.Ui.Common.Behaviors.ScrubMode.Integer);
             field.ValueAsString = (int.Parse(field.ValueAsString) + 1).ToString();
         }
@@ -61,7 +61,7 @@ namespace Test.AnimationMeta
         {
             Open(vanilla: true);
             Answer(2);
-            _editor.SaveActionCommand.Execute(null);
+            _editor.Save();
 
             Assert.That(_offered, Is.EqualTo(new[] { new[] { "Save as custom meta", "Override vanilla file", "Cancel" } }));
             Assert.That((Saved(Attack), _editor.HasUnsavedChanges), Is.EqualTo(((PackFile?)null, true)));
@@ -72,8 +72,8 @@ namespace Test.AnimationMeta
         {
             Open(vanilla: true);
             Answer(1);
-            _editor.SaveActionCommand.Execute(null);
-            _editor.SaveActionCommand.Execute(null);
+            _editor.Save();
+            _editor.Save();
 
             Assert.That((Saved(Attack) != null, _offered.Count, _editor.HasUnsavedChanges), Is.EqualTo((true, 1, false)));
         }
@@ -87,7 +87,7 @@ namespace Test.AnimationMeta
             _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Callback<IPackFileService, List<string>, string>((_, _, path) => start = path)
                 .Returns(new SaveDialogResult(true, null, @"Animations\Battle\Humanoid17\Throt_Whip_Catcher\Attacks\Derpy_HU17_Whip_Catcher_Attack_05"));
-            _editor.SaveActionCommand.Execute(null);
+            _editor.Save();
 
             const string Custom = "animations/battle/humanoid17/throt_whip_catcher/attacks/derpy_hu17_whip_catcher_attack_05.anm.meta";
             Assert.That(start, Is.EqualTo("animations/battle/humanoid17/throt_whip_catcher/attacks/custom_hu17_whip_catcher_attack_05.anm.meta"));
@@ -103,7 +103,7 @@ namespace Test.AnimationMeta
             Answer(0);
             _runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>(), It.IsAny<string>()))
                 .Returns(new SaveDialogResult(false, null, null));
-            _editor.SaveActionCommand.Execute(null);
+            _editor.Save();
 
             Assert.That((_output.GetFileCount(), _editor.HasUnsavedChanges), Is.EqualTo((0, true)));
         }
@@ -113,7 +113,7 @@ namespace Test.AnimationMeta
         {
             Open(vanilla: false);
             Answer(2);
-            _editor.SaveActionCommand.Execute(null);
+            _editor.Save();
 
             Assert.That(_offered.Single()[1], Is.EqualTo($"Override {_throt.Name}'s file"));
         }
@@ -126,7 +126,7 @@ namespace Test.AnimationMeta
             _runner.PackFileService.SetEditablePack(null);
             try
             {
-                _editor.SaveActionCommand.Execute(null);
+                _editor.Save();
             }
             catch (Exception)
             {
@@ -145,7 +145,7 @@ namespace Test.AnimationMeta
             _throt.IsCaPackFile = false;
             var mod = CustomMeta.Source(pfs, Attack);
             Answer(1);
-            _editor.SaveActionCommand.Execute(null);
+            _editor.Save();
 
             Assert.That((vanilla, mod, CustomMeta.Source(pfs, Attack), CustomMeta.Source(pfs, "animations/no/such.anm.meta"), CustomMeta.Source(pfs, "")),
                 Is.EqualTo(("vanilla", _throt.Name, "your pack", "", "")));

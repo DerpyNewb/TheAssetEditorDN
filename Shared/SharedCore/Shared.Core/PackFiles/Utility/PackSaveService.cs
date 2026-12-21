@@ -1,71 +1,107 @@
 ﻿using Shared.Core.ErrorHandling;
 using Shared.Core.Games;
-using Shared.Core.PackFiles.ErrorHandling;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.Services;
 using Shared.Core.Settings;
 
 namespace Shared.Core.PackFiles.Utility
 {
-    /// <summary>Saves a pack where it belongs, asking the user what it has to: where to save a pack that has no file yet,
-    /// and what to do when the backup fails. Errors are shown, not thrown.</summary>
+    /// <summary>Saves a pack where it belongs, asking the user where to save a pack that has no file yet. Errors are
+    /// shown, not thrown.</summary>
     public class PackSaveService
     {
         private readonly ILogger _logger;
         private readonly IPackFileService _packFileService;
         private readonly IStandardDialogs _standardDialogs;
         private readonly ApplicationSettingsService _applicationSettingsService;
-        private readonly LocalizationManager _localizationManager;
 
-        public PackSaveService(IPackFileService packFileService, IStandardDialogs standardDialogs, ApplicationSettingsService applicationSettingsService, LocalizationManager localizationManager, IScopedLogger scopedLogger)
+        public PackSaveService(IPackFileService packFileService, IStandardDialogs standardDialogs, ApplicationSettingsService applicationSettingsService, IScopedLogger scopedLogger)
         {
             _logger = scopedLogger.ForContext<PackSaveService>();
             _packFileService = packFileService;
             _standardDialogs = standardDialogs;
             _applicationSettingsService = applicationSettingsService;
-            _localizationManager = localizationManager;
         }
 
-        public void SaveEditablePack()
+        public IPackFileContainer? ActivePack => _packFileService.GetEditablePack() is { ContainerType: PackFileContainerType.Normal } pack ? pack : null;
+
+        public IPackFileContainer? ActiveProject => _packFileService.GetEditablePack() is { ContainerType: PackFileContainerType.SystemFolder } project ? project : null;
+
+        public bool HasUnsavedChanges(IPackFileContainer? pack) => pack != null && _packFileService.HasUnsavedChanges(pack);
+
+        public void SaveActivePack()
         {
-            var pack = _packFileService.GetEditablePack();
-            if (pack == null)
-            {
-                _logger.Here().Warning("Save requested without an editable pack selected");
-                _standardDialogs.ShowDialogBox("No editable pack selected, cant save", "Error");
-                return;
-            }
-
-            Save(pack);
+            var pack = ActivePack;
+            if (pack != null)
+                Save(pack);
+            else
+                _logger.Here().Warning("Save requested without an active pack");
         }
 
-        public void Save(IPackFileContainer container)
+        public void SaveActivePackAs()
+        {
+            var pack = ActivePack;
+            if (pack != null)
+                SaveAs(pack);
+            else
+                _logger.Here().Warning("Save As requested without an active pack");
+        }
+
+        // A project's files are already in its folder, building writes its output pack
+        public void BuildPackForActiveProject()
+        {
+            var project = ActiveProject;
+            if (project != null)
+                BuildPack(project);
+            else
+                _logger.Here().Warning("Build requested without an active project");
+        }
+
+        public void BuildPacksForAllProjects()
+        {
+            foreach (var project in _packFileService.GetProjects())
+                BuildPack(project);
+        }
+
+        public void SaveAllPacks()
+        {
+            foreach (var pack in _packFileService.GetUnsavedPacks())
+                Save(pack);
+        }
+
+        /// <summary>Saves a pack to its file, asking where when it has none yet.</summary>
+        public void Save(IPackFileContainer pack) => WritePack(pack);
+
+        /// <summary>Builds a project's output pack from its folder, where the project's settings put it, asking where
+        /// when they don't say.</summary>
+        public void BuildPack(IPackFileContainer project) => WritePack(project);
+
+        private void WritePack(IPackFileContainer container)
         {
             var packDescription = container.SystemFilePath ?? container.Name;
             var systemPath = ResolveSavePath(container, packDescription);
             if (string.IsNullOrWhiteSpace(systemPath) || !ValidateSaveLocation(systemPath))
                 return;
 
-            Save(container, systemPath, packDescription);
+            TrySave(container, systemPath, packDescription);
         }
 
-        private void Save(IPackFileContainer container, string systemPath, string packDescription)
+        /// <summary>Saves the pack to a file the user picks in the Windows Save dialog. A pack then works on that file.</summary>
+        public void SaveAs(IPackFileContainer container)
         {
-            BackUpBeforeSave(systemPath);
-            var backupFailure = TrySave(container, systemPath, packDescription, ShouldKeepBackup(container));
-            if (backupFailure == null)
-                return;
-
-            // Nothing has been written yet: the user decides whether to save without the .pack1
-            var message = string.Format(_localizationManager.Get("SavePackFileContainerCommand.BackupFailed"),
-                Path.GetFileName(backupFailure.PackFilePath), Path.GetFileName(backupFailure.BackupPath), backupFailure.InnerException?.Message);
-            if (_standardDialogs.ShowYesNoBox(message, _localizationManager.Get("SavePackFileContainerCommand.BackupFailedTitle")) != ShowMessageBoxResult.OK)
+            var packDescription = container.SystemFilePath ?? container.Name;
+            var saveDialogResult = _standardDialogs.ShowSystemSaveFileDialog(container.Name, "PackFile | *.pack", "pack");
+            if (!saveDialogResult.Result || string.IsNullOrWhiteSpace(saveDialogResult.FilePath))
             {
-                _logger.Here().Information($"Save of '{packDescription}' cancelled after its backup failed");
+                _logger.Here().Information($"Save As cancelled for pack file container '{packDescription}'");
                 return;
             }
 
-            TrySave(container, systemPath, packDescription, false);
+            var systemPath = Path.ChangeExtension(saveDialogResult.FilePath, ".pack");
+            if (!ValidateSaveLocation(systemPath))
+                return;
+
+            TrySave(container, systemPath, packDescription);
         }
 
         // Before the save, so a save refused because the pack changed on disk still keeps what is there.
@@ -79,38 +115,21 @@ namespace Shared.Core.PackFiles.Utility
                 _logger.Here().Information($"Copied '{systemPath}' to '{copy}' before saving over it");
         }
 
-        // A .pack edited directly keeps its previous version as .pack1 on its first save. A project's
-        // output pack is rebuilt from its folder, so it needs none.
-        private bool ShouldKeepBackup(IPackFileContainer container)
+        private void TrySave(IPackFileContainer container, string systemPath, string packDescription)
         {
-            var settings = _applicationSettingsService.CurrentSettings;
-            return container.ContainerType == PackFileContainerType.Normal
-                && settings.EnableDirectPackEditing
-                && settings.BackupPacksOnFirstSave;
-        }
-
-        // Shows any error except a failed backup, which is returned so the user can be asked about it
-        private PackBackupFailedException? TrySave(IPackFileContainer container, string systemPath, string packDescription, bool createBackup)
-        {
+            BackUpBeforeSave(systemPath);
             using (_standardDialogs.ShowWaitCursor())
             {
                 try
                 {
                     _logger.Here().Information($"Saving pack file container '{packDescription}' to '{systemPath}'");
-                    _packFileService.SavePackContainer(container, systemPath, createBackup);
+                    _packFileService.SavePackContainer(container, systemPath);
                     _logger.Here().Information($"Saved pack file container '{packDescription}' to '{systemPath}'");
-                    return null;
-                }
-                catch (PackBackupFailedException e)
-                {
-                    _logger.Here().Warning(e, $"Couldn't back up '{packDescription}' before saving it");
-                    return e;
                 }
                 catch (Exception e)
                 {
                     _logger.Here().Error(e, "Exception while saving");
                     _standardDialogs.ShowDialogBox("Error saving:\n\n" + e.Message, "Error");
-                    return null;
                 }
             }
         }
@@ -118,7 +137,7 @@ namespace Shared.Core.PackFiles.Utility
         private string? ResolveSavePath(IPackFileContainer container, string packDescription)
         {
             var systemPath = container.ContainerType == PackFileContainerType.SystemFolder
-                ? container.PackFileSettings.SaveLocationPath
+                ? container.PackFileSettings.OutputPath
                 : container.SystemFilePath;
 
             if (!string.IsNullOrWhiteSpace(systemPath))
@@ -134,7 +153,7 @@ namespace Shared.Core.PackFiles.Utility
             systemPath = Path.ChangeExtension(saveDialogResult.FilePath, ".pack");
             if (container.ContainerType == PackFileContainerType.SystemFolder)
             {
-                container.PackFileSettings.SaveLocationPath = systemPath;
+                container.PackFileSettings.OutputPath = systemPath;
                 container.SaveSettings();
             }
 

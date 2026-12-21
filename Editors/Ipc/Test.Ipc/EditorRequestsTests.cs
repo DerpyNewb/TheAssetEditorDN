@@ -222,7 +222,7 @@ namespace Test.Ipc
         {
             var path = Path.Combine(Path.GetTempPath(), $"ipc_savepack_{Guid.NewGuid():N}.pack");
             var pack = _runner.PackFileService.GetEditablePack()!;
-            _runner.PackFileService.SavePackContainer(pack, path, false);    // gives it its file
+            _runner.PackFileService.SavePackContainer(pack, path);    // gives it its file
             var settings = Service<GeometrySaveSettings>();
             settings.IsUserInitialized = true;     // no dialog, which a test cannot click
             settings.DisplayDialogOnNextSave = false;

@@ -29,7 +29,7 @@ namespace Test.AnimationMeta
             var runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.LoadPackFile(PathHelper.GetDataFile("Throt.pack"), true);
-            var editor = runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(runner.PackFileService.FindFile(FilePath)!, Shared.Core.ToolCreation.EditorEnums.Meta_Editor);
+            var editor = runner.CommandFactory.Create<OpenEditorCommand>().Execute<MetaDataEditorViewModel>(runner.PackFileService.FindFile(FilePath)!, Shared.Core.Editors.EditorEnums.Meta_Editor);
             var view = new MainEditorView { DataContext = editor };
             var host = new Window { Content = view, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -10000, Width = 900, Height = 900 };
             try

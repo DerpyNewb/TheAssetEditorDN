@@ -53,7 +53,7 @@ namespace Shared.CoreTest.PackFiles.Serialization
             var pack = PackFileContainer.CreatePackFile("troy", Game.Troy, null, troy.GetPackFileVersion(PackFileCAType.MOD));
             pack.Header.ByteMask = (int)PackFileCAType.MOD;
             pack.AddOrUpdateFile(@"db\test\file.bin", new PackFile("file.bin", new MemorySource([1, 2, 3])));
-            pack.SaveToDisk(path, false, troy);
+            pack.SaveToDisk(path, troy);
             try
             {
                 using var stream = File.OpenRead(path);
@@ -87,6 +87,29 @@ namespace Shared.CoreTest.PackFiles.Serialization
                 Assert.That(pack.FileList.Keys, Is.EquivalentTo(new[] { @"terrain\battles\map_info.xml", @"variantmeshes\test\model.rigid_model_v2" }));
                 Assert.That(pack.FileList[@"terrain\battles\map_info.xml"].DataSource.ReadData(), Is.EqualTo(first));
                 Assert.That(pack.FileList[@"variantmeshes\test\model.rigid_model_v2"].DataSource.ReadData(), Is.EqualTo(second));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        // As in some of Warhammer's own language packs
+        [Test]
+        public void Load_PathStartingWithBackslash_IsReadWithoutIt()
+        {
+            var font = Encoding.ASCII.GetBytes("font");
+            var bytes = CreatePfh6Pack((@"\font\la_gioconda_50.cuf", font));
+
+            var path = Path.Combine(Path.GetTempPath(), $"pfh6_test_{Guid.NewGuid():N}.pack");
+            File.WriteAllBytes(path, bytes);
+            try
+            {
+                using var stream = File.OpenRead(path);
+                var pack = PackFileSerializerLoader.Load(path, stream.Length, new BinaryReader(stream), new CustomPackDuplicateFileResolver(new FailingMessageDialogs()), Game.Pharaoh);
+
+                Assert.That(pack.FileList.Keys, Is.EqualTo(new[] { @"font\la_gioconda_50.cuf" }));
+                Assert.That(pack.FileList[@"font\la_gioconda_50.cuf"].DataSource.ReadData(), Is.EqualTo(font));
             }
             finally
             {

@@ -8,19 +8,19 @@ using Editors.Shared.Core.Common.ReferenceModel;
 using GameWorld.Core.Animation;
 using GameWorld.Core.Components.Selection;
 using Microsoft.Xna.Framework;
+using Shared.Core.Editors;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
 using Shared.GameFormats.Animation;
 using Shared.Ui.BaseDialogs.MathViews;
 using Shared.Ui.Common;
 
 namespace Editor.VisualSkeletonEditor.SkeletonEditor
 {
-    public partial class SkeletonEditorViewModel : EditorHostBase, IFileEditor, ISaveableEditor
+    public partial class SkeletonEditorViewModel : EditorHostBase, IFileEditor, ISaveAsEditor, IUndoRedoEditor, ICopyPasteEditor, IDeleteEditor
     {
         SceneObject _techSkeletonNode;
 
@@ -69,7 +69,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
         private readonly LocalizationManager _localizationManager;
 
         public override Type EditorViewModelType => typeof(EditorView);
-        public override global::Shared.Core.ToolCreation.EditorId LayoutKey => global::Shared.Core.ToolCreation.EditorEnums.VisualSkeletonEditor;
+        public override global::Shared.Core.Editors.EditorId LayoutKey => global::Shared.Core.Editors.EditorEnums.VisualSkeletonEditor;
 
         public SkeletonEditorViewModel(
             IPackFileService pfs,
@@ -295,6 +295,9 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
 
         public void BakeSkeletonAction()
         {
+            if (_techSkeletonNode.Skeleton == null)
+                return;
+
             BeforeEdit(null);
             _techSkeletonNode.Skeleton.BakeScaleIntoSkeleton();
         }
@@ -316,6 +319,11 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
 
         public void UndoAction() => Step(_undo, _redo);
         public void RedoAction() => Step(_redo, _undo);
+
+        public bool CanUndo => _undo.Count != 0;
+        public bool CanRedo => _redo.Count != 0;
+        public void Undo() => UndoAction();
+        public void Redo() => RedoAction();
 
         void Step(Stack<(GameSkeleton Skeleton, int Bone)> from, Stack<(GameSkeleton Skeleton, int Bone)> to)
         {
@@ -397,12 +405,22 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             RefreshBoneList();
         }
 
+        public bool CanCopy => SelectedBone != null;
+        public bool CanPaste => SelectedBone != null && _copyPasteManager.GetPasteObject<BoneCopyPasteItem>() != null;
+        public bool CanDelete => SelectedBone != null;
+        public void Copy() => CopyBoneAction();
+        public void Paste() => PasteBoneAction();
+        public void Delete() => DeleteBoneAction();
+
         public void SaveSkeletonAction() => Save();
 
         public bool Save() => SaveSkeleton(bytes => _packFileSaveService.Save(SkeletonName, bytes, false));
 
+        public bool CanSaveAs => _techSkeletonNode.Skeleton != null;
+
         // A path picked in the editable pack. The .bone_inv_trans_mats goes beside it, and the editor goes on with the new file.
-        public void SaveSkeletonAsAction() => SaveSkeleton(bytes => _packFileSaveService.SaveAs(".anim", bytes));
+        public bool SaveAs() => SaveSkeleton(bytes => _packFileSaveService.SaveAs(".anim", bytes));
+        public void SaveSkeletonAsAction() => SaveAs();
 
         bool SaveSkeleton(Func<byte[], PackFile?> writeAnimation)
         {
@@ -419,6 +437,8 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             var animFile = skeletonClip.ConvertToFileFormat(_techSkeletonNode.Skeleton);
             animFile.Header.SkeletonName = SourceSkeletonName;
             var animationBytes = AnimationFile.ConvertToBytes(animFile);
+            // Made before either file is written, so a skeleton it can't be made for doesn't save half of it
+            var invMatrixBytes = _techSkeletonNode.Skeleton.CreateInvMatrixFile().GetBytes();
 
             var result = writeAnimation(animationBytes);
             if (result == null)
@@ -427,9 +447,8 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             SkeletonName = _packFileService.GetFullPath(result);
             DisplayName = Path.GetFileName(SkeletonName);
 
-            var invMatrixFile = _techSkeletonNode.Skeleton.CreateInvMatrixFile();
             var invMatrixPath = Path.ChangeExtension(SkeletonName, ".bone_inv_trans_mats");
-            if (_packFileSaveService.Save(invMatrixPath, invMatrixFile.GetBytes(), false) == null)
+            if (_packFileSaveService.Save(invMatrixPath, invMatrixBytes, false) == null)
                 return false;
 
             HasUnsavedChanges = false;

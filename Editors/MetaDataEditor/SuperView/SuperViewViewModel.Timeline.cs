@@ -20,6 +20,7 @@ namespace Editors.SuperView
         partial void OnSelectedTabControllerIndexChanged(int oldValue, int newValue)
         {
             NotifyEditState();
+            UpdateDisplayName();
             if (_tickSwitchingTab)
                 return;
             if (EditorOf((MetaTab)oldValue).SelectedAttribute != EditorOf((MetaTab)newValue).SelectedAttribute)

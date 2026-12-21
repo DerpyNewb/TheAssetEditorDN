@@ -1,5 +1,6 @@
 using System.IO;
 using Shared.Core.ErrorHandling;
+using Shared.Core.Games;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.ErrorHandling;
 using Shared.Core.PackFiles.Models;
@@ -34,9 +35,19 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
             if (container == null)
                 return;
 
-            packSaveService.Save(container);
+            // Still labelled Save for a project until the File Explorer's menu is reworked, but a project is built
+            if (container.ContainerType == PackFileContainerType.SystemFolder)
+                packSaveService.BuildPack(container);
+            else
+                packSaveService.Save(container);
         }
 
-        public void ExecuteForEditablePack() => packSaveService.SaveEditablePack();
+        public void ExecuteForEditablePack()
+        {
+            if (packSaveService.ActiveProject != null)
+                packSaveService.BuildPackForActiveProject();
+            else
+                packSaveService.SaveActivePack();
+        }
     }
 }

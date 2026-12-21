@@ -14,7 +14,7 @@ using GameWorld.Core.Animation;
 using Microsoft.Xna.Framework;
 using Game = Shared.Core.Games.Game;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.AnimationPack;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;

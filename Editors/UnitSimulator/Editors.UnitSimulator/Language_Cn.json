@@ -1,5 +1,5 @@
 {
-  "MenuBar.Tools.UnitSimulator_Editor": "单位模拟器",
+  "MenuBar.Editors.UnitSimulator_Editor": "单位模拟器",
   "UnitSimulator.Pane.Pairing": "配对",
   "UnitSimulator.Pane.Personalities": "个性",
   "UnitSimulator.Pane.MountMeta": "坐骑元数据",

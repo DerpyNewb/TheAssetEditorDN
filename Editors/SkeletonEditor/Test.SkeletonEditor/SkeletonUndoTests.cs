@@ -2,7 +2,7 @@
 using Editor.VisualSkeletonEditor.SkeletonEditor;
 using GameWorld.Core.Animation;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
 

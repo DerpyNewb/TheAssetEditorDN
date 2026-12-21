@@ -10,8 +10,8 @@ using Editors.Shared.Core.ImportExport.Exporting;
 using Editors.Shared.Core.ImportExport.Importing;
 using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Core.Editors;
 using Shared.Core.Plugins;
-using Shared.Core.ToolCreation;
 using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu;
 using Shared.Ui.Common.MenuSystem;
 
@@ -74,7 +74,7 @@ namespace Editors.Shared.Core
 
             var textEditor = registrar
                 .AddEditor<TextEditorViewModel<DefaultTextConverter>, TextEditorView>(TextEditor, "Text Editor")
-                .AddToToolsMenu(ToolsMenuSection.Misc);
+                .AddToEditorsMenu(EditorsMenuSection.Misc);
 
             foreach (var extension in DefaultTextConverter.Extensions)
                 textEditor.AddExtension(extension, EditorPriority.Default);

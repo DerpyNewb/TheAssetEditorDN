@@ -6,7 +6,7 @@ using Editors.SuperView;
 using Editors.SuperView.Visualisation;
 using Editors.Shared.Core.Common.BaseControl;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.GameFormats.AnimationPack;

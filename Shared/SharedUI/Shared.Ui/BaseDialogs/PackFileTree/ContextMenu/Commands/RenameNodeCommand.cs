@@ -4,13 +4,15 @@ using System.Text.RegularExpressions;
 using Serilog;
 using Shared.Core.ErrorHandling;
 using Shared.Core.PackFiles;
+using Shared.Core.PackFiles.History;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.Ui.BaseDialogs.PackFileTree.Utility;
 
 namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
 {
-    public class RenameNodeCommand(IPackFileService packFileService, IStandardDialogs standardDialogs, LocalizationManager localization, IScopedLogger scopedLogger) : IContextMenuCommand
+    public class RenameNodeCommand(IPackFileService packFileService, FileExplorerHistory history, IStandardDialogs standardDialogs, LocalizationManager localization, IScopedLogger scopedLogger) : IContextMenuCommand
     {
         private readonly ILogger _logger = scopedLogger.ForContext<RenameNodeCommand>();
 
@@ -32,6 +34,17 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
             _node = node;
         }
 
+        // Renaming a file to "folder\file.txt" would move it into that folder
+        private bool IsNameValid(string newName, string messageKey)
+        {
+            if (PathNormalization.IsValidName(newName))
+                return true;
+
+            _logger.Here().Information($"Rename of '{CommandLoggingHelper.DescribeNode(_node)}' to '{newName}' refused: the name isn't valid");
+            standardDialogs.ShowDialogBox(string.Format(localization.Get(messageKey), newName), localization.Get("Dialog.ErrorTitle"));
+            return false;
+        }
+
         // The tree also has empty folders, which the pack doesn't know about
         private bool IsNameTaken(IPackFileContainer container, string newName)
         {
@@ -49,6 +62,9 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
             return isTaken;
         }
 
+        private IDisposable RecordRename(string newName) =>
+            history.Record(string.Format(localization.Get("PackFileTree.Undo.Rename"), _node.Name, newName));
+
         public void Execute()
         {
             var container = NodePack.FindEditable(_node, standardDialogs, localization, _logger);
@@ -62,12 +78,13 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
                 var newFolderName = inputResult.Result ? inputResult.Text.ToLower().Trim() : string.Empty;
                 if (newFolderName.Any())
                 {
-                    if (IsNameTaken(container, newFolderName))
+                    if (IsNameValid(newFolderName, "Dialog.FolderName.Invalid") == false || IsNameTaken(container, newFolderName))
                         return;
 
                     // The tree names the node when it hears of the rename
                     _logger.Here().Information($"Renaming directory '{currentPath}' to '{newFolderName}'");
-                    packFileService.RenameDirectory(container, currentPath, newFolderName);
+                    using (RecordRename(newFolderName))
+                        packFileService.RenameDirectory(container, currentPath, newFolderName);
                 }
                 else
                 {
@@ -83,13 +100,16 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
                 if (newFileName.Any())
                 {
                     var packFile = TreeNodeHelper.GetPackFile(_node);
-                    if (packFile == null || IsNameTaken(container, newFileName))
+                    if (packFile == null || IsNameValid(newFileName, "PackFileTree.NewFile.InvalidName") == false || IsNameTaken(container, newFileName))
                         return;
 
                     _logger.Here().Information($"Renaming file '{currentPath}' to '{newFileName}'");
                     var oldPath = _node.GetFullPath();
-                    packFileService.RenameFile(container, packFile, newFileName);
-                    RenameWsModel(container, oldPath, newFileName);
+                    using (RecordRename(newFileName))
+                    {
+                        packFileService.RenameFile(container, packFile, newFileName);
+                        RenameWsModel(container, oldPath, newFileName);
+                    }
                 }
                 else
                 {

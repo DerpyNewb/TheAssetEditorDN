@@ -3,7 +3,7 @@ using Editors.AnimationMeta.Presentation;
 using Editors.Ipc;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;

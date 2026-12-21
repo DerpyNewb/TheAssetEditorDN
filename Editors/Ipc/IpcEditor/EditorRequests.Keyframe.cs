@@ -4,7 +4,7 @@ using GameWorld.Core.Commands.Bone;
 using GameWorld.Core.Components.Selection;
 using Shared.Core.ErrorHandling;
 using Shared.Core.PackFiles;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 
 namespace Editors.Ipc
 {
@@ -39,7 +39,7 @@ namespace Editors.Ipc
             }
         }
 
-        static IpcResponse Keyframe(IEditorInterface editorInterface, IpcRequest request)
+        static IpcResponse Keyframe(IEditor editorInterface, IpcRequest request)
         {
             if (editorInterface is not AnimationKeyframeEditorViewModel editor)
                 return IpcResponse.Failure("keyframe works in the KeyFrame editor only; \"name\": \"open\" opens one");

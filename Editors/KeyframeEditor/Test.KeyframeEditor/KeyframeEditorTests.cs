@@ -1,17 +1,24 @@
 using Editors.KeyframeEditor;
+using Editors.KeyframeEditor.Commands;
 using Editors.Shared.Core.Common;
 using Editors.Shared.Core.Common.AnimationPlayer;
-using GameWorld.Core.Rendering;
-using Test.TestingUtility.Shared;
-using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Commands.Bone;
+using GameWorld.Core.Commands.Bone.Clipboard;
 using GameWorld.Core.Components.Gizmo;
+using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Components.Selection;
+using GameWorld.Core.Rendering;
 using GameWorld.Core.SceneNodes;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 using Moq;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
+using Shared.Core.PackFiles;
+using Shared.Core.PackFiles.Models;
+using Shared.Core.PackFiles.Models.FileSources;
+using Shared.Core.Services;
+using Test.TestingUtility.Shared;
 using static Test.TestingUtility.Shared.VanillaRiders;
 
 namespace Test.KeyframeEditor
@@ -37,6 +44,9 @@ namespace Test.KeyframeEditor
             var runner = VanillaRiders.Load(new KeyframeEditorPlugin());
             _runners.Add(runner);
             var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(KeyframeEditorPlugin.KeyframeEditor);
+            var clipboard = "";
+            editor.Sheet.ReadClipboard = () => clipboard;
+            editor.Sheet.WriteClipboard = x => { clipboard = x; return true; };
             var sceneObjectEditor = runner.GetRequiredServiceInCurrentEditorScope<SceneObjectEditor>();
             sceneObjectEditor.SetMesh(editor.Rider, runner.PackFileService.FindFile(RiderMesh)!);
             if (withAnimation)
@@ -56,24 +66,174 @@ namespace Test.KeyframeEditor
         [Test]
         public void UndoingAfterASaveIsAnUnsavedChange()
         {
-            var (editor, _, _) = Open();
+            var (runner, editor, _) = OpenOnRider();
+            runner.CreateOutputPack();
             editor.DuplicateFrame();
-            editor.IsDirty.Value = false;   // as a save leaves it
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(editor.HasUnsavedChanges, Is.False);
 
-            editor.UndoPose();
+            editor.Undo();
 
-            Assert.That(editor.IsDirty.Value, Is.True);
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+        }
+
+        [Test]
+        public void UndoingBackToTheSaveIsNotAnUnsavedChange()
+        {
+            var (runner, editor, _) = OpenOnRider();
+            runner.CreateOutputPack();
+            editor.DuplicateFrame();
+            editor.Undo();
+            Assert.That(editor.HasUnsavedChanges, Is.False, "as it was loaded");
+
+            editor.DuplicateFrame();
+            Assert.That(editor.Save(), Is.True);
+            editor.DuplicateFrame();
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+            editor.Undo();
+            Assert.That(editor.HasUnsavedChanges, Is.False, "as it was saved");
+        }
+
+        [Test]
+        public void ChangingTheDurationCanBeUndone()
+        {
+            var (_, editor, _) = OpenOnRider();
+            var loaded = editor.Rider.AnimationClip.PlayTimeInSec;
+            var loadedText = editor.FramesDurationInSeconds;
+
+            editor.ResetDuration();
+            Assert.That(editor.HasUnsavedChanges, Is.False, "it has that duration already");
+
+            editor.FramesDurationInSeconds = "2";
+            editor.ApplyDuration();
+            Assert.That(editor.Rider.AnimationClip.PlayTimeInSec, Is.EqualTo(2).Within(0.001f));
+            editor.ResetDuration();
+            Assert.That(editor.Rider.AnimationClip.PlayTimeInSec, Is.EqualTo(loaded).Within(0.001f));
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+
+            editor.Undo();
+            Assert.That(editor.Rider.AnimationClip.PlayTimeInSec, Is.EqualTo(2).Within(0.001f));
+            Assert.That(float.Parse(editor.FramesDurationInSeconds), Is.EqualTo(2).Within(0.001f));
+            editor.Undo();
+            Assert.That(editor.Rider.AnimationClip.PlayTimeInSec, Is.EqualTo(loaded).Within(0.001f));
+            Assert.That(float.Parse(editor.FramesDurationInSeconds), Is.EqualTo(float.Parse(loadedText)).Within(0.001f));
+            Assert.That(editor.HasUnsavedChanges, Is.False);
+        }
+
+        [Test]
+        public void SavingGoesToTheAnimationsPathWithoutAsking()
+        {
+            var (runner, editor, _) = OpenOnRider();
+            var project = runner.CreateOutputPack();
+            Assert.That(editor.DisplayName, Is.EqualTo("hu1_hr1_sps_rider1_stand_01.anim"));
+
+            foreach (var save in new[] { "first", "second" })
+            {
+                editor.DuplicateFrame();
+                Assert.That(editor.Save(), Is.True, save);
+                Assert.That(editor.OpenFiles, Is.EqualTo(new[] { runner.PackFileService.FindFile(RiderAnimation, project) }), save);
+            }
+
+            runner.PackFileDialogs.Verify(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>()), Times.Never);
+            runner.Dialogs.Verify(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Test]
+        public void TheTabFollowsSaveAsAndARename()
+        {
+            var (runner, editor, _) = OpenOnRider();
+            var project = runner.CreateOutputPack();
+            runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>())).Returns(new SaveDialogResult(true, null, @"animations\mine.anim"));
+
+            editor.DuplicateFrame();
+            Assert.That(editor.CanSaveAs, Is.True);
+            Assert.That(editor.SaveAs(), Is.True);
+            var copy = runner.PackFileService.FindFile(@"animations\mine.anim", project)!;
+            Assert.That(editor.DisplayName, Is.EqualTo("mine.anim"));
+            Assert.That(editor.SceneObjects[0].FragAndSlotSelection.AnimationFileName, Does.EndWith(@"animations\mine.anim"));
+            Assert.That(editor.SceneObjects[0].SubHeaderName, Does.EndWith(@"animations\mine.anim"));
+
+            runner.PackFileService.RenameFile(project, copy, "renamed.anim");
+            Assert.That(editor.DisplayName, Is.EqualTo("renamed.anim"));
+
+            var savedBytes = copy.DataSource.ReadData();
+            editor.DuplicateFrame();
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(copy.DataSource.ReadData(), Is.Not.EqualTo(savedBytes), "Save writes the new file");
+            Assert.That(runner.PackFileService.FindFile(@"animations\mine.anim", project), Is.Null);
+            Assert.That(runner.PackFileService.FindFile(RiderAnimation, project), Is.Null, "and not the one it was made from");
+        }
+
+        [Test]
+        public void SavingReloadsAnotherTabWithTheAnimation()
+        {
+            var (runner, first, _) = OpenOnRider();
+            runner.CreateOutputPack();
+            first.DuplicateFrame();
+            Assert.That(first.Save(), Is.True);
+            var frames = first.Rider.AnimationClip.DynamicFrames.Count;
+
+            var second = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(KeyframeEditorPlugin.KeyframeEditor);
+            var sceneObjectEditor = runner.ServiceProvider.GetRequiredService<IScopeRepository>().GetRequiredService<SceneObjectEditor>(second);
+            sceneObjectEditor.SetMesh(second.Rider, runner.PackFileService.FindFile(RiderMesh)!);
+            sceneObjectEditor.SetAnimation(second.Rider, RiderAnimation);
+            second.DuplicateFrame();
+            Assert.That(runner.ServiceProvider.CreateScope().ServiceProvider.GetRequiredService<EditorSaveService>().Save(second), Is.True);
+
+            Assert.That(first.Rider.AnimationClip.DynamicFrames, Has.Count.EqualTo(frames + 1));
+            Assert.That(first.HasUnsavedChanges, Is.False);
+            Assert.That(first.Rider.ModelNode, Is.Not.Null, "it keeps its model");
+        }
+
+        [Test]
+        public void SavingTheGamesVersionAsksBeforeItOverwritesTheProjects()
+        {
+            var (runner, editor, _) = OpenOnRider();
+            var project = runner.CreateOutputPack();
+            var game = editor.Rider.AnimationFile!;
+            var projectsCopy = new PackFile(game.Name, new MemorySource(game.DataSource.ReadData()));
+            runner.PackFileService.AddFilesToPack(project, [new NewPackFileEntry(System.IO.Path.GetDirectoryName(RiderAnimation)!, projectsCopy)]);
+            var bytes = projectsCopy.DataSource.ReadData();
+            runner.Dialogs.Setup(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>())).Returns(ShowMessageBoxResult.Cancel);
+
+            editor.DuplicateFrame();
+            runner.Dialogs.Invocations.Clear();
+            Assert.That(runner.ServiceProvider.CreateScope().ServiceProvider.GetRequiredService<EditorSaveService>().Save(editor), Is.False);
+
+            runner.Dialogs.Verify(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+            Assert.That(projectsCopy.DataSource.ReadData(), Is.EqualTo(bytes));
+            Assert.That(editor.HasUnsavedChanges, Is.True);
+        }
+
+        // The tab's name turns red through this
+        [Test]
+        public void TheTabHearsAboutUnsavedChanges()
+        {
+            var (runner, editor, _) = OpenOnRider();
+            runner.CreateOutputPack();
+            var heard = new List<bool>();
+            editor.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ISaveEditor.HasUnsavedChanges))
+                    heard.Add(editor.HasUnsavedChanges);
+            };
+
+            editor.DuplicateFrame();
+            Assert.That(heard, Is.EqualTo(new[] { true }));
+
+            Assert.That(editor.Save(), Is.True);
+            Assert.That(heard, Is.EqualTo(new[] { true, false }));
         }
 
         [Test]
         public void SelectingBonesIsNotAnUnsavedChange()
         {
             var (editor, _, _) = Open();
-            Assert.That(editor, Is.InstanceOf<ISaveableEditor>(), "closing only asks about unsaved changes in an ISaveableEditor");
+            Assert.That(editor, Is.InstanceOf<ISaveEditor>(), "closing only asks about unsaved changes in an ISaveEditor");
 
             editor.EnterSelectMode();
             editor.CommandFactory.CreateWithBuilder<BoneSelectionCommand>().Configure(x => x.Configure([7], false, false)).BuildAndExecute();
-            Assert.That(((ISaveableEditor)editor).HasUnsavedChanges, Is.False);
+            Assert.That(((ISaveEditor)editor).HasUnsavedChanges, Is.False);
         }
 
         [Test]
@@ -99,7 +259,7 @@ namespace Test.KeyframeEditor
             {
                 var (editor, _, _) = Open();
                 edit(editor);
-                Assert.That(((ISaveableEditor)editor).HasUnsavedChanges, Is.True, name);
+                Assert.That(((ISaveEditor)editor).HasUnsavedChanges, Is.True, name);
             }
         }
 
@@ -123,7 +283,7 @@ namespace Test.KeyframeEditor
             Assert.That(rider.AnimationClip, Is.SameAs(clip), "No keeps the edited clip");
             Assert.That(rider.SkeletonName.Value, Is.EqualTo(skeleton));
             Assert.That(rider.MeshName.Value, Is.EqualTo(System.IO.Path.GetFileName(RiderMesh)), "No keeps the mesh too");
-            Assert.That(editor.IsDirty.Value, Is.True);
+            Assert.That(editor.HasUnsavedChanges, Is.True);
 
             sceneObjectEditor.SetMesh(rider, runner.PackFileService.FindFile(RiderMesh)!, askBeforeDroppingAnimation: true);
             Assert.That(asked, Is.EqualTo(1), "the same skeleton keeps the clip, so there's nothing to ask");
@@ -134,6 +294,9 @@ namespace Test.KeyframeEditor
             Assert.That(asked, Is.EqualTo(2));
             Assert.That(rider.AnimationClip, Is.Null, "Yes loads the mesh and drops the clip");
             Assert.That(rider.SkeletonName.Value, Is.Not.EqualTo(skeleton));
+            Assert.That(editor.HasUnsavedChanges, Is.False, "nothing is left to save");
+            Assert.That(editor.CanSaveAs, Is.False);
+            Assert.That(editor.DisplayName, Is.EqualTo("Keyframe Editor"));
         }
 
         [Test]
@@ -144,8 +307,8 @@ namespace Test.KeyframeEditor
             // The first Select bones, then back out of bone mode, then a second one: a new selection state
             editor.EnterSelectMode();
             var first = editor.SelectionManager.GetState<BoneSelectionState>();
-            editor.UndoPose();
-            editor.UndoPose();
+            editor.Undo();
+            editor.Undo();
             Assert.That(editor.SelectionManager.GetState().Mode, Is.EqualTo(GeometrySelectionMode.Object), "precondition: undo left bone mode");
             editor.EnterSelectMode();
             var state = editor.SelectionManager.GetState<BoneSelectionState>()!;
@@ -177,13 +340,17 @@ namespace Test.KeyframeEditor
             _runners.Add(runner);
             var editor = (AnimationKeyframeEditorViewModel)runner.CommandFactory.Create<OpenEditorCommand>().Execute(KeyframeEditorPlugin.KeyframeEditor);
 
-            Action[] actions = [editor.DuplicateFrame, editor.RemoveFrame, editor.ResetPose, editor.Save, editor.SaveAs];
+            Action[] actions = [editor.DuplicateFrame, editor.RemoveFrame, editor.ResetPose, () => editor.Save(), () => editor.SaveAs()];
             foreach (var action in actions)
             {
                 runner.Dialogs.Invocations.Clear();
                 action();
                 runner.Dialogs.Verify(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>()), Times.Once, action.Method.Name);
             }
+
+            runner.Dialogs.Invocations.Clear();
+            Assert.That(editor.Save(), Is.False, "nothing was saved");
+            runner.Dialogs.Verify(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>()), Times.Once, nameof(editor.Save));
         }
     }
 }

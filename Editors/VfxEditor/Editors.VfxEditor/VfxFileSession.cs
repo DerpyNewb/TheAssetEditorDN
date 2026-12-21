@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text;
 using Editors.VfxEditor.Document;
 using GameWorld.Core.Vfx;
@@ -11,12 +12,10 @@ namespace Editors.VfxEditor
     /// service. Save writes to this path in the editable pack, so a file opened from CA's packs is created there.</summary>
     public sealed class VfxFileSession(IPackFileService packFileService, IFileSaveService fileSaveService)
     {
-        const string ReopenHint = "Open in text editor shows its text, where it can be fixed.";
+        const string TextEditorHint = "Open in text editor shows its text, where it can be fixed.";
 
         public PackFile? File { get; private set; }
         public VfxDocument? Document { get; private set; }
-        public string? LoadError { get; private set; }
-        public bool HasUnsavedChanges { get; set; }
 
         /// <summary>What the last save did to other files: the ones whose references to this effect it moved to a renamed
         /// emitter's new id, and the ones outside the editable pack that still name an old id.</summary>
@@ -35,32 +34,33 @@ namespace Editors.VfxEditor
                 _renames[id] = newId;
         }
 
+        // The document's text as last loaded or saved, null for a new effect
+        string? _savedText;
+        public bool HasUnsavedChanges => Document != null && Document.Text != _savedText;
+
+        /// <summary>Throws when the file is not an effect or can't be read, and keeps what was open.</summary>
         public void Load(PackFile file)
         {
-            File = file;
-            _renames.Clear();
-            Document = null;
-            LoadError = null;
-            HasUnsavedChanges = false;
+            VfxDocument document;
             try
             {
-                var document = VfxDocument.Load(file.DataSource.ReadData());
-                if (!document.IsEffect)
-                {
-                    LoadError = $"{file.Name} is not an effect: it has no <vfx> and no <vfx_references>. {ReopenHint}";
-                    return;
-                }
-                document.Changed += () => HasUnsavedChanges = true;
-                Document = document;
+                document = VfxDocument.Load(file.DataSource.ReadData());
             }
             catch (VfxParseException e)
             {
-                LoadError = $"{file.Name} did not parse: {e.Message}. {ReopenHint}";
+                throw new InvalidDataException($"{file.Name} did not parse: {e.Message}. {TextEditorHint}", e);
             }
             catch (DecoderFallbackException e)
             {
-                LoadError = $"{file.Name} is not valid text in its encoding: {e.Message}. {ReopenHint}";
+                throw new InvalidDataException($"{file.Name} is not valid text in its encoding: {e.Message}. {TextEditorHint}", e);
             }
+            if (!document.IsEffect)
+                throw new InvalidDataException($"{file.Name} is not an effect: it has no <vfx> and no <vfx_references>. {TextEditorHint}");
+
+            File = file;
+            _renames.Clear();
+            Document = document;
+            _savedText = document.Text;
         }
 
         /// <summary>Vanilla's layout of an effect with nothing in it, as Terry writes one.</summary>
@@ -73,10 +73,8 @@ namespace Editors.VfxEditor
         public void New()
         {
             File = null;
-            LoadError = null;
             Document = VfxDocument.Load([0xFF, 0xFE, .. Encoding.Unicode.GetBytes(EmptyEffect)]);
-            Document.Changed += () => HasUnsavedChanges = true;
-            HasUnsavedChanges = true;
+            _savedText = null;
         }
 
         /// <summary>The name an EFFECT tag or a reference uses for this file: its path under vfx\ without ".xml".</summary>
@@ -175,7 +173,7 @@ namespace Editors.VfxEditor
             if (saved == null)
                 return false;
             (File, Carried) = (saved, "");
-            HasUnsavedChanges = false;
+            _savedText = Document!.Text;
             return true;
         }
 

@@ -31,7 +31,7 @@ namespace Test.AnimationMeta
         ];
 
         // The converter's two halves without Validate, which looks every file up and opens a dialog on any finding.
-        sealed class TextPath() : AnimationBinWh3FileToXmlConverter(null!, null!, null!)
+        sealed class TextPath() : AnimationBinWh3FileToXmlConverter(null!, null!, null!, new())
         {
             public byte[] FromText(string text) => ConvertXmlToBinary((XmlFormat)new XmlSerializer(typeof(XmlFormat)).Deserialize(new StringReader(text))!, "");
         }

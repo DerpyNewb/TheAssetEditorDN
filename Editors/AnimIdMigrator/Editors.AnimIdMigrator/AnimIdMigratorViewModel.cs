@@ -8,11 +8,11 @@ using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 
 namespace Editors.AnimIdMigrator
 {
-    public partial class AnimIdMigratorViewModel : ObservableObject, IEditorInterface
+    public partial class AnimIdMigratorViewModel : ObservableObject, IEditor
     {
         readonly IPackFileService _packFileService;
         readonly IFileSaveService _saveService;

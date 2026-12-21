@@ -8,7 +8,7 @@ using Microsoft.Xna.Framework;
 using Moq;
 using Shared.ByteParsing;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.GameFormats.Animation;
 using Shared.GameFormats.RigidModel;
 using Shared.GameFormats.RigidModel.Vertex;

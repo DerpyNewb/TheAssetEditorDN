@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Xna.Framework;
 using Shared.Core.Games;
 using Shared.Core.Misc;
+using Shared.Core.PackFiles.Models;
 using Game = Shared.Core.Games.Game;
 
 namespace Shared.Core.Settings
@@ -44,7 +45,7 @@ namespace Shared.Core.Settings
         // Log files older than this are deleted at startup. 0 keeps them all
         public int KeepLogsForDays { get; set; } = 30;
         public List<GamePathPair> GameDirectories { get; set; } = [];
-        // The game specified determines pack file read and write and how tools handle some files.
+        // The game specified determines pack file read and write and how editors handle some files.
         public Game CurrentGame { get; set; } = Game.Warhammer3;
         public bool LoadCaPacksByDefault { get; set; } = true;
         public bool ShowCAWemFiles { get; set; } = false;
@@ -80,12 +81,8 @@ namespace Shared.Core.Settings
         /// <summary>The hotkeys changed in the settings window, by id, as text such as "Ctrl+Z"; empty is no hotkey. One left out keeps
         /// its default.</summary>
         public Dictionary<string, string> Hotkeys { get; set; } = [];
-        // Upstream's switch for opening a .pack to edit in place. The fork always does, so nothing here turns it off.
-        public bool EnableDirectPackEditing { get; set; } = true;
-
-        // Upstream's <name>.pack1 beside the pack on the first save. Off: BackupBeforeSave copies to the backup folder
-        // instead, which keeps backups out of the data and Workshop folders.
-        public bool BackupPacksOnFirstSave { get; set; } = false;
+        // Upstream's switch for opening and making .pack files to edit. The fork always does, so nothing here turns it off.
+        public bool EnablePackEditing { get; set; } = true;
 
         // Each plugin's own settings, keyed by plugin id (IPluginRegistrar.AddSettings). Sections of plugins that
         // aren't loaded are kept as they are.
@@ -245,12 +242,21 @@ namespace Shared.Core.Settings
             if (recentPackFiles.Any() && recentPackFiles.Last() == newEntry)
                 return;
 
-            var existing = recentPackFiles.FirstOrDefault(x => x.Path == path);
-            if (existing != null)
+            foreach (var existing in recentPackFiles.Where(x => x.Path == path || IsEarlierEntryOfProject(x, newEntry)).ToList())
                 recentPackFiles.Remove(existing);
 
             recentPackFiles.Add(newEntry);
             TrimRecentPackFiles();
+        }
+
+        // Projects used to be listed by their folder, and a project file can have been renamed
+        private static bool IsEarlierEntryOfProject(RecentPackFileInfo entry, RecentPackFileInfo project)
+        {
+            if (entry.ContainerType != PackFileContainerType.SystemFolder || project.ContainerType != PackFileContainerType.SystemFolder)
+                return false;
+
+            var folder = Path.GetDirectoryName(project.Path);
+            return entry.Path == folder || (Path.GetDirectoryName(entry.Path) == folder && Path.Exists(entry.Path) == false);
         }
 
         // What Reset to defaults keeps: the language, the plugins' settings and on/off state, and what isn't on the
@@ -268,8 +274,7 @@ namespace Shared.Core.Settings
             nameof(ApplicationSettings.KitbashSaveChoices),
             nameof(ApplicationSettings.CustomMetaPrefix),
             nameof(ApplicationSettings.BlenderPath),
-            nameof(ApplicationSettings.EnableDirectPackEditing),
-            nameof(ApplicationSettings.BackupPacksOnFirstSave),
+            nameof(ApplicationSettings.EnablePackEditing),
         ];
 
         /// <summary>Settings > Reset to defaults: every other setting, the game folders included, goes back to its
@@ -387,11 +392,17 @@ namespace Shared.Core.Settings
         void ValidateRecentPackFilePaths()
         {
             var recentPackFiles = CurrentSettings.RecentPackFiles;
-            var invalidPacks = recentPackFiles.Where(x => !File.Exists(x.Path) && !Directory.Exists(x.Path)).ToList();
+            var invalidPacks = recentPackFiles.Where(x => Path.Exists(x.Path) == false && IsInProjectFolder(x) == false).ToList();
 
             foreach (var invalid in invalidPacks)
                 recentPackFiles.Remove(invalid);
         }
+
+        // Its project file may only have been renamed, which opening it finds out
+        static bool IsInProjectFolder(RecentPackFileInfo entry) =>
+            entry.ContainerType == PackFileContainerType.SystemFolder
+            && AssetEditorProjectFile.HasProjectFileName(Path.GetFileName(entry.Path))
+            && Directory.Exists(Path.GetDirectoryName(entry.Path));
 
 
         static void ValidateSettings(ApplicationSettings settings)

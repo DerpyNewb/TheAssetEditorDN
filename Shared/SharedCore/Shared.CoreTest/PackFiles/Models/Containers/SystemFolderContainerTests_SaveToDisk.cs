@@ -1,14 +1,11 @@
 ﻿using Moq;
-using Shared.Core.Events;
 using Shared.Core.Games;
-using Shared.Core.PackFiles.Events;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.Containers;
 using Shared.Core.PackFiles.Models.FileSources;
 using Shared.Core.PackFiles.Serialization;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.Settings;
 using Shared.TestUtility;
 
 namespace Shared.CoreTest.PackFiles.Models.Containers
@@ -51,8 +48,6 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
                 .Returns([fileA, fileB]);
             _fileSystemAccess.Setup(x => x.FileExists(It.IsAny<string>()))
                 .Returns((string p) => File.Exists(p));
-            _fileSystemAccess.Setup(x => x.FileDelete(It.IsAny<string>()))
-                .Callback((string p) => File.Delete(p));
             _fileSystemAccess.Setup(x => x.FileMove(It.IsAny<string>(), It.IsAny<string>()))
                 .Callback((string s, string d) => File.Move(s, d, overwrite: true));
 
@@ -77,9 +72,9 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         {
             var outputPath = Path.Combine(_outputDir, "output.pack");
             var gameInfo = GameInformationDatabase.GetGameById(game);
-            using var container = new SystemFolderContainer(_tempDir, game, _fileSystemAccess.Object);
+            using var container = new SystemFolderContainer(AssetEditorProjectFileService.GetDefaultPath(_tempDir), game, _fileSystemAccess.Object);
 
-            container.SaveToDisk(outputPath, false, gameInfo);
+            container.SaveToDisk(outputPath, gameInfo);
 
             Assert.That(File.Exists(outputPath), Is.True);
 
@@ -95,13 +90,107 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             AssertCorruptionDetectionFiles(loaded);
         }
 
+        // So one that has gone, or can't be read, doesn't stop the build
+        [Test]
+        public void SaveToDisk_DoesNotReadTheFilesExcludedFromThePack()
+        {
+            var outputPath = Path.Combine(_outputDir, "output.pack");
+            var projectFolder = Path.Combine(_tempDir, "folder");
+            using var project = new SystemFolderContainer(AssetEditorProjectFileService.GetDefaultPath(projectFolder), Game.Warhammer3, new FileSystemAccess());
+            project.ProjectFile.PackIgnoredPaths.Add("filea.txt");
+            File.Delete(Path.Combine(projectFolder, "fileA.txt"));
+
+            project.SaveToDisk(outputPath, GameInformationDatabase.GetGameById(Game.Warhammer3));
+
+            Assert.That(File.Exists(outputPath), Is.True);
+            Assert.That(project.ContainsFile("filea.txt"), Is.True);
+        }
+
+        // A large project would otherwise need as much memory as all its files together
+        [Test]
+        public void SaveToDisk_ReadsEachFileOnlyWhenItIsWritten()
+        {
+            var outputPath = Path.Combine(_outputDir, "output.pack");
+            var hadStartedWriting = new List<bool>();
+            foreach (var file in _container.GetAllFiles().Values)
+            {
+                var data = file.DataSource.ReadData();
+                var source = new Mock<IDataSource>();
+                source.Setup(x => x.ReadData()).Returns(() =>
+                {
+                    hadStartedWriting.Add(File.Exists(outputPath + "_temp"));
+                    return data;
+                });
+                file.DataSource = source.Object;
+            }
+
+            _container.SaveToDisk(outputPath, _gameInfo);
+
+            Assert.That(hadStartedWriting, Is.Not.Empty.And.All.True);
+        }
+
+        [Test]
+        public void SaveToDisk_KeepsTheProjectsFilesReadFromItsFolder()
+        {
+            var sources = _container.GetAllFiles().ToDictionary(x => x.Key, x => x.Value.DataSource);
+
+            _container.SaveToDisk(Path.Combine(_outputDir, "output.pack"), _gameInfo);
+
+            Assert.That(_container.GetAllFiles().ToDictionary(x => x.Key, x => x.Value.DataSource), Is.EqualTo(sources));
+            Assert.That(_container.GetChangedPaths(), Is.Empty);
+        }
+
+        [Test]
+        public void SaveToDisk_WithAFileThatHasGone_KeepsTheLastPack()
+        {
+            var outputPath = Path.Combine(_outputDir, "output.pack");
+            _container.SaveToDisk(outputPath, _gameInfo);
+            var lastPack = File.ReadAllBytes(outputPath);
+            File.Delete(Path.Combine(_tempDir, "folder", "fileA.txt"));
+
+            Assert.Throws<FileNotFoundException>(() => _container.SaveToDisk(outputPath, _gameInfo));
+
+            Assert.That(File.ReadAllBytes(outputPath), Is.EqualTo(lastPack));
+            Assert.That(File.Exists(outputPath + "_temp"), Is.False);
+        }
+
+        // New Project from Packfile keeps both, through the project being closed and opened again. Troy only has PFH6 mod packs.
+        [TestCase(Game.Warhammer3, PackFileCAType.MOVIE, PackFileVersion.PFH5)]
+        [TestCase(Game.Warhammer3, PackFileCAType.BOOT, PackFileVersion.PFH5)]
+        [TestCase(Game.Troy, PackFileCAType.MOVIE, PackFileVersion.PFH5)]
+        [TestCase(Game.Troy, PackFileCAType.MOD, PackFileVersion.PFH6)]
+        public void SaveToDisk_KeepsTheTypeAndDependenciesOfThePackItWasMadeFrom(Game game, PackFileCAType type, PackFileVersion expectedPackFileVersion)
+        {
+            var outputPath = Path.Combine(_outputDir, "output.pack");
+            var pack = PackFileContainer.CreatePackFile("original", game);
+            pack.Header.ByteMask = (int)type | PFHFlags.HAS_INDEX_WITH_TIMESTAMPS;
+            pack.Header.DependantFiles = ["first.pack", "second.pack"];
+            var projectFolder = Path.Combine(_tempDir, "folder");
+            using (var project = new SystemFolderContainer(AssetEditorProjectFileService.GetDefaultPath(projectFolder), game, new FileSystemAccess()))
+            {
+                project.ProjectFile.CopyTypeAndDependencies(pack);
+                project.SaveSettings();
+            }
+
+            using var reopened = new SystemFolderContainer(AssetEditorProjectFileService.GetDefaultPath(projectFolder), game, new FileSystemAccess());
+            reopened.SaveToDisk(outputPath, GameInformationDatabase.GetGameById(game));
+
+            using var fileStream = File.OpenRead(outputPath);
+            using var reader = new BinaryReader(fileStream);
+            var loaded = PackFileSerializerLoader.Load(outputPath, fileStream.Length, reader, new CaPackDuplicateFileResolver(), game);
+            Assert.That(loaded.Header.ByteMask, Is.EqualTo((int)type));
+            Assert.That(loaded.Header.Version, Is.EqualTo(expectedPackFileVersion));
+            Assert.That(loaded.Header.DependantFiles, Is.EqualTo(new[] { "first.pack", "second.pack" }));
+            Assert.That(loaded.FindFile("filea.txt")!.DataSource.ReadData(), Is.EqualTo("content A"u8.ToArray()));
+        }
+
         [Test]
         public void SaveToDisk_CorruptionDetectionDisabled_DoesNotAddDetectionFiles()
         {
             var outputPath = Path.Combine(_outputDir, "output.pack");
             _container.PackFileSettings.EnablePackFileCorruptionDetection = false;
 
-            _container.SaveToDisk(outputPath, false, _gameInfo);
+            _container.SaveToDisk(outputPath, _gameInfo);
 
             using var fileStream = File.OpenRead(outputPath);
             using var reader = new BinaryReader(fileStream);
@@ -124,7 +213,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
                 _container.AddOrUpdateFile(detectionFile.Path, PackFile.CreateFromASCII(Path.GetFileName(detectionFile.Path), "bad existing content"));
             }
 
-            _container.SaveToDisk(outputPath, false, _gameInfo);
+            _container.SaveToDisk(outputPath, _gameInfo);
 
             using var fileStream = File.OpenRead(outputPath);
             using var reader = new BinaryReader(fileStream);
@@ -138,31 +227,12 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         {
             var outputPath = Path.Combine(_outputDir, "output.pack");
 
-            _container.SaveToDisk(outputPath, false, _gameInfo);
+            _container.SaveToDisk(outputPath, _gameInfo);
 
             // Container should still work normally
             Assert.That(_container.GetFileCount(), Is.EqualTo(2));
             Assert.That(_container.FindFile(@"folder\fileA.txt"), Is.Not.Null);
             Assert.That(_container.SystemFilePath, Is.EqualTo(_tempDir));
-        }
-
-        [Test]
-        public void SaveToDisk_CreateBackup_BackupCreated()
-        {
-            var outputPath = Path.Combine(_outputDir, "output.pack");
-
-            // First save - creates the file
-            _container.SaveToDisk(outputPath, false, _gameInfo);
-            Assert.That(File.Exists(outputPath), Is.True);
-
-            // Second save with backup
-            _container.SaveToDisk(outputPath, true, _gameInfo);
-
-            // Backup folder should exist with a file
-            var backupFolder = Path.Combine(_outputDir, "Backup");
-            Assert.That(Directory.Exists(backupFolder), Is.True);
-            var backupFiles = Directory.GetFiles(backupFolder, "output*");
-            Assert.That(backupFiles.Length, Is.GreaterThan(0));
         }
 
         [Test]
@@ -173,7 +243,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             // Create and lock the file
             using var lockStream = new FileStream(outputPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
 
-            Assert.Throws<IOException>(() => _container.SaveToDisk(outputPath, false, _gameInfo));
+            Assert.Throws<IOException>(() => _container.SaveToDisk(outputPath, _gameInfo));
         }
 
         [Test]
@@ -181,7 +251,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         {
             var outputPath = Path.Combine(_outputDir, "missing", "output.pack");
 
-            var ex = Assert.Throws<IOException>(() => _container.SaveToDisk(outputPath, false, _gameInfo));
+            var ex = Assert.Throws<IOException>(() => _container.SaveToDisk(outputPath, _gameInfo));
 
             Assert.That(ex!.Message, Does.Contain("Packfile output folder does not exist"));
         }
@@ -191,7 +261,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         {
             var outputPath = Path.Combine(_outputDir, "output.pack");
 
-            _container.SaveToDisk(outputPath, false, _gameInfo);
+            _container.SaveToDisk(outputPath, _gameInfo);
 
             using var fileStream = File.OpenRead(outputPath);
             using var reader = new BinaryReader(fileStream);
@@ -235,7 +305,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             {
                 var initialCount = container.GetFileCount();
 
-                container.SaveToDisk(outputPath, false, _gameInfo);
+                container.SaveToDisk(outputPath, _gameInfo);
                 container.ProcessPendingEvents(null);
 
                 Assert.That(container.ContainsFile("selfsave.pack"), Is.False,
@@ -257,7 +327,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         {
             var outputPath = Path.Combine(_outputDir, "versioned.pack");
 
-            _container.SaveToDisk(outputPath, false, _gameInfo);
+            _container.SaveToDisk(outputPath, _gameInfo);
 
             using var fileStream = File.OpenRead(outputPath);
             using var reader = new BinaryReader(fileStream);

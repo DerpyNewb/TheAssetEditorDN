@@ -30,8 +30,7 @@
             <CheckBox  Grid.Row="0" Grid.Column="0" IsChecked="{Binding ShowSkeleton, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
             <Label     Grid.Row="0" Grid.Column="1" Content="{loc:Loc SkeletonEditor.Labels.Skeleton}"/>
             <Label     Grid.Row="0" Grid.Column="2" Content=":"/>
-            <TextBox   Grid.Row="0" Grid.Column="3" Text="{Binding SkeletonName, UpdateSourceTrigger=LostFocus, Mode=TwoWay}" VerticalContentAlignment="Center" Margin="2" ToolTip="{loc:Loc SkeletonEditor.Tooltips.SkeletonPath}"/>
-            <Button    Grid.Row="0" Grid.Column="4" Content="{loc:Loc SkeletonEditor.Buttons.Load}" Click="{s:MethodBinding LoadSkeletonAction}" Margin="1"/>
+            <TextBox   Grid.Row="0" Grid.Column="3" Grid.ColumnSpan="2" Text="{Binding SkeletonName, UpdateSourceTrigger=LostFocus, Mode=TwoWay}" VerticalContentAlignment="Center" Margin="2" ToolTip="{loc:Loc SkeletonEditor.Tooltips.SkeletonPath}"/>
 
             <CheckBox  Grid.Row="1" Grid.Column="0" IsChecked="{Binding ShowRefMesh, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center"/>
             <Label     Grid.Row="1" Grid.Column="1" Content="{loc:Loc SkeletonEditor.Labels.RefMesh}"/>
@@ -66,18 +65,12 @@
 
         <Grid DockPanel.Dock="Top" Margin="5,0,5,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="0.33*"/>
-                <ColumnDefinition Width="0.33*"/>
-                <ColumnDefinition Width="0.33*"/>
-                <ColumnDefinition Width="0.33*"/>
-                <ColumnDefinition Width="0.33*"/>
+                <ColumnDefinition/>
+                <ColumnDefinition/>
             </Grid.ColumnDefinitions>
 
             <Button Grid.Column="0" Content="{loc:Loc SkeletonEditor.Buttons.New}"  Click="{s:MethodBinding CreateBoneAction}" Margin="0,0,2,0"/>
-            <Button Grid.Column="1" Content="{loc:Loc SkeletonEditor.Buttons.Duplicate}"  Click="{s:MethodBinding DuplicateBoneAction}"  Margin="2,0,2,0"/>
-            <Button Grid.Column="2" Content="{loc:Loc SkeletonEditor.Buttons.Delete}"  Click="{s:MethodBinding DeleteBoneAction}" Margin="2,0,0,0"/>
-            <Button Grid.Column="3" Content="{loc:Loc SkeletonEditor.Buttons.Copy}"  Click="{s:MethodBinding CopyBoneAction}" Margin="2,0,0,0"/>
-            <Button Grid.Column="4" Content="{loc:Loc SkeletonEditor.Buttons.Paste}"  Click="{s:MethodBinding PasteBoneAction}" Margin="2,0,0,0"/>
+            <Button Grid.Column="1" Content="{loc:Loc SkeletonEditor.Buttons.Duplicate}"  Click="{s:MethodBinding DuplicateBoneAction}"  Margin="2,0,0,0"/>
         </Grid>
 
         <GroupBox DockPanel.Dock="Top" Margin="5" Header="{loc:Loc SkeletonEditor.SettingsGroupHeader}">
@@ -178,14 +171,5 @@
            
             </Grid>
         </GroupBox>
-
-        <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="5,5,5,0">
-            <Button Content="{loc:Loc SkeletonEditor.Buttons.Undo}" ToolTip="Ctrl+Z" Click="{s:MethodBinding UndoAction}" Margin="0,0,2,0"/>
-            <Button Content="{loc:Loc SkeletonEditor.Buttons.Redo}" ToolTip="Ctrl+Y" Click="{s:MethodBinding RedoAction}" Margin="2,0,0,0"/>
-        </UniformGrid>
-        <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="5">
-            <Button Content="{loc:Loc SkeletonEditor.Buttons.Save}" Click="{s:MethodBinding SaveSkeletonAction}" Margin="0,0,2,0"/>
-            <Button Content="{loc:Loc SkeletonEditor.Buttons.SaveAs}" Click="{s:MethodBinding SaveSkeletonAsAction}" Margin="2,0,0,0"/>
-        </UniformGrid>
     </DockPanel>
 </UserControl>

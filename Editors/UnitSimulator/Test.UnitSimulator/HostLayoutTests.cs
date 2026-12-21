@@ -29,7 +29,7 @@ namespace Test.UnitSimulator
         {
             var runner = new AssetEditorTestRunner([new Editor.VisualSkeletonEditor.SkeletonEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
-            return (Editors.Shared.Core.Common.BaseControl.EditorHostBase)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.VisualSkeletonEditor);
+            return (Editors.Shared.Core.Common.BaseControl.EditorHostBase)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.Editors.EditorEnums.VisualSkeletonEditor);
         }
 
         internal static IEnumerable<DependencyObject> Visuals(DependencyObject root) =>
@@ -291,7 +291,7 @@ namespace Test.UnitSimulator
             var folder = TempFolder();
             var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin(), new Editors.RiderAnimationEditor.RiderAnimationEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
-            var mount = (Shared.Core.ToolCreation.IEditorInterface)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.MountTool_Editor);
+            var mount = (Shared.Core.Editors.IEditor)runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.Editors.EditorEnums.MountTool_Editor);
             using (var shown = Show(mount, new EditorHostView { Layouts = new(folder) }))
             {
                 Assert.That(shown.Dock.Layout.Descendents().OfType<LayoutAnchorable>().Count(), Is.EqualTo(3));
@@ -365,7 +365,7 @@ namespace Test.UnitSimulator
         {
             var runner = new AssetEditorTestRunner([new Editor.VisualSkeletonEditor.SkeletonEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
-            var skeleton = runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.VisualSkeletonEditor);
+            var skeleton = runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.Editors.EditorEnums.VisualSkeletonEditor);
             using var shown = Show(skeleton);
             Assert.That(PaneIds(shown), Is.EquivalentTo(new[] { "SceneContent", "EditorPanel", "AnimationPlayer" }));
         }
@@ -377,9 +377,9 @@ namespace Test.UnitSimulator
             var folder = TempFolder();
             var runner = new AssetEditorTestRunner([new UnitSimulatorPlugin(), new Editors.RiderAnimationEditor.RiderAnimationEditorPlugin()], forceValidateServiceScopes: false);
             runner.CreateCaContainer();
-            var mount = runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.ToolCreation.EditorEnums.MountTool_Editor);
+            var mount = runner.CommandFactory.Create<Shared.Core.Commands.OpenEditorCommand>().Execute(Shared.Core.Editors.EditorEnums.MountTool_Editor);
             using (var old = Show(mount))
-                new Editors.Shared.Core.Common.BaseControl.DockLayoutStore(folder).Save(old.Dock, Shared.Core.ToolCreation.EditorEnums.UnitSimulator_Editor);
+                new Editors.Shared.Core.Common.BaseControl.DockLayoutStore(folder).Save(old.Dock, Shared.Core.Editors.EditorEnums.UnitSimulator_Editor);
             Assert.That(File.ReadAllText(Path.Combine(folder, "UnitSimulator_Editor.xml")), Does.Contain("\"EditorPanel\""));
 
             using var shown = Show(Open(), new EditorHostView { Layouts = new(folder) });

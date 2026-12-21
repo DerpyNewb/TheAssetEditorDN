@@ -30,11 +30,16 @@ namespace Editors.AnimatioReTarget.Editor.Saving
         private readonly LocalizationManager _loc;
         private readonly IAbstractFormFactory<SaveWindow> _settingsWindowFactory;
         [ObservableProperty] SaveSettings _settings;
+        [ObservableProperty] bool _hasUnsavedChanges;
 
         SceneObject _generated;
         SceneObject _source;
         SceneObject _target;
         AnimationGenerationSettings _generationSettings;
+
+        // What the generated animation was made from; the source can have something else loaded by the time it is saved
+        string _generatedFromAnimation = "";
+        string _generatedFromSkeleton = "";
 
         public SaveManager(BoneManager boneManager,
             ISkeletonAnimationLookUpHelper skeletonAnimationLookUpHelper,
@@ -60,15 +65,19 @@ namespace Editors.AnimatioReTarget.Editor.Saving
             };
         }
 
-        void RefreshOutputPath() => Settings.OutputPath = OutputPath(_source?.AnimationName.Value) ?? "";
+        void RefreshOutputPath() => Settings.OutputPath = GeneratedOutputPath() ?? OutputPath(_source?.AnimationName.Value) ?? "";
+
+        string? GeneratedOutputPath() => OutputPath(_generatedFromAnimation, _generatedFromSkeleton);
 
         /// <summary>A source animation's path with the target skeleton's folder and the prefix, or null before both models are set.</summary>
-        public string? OutputPath(string? sourceAnimationPath)
+        public string? OutputPath(string? sourceAnimationPath) => OutputPath(sourceAnimationPath, _source?.Skeleton?.SkeletonName);
+
+        string? OutputPath(string? sourceAnimationPath, string? sourceSkeletonName)
         {
-            if (string.IsNullOrEmpty(sourceAnimationPath) || _source?.Skeleton == null || _target?.Skeleton == null)
+            if (string.IsNullOrEmpty(sourceAnimationPath) || string.IsNullOrEmpty(sourceSkeletonName) || _target?.Skeleton == null)
                 return null;
 
-            var newPath = sourceAnimationPath.Replace(_source.Skeleton.SkeletonName, _target.Skeleton.SkeletonName);
+            var newPath = sourceAnimationPath.Replace(sourceSkeletonName, _target.Skeleton.SkeletonName);
             var currentFileName = Path.GetFileName(newPath);
             newPath = Path.Combine(Path.GetDirectoryName(newPath) ?? "", Settings.SavePrefix + currentFileName);
             return SaveUtility.EnsureEnding(newPath, ".anim");
@@ -82,18 +91,37 @@ namespace Editors.AnimatioReTarget.Editor.Saving
             _generationSettings = generationSettings;
         }
 
-        public void SaveAnimation(bool prompOnConflict = true)
+        /// <summary>Call when a new animation has been generated from the source.</summary>
+        public void OnAnimationGenerated()
         {
-            var outputPath = OutputPath(_source?.AnimationName.Value);
+            _generatedFromAnimation = _source.AnimationName.Value;
+            _generatedFromSkeleton = _source.Skeleton.SkeletonName;
+            HasUnsavedChanges = true;
+        }
+
+        /// <summary>True when it saved, false when there was nothing to save, nowhere to save it, or the user cancelled.</summary>
+        public bool SaveAnimation(bool prompOnConflict = true)
+        {
+            var outputPath = GeneratedOutputPath();
             if (_generated?.AnimationClip == null || outputPath == null)
             {
                 _standardDialogs.ShowDialogBox("Generated skeleton not set, or animation not created");
-                return;
+                return false;
             }
 
-            var sourceFile = Settings.AnimationFormat == 8 ? _pfs.FindFile(_source!.AnimationName.Value) : null;
+            if (_pfs.GetEditablePack() == null)
+            {
+                _standardDialogs.ShowDialogBox(_loc.Get("AnimationReTarget.Batch.Error.EditablePackRequired"));
+                return false;
+            }
+
+            var sourceFile = Settings.AnimationFormat == 8 ? _pfs.FindFile(_generatedFromAnimation) : null;
             var sourceHeader = sourceFile == null ? null : AnimationFile.Create(sourceFile).Header;   // the header alone can run past what GetAnimationHeader peeks
-            _saveService.Save(outputPath, ToBytes(_generated.AnimationClip, _generated.Skeleton, sourceHeader), prompOnConflict);
+            if (_saveService.Save(outputPath, ToBytes(_generated.AnimationClip, _generated.Skeleton, sourceHeader), prompOnConflict) == null)
+                return false;
+
+            HasUnsavedChanges = false;
+            return true;
         }
 
         // The single save and the batch both write through here, so they write the same bytes for the same clip
@@ -220,13 +248,17 @@ namespace Editors.AnimatioReTarget.Editor.Saving
             return ModelFactory.Create().Save(file);
         }
 
-        [RelayCommand] void ShowSaveSettings()
+        /// <summary>The window that saves the generated animation and retargets batches. True when the generated animation was saved.</summary>
+        public bool ShowSaveSettings()
         {
             RefreshOutputPath();
             var window = _settingsWindowFactory.Create();
             window.Initialize(this);
-            window.ShowDialog();
+            return window.ShowDialog() == true;
         }
+
+        // Batches are started in the same window, and need no generated animation
+        [RelayCommand] void BatchRetarget() => ShowSaveSettings();
 
         // Batch retarget, written to the editable pack
 

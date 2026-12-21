@@ -27,10 +27,9 @@ namespace Test.E2EVerification
         const string GoodMeta = "animations/derpy/good.anm.meta";
         const string GoodSound = "animations/derpy/good.snd.meta";
 
-        sealed class Capture(ISkeletonAnimationLookUpHelper skeletons, MetaDataFileParser metas, PackFile animPack) : AnimationBinWh3FileToXmlConverter(skeletons, metas, animPack)
+        sealed class Capture(ISkeletonAnimationLookUpHelper skeletons, MetaDataFileParser metas, PackFile animPack, ErrorList problems) : AnimationBinWh3FileToXmlConverter(skeletons, metas, animPack, problems)
         {
-            public List<ErrorListDataItem> Shown { get; } = [];
-            protected override void ShowFindings(ErrorList errors) => Shown.AddRange(errors.Errors);
+            public List<ErrorListDataItem> Shown => problems.Errors;
         }
 
         sealed record Setup(AssetEditorTestRunner Runner, PackFile AnimPack)
@@ -38,7 +37,7 @@ namespace Test.E2EVerification
             public IPackFileService Pfs => Runner.PackFileService;
             public ISkeletonAnimationLookUpHelper Skeletons => Runner.ServiceProvider.GetRequiredService<ISkeletonAnimationLookUpHelper>();
             public MetaDataFileParser Metas => Runner.ServiceProvider.GetRequiredService<MetaDataFileParser>();
-            public Capture Converter() => new(Skeletons, Metas, AnimPack);
+            public Capture Converter() => new(Skeletons, Metas, AnimPack, new ErrorList());
             public BinTableChecks Checks() => new(Pfs, Skeletons, Metas, AnimPack);
         }
 

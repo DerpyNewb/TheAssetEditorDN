@@ -19,7 +19,7 @@ namespace Shared.Core.PackFiles.Utility
 {
     public interface ISystemFolderContainerFactory
     {
-        IPackFileContainer Create(string folderPath);
+        IPackFileContainer Create(string projectFilePath);
     }
 
     public class SystemFolderContainerFactory : ISystemFolderContainerFactory
@@ -39,7 +39,7 @@ namespace Shared.Core.PackFiles.Utility
             _localizationManager = localizationManager;
         }
 
-        public IPackFileContainer Create(string folderPath)
+        public IPackFileContainer Create(string projectFilePath)
         {
             var uiThread = Application.Current is { } app ? new DispatcherSynchronizationContext(app.Dispatcher) : null;
             var game = _settingsService.GameInformation.Game;
@@ -47,7 +47,7 @@ namespace Shared.Core.PackFiles.Utility
             SystemFolderContainer container;
             try
             {
-                container = new SystemFolderContainer(folderPath, game, _fileSystemAccess, watcher, uiThread);
+                container = new SystemFolderContainer(projectFilePath, game, _fileSystemAccess, watcher, uiThread);
             }
             catch
             {
@@ -111,7 +111,7 @@ namespace Shared.Core.PackFiles.Utility
             }
 
             using var busy = BusyWork.Doing($"Opening the folder {Path.GetFileName(packFileSystemPath.TrimEnd('\\', '/'))}");
-            return _systemFolderContainerFactory.Create(packFileSystemPath);
+            return _systemFolderContainerFactory.Create(AssetEditorProjectFileService.GetDefaultPath(packFileSystemPath));
         }
 
         public IPackFileContainer CreateFromPackFile(PackFileContainerType type, string packFilePath, bool loadAsReadOnly)

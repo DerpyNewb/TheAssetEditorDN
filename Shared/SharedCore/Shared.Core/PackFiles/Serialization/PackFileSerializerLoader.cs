@@ -103,7 +103,9 @@ namespace Shared.Core.PackFiles.Serialization
                     if (isCompressed && entryVersion >= PackFileVersion.PFH6)
                         uncompressedSize = reader.ReadUInt32();
 
-                    var fullPackedFileName = IOFunctions.ReadZeroTerminatedAscii(reader, fileNameBuffer).ToLower();
+                    // Some of Warhammer's own language packs start paths with a backslash. The game ignores it, as these files replace
+                    // the same files without it in the other languages' packs.
+                    var fullPackedFileName = IOFunctions.ReadZeroTerminatedAscii(reader, fileNameBuffer).ToLower().TrimStart('\\');
                     if (reader.BaseStream.Position > output.Header.DataStart)
                         throw Damaged(packFileSystemPath, $"its file list does not fit in the space its header gives it (file {i + 1} of {output.Header.FileCount})");
 

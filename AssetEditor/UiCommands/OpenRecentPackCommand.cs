@@ -11,7 +11,7 @@ using Shared.Core.Settings;
 namespace AssetEditor.UiCommands
 {
     /// <summary>A pack or folder from File > Open Recent or the start panel's Recent list, opened as it was opened before.</summary>
-    public class OpenRecentPackCommand(IPackFileService packFileService, IPackFileContainerLoader packFileContainerLoader, IStandardDialogs standardDialogs, LocalizationManager localizationManager) : IAeCommand
+    public class OpenRecentPackCommand(IPackFileService packFileService, IPackFileContainerLoader packFileContainerLoader, IUiCommandFactory uiCommandFactory, IStandardDialogs standardDialogs, LocalizationManager localizationManager) : IAeCommand
     {
         RecentPackFileInfo? _recent;
 
@@ -20,17 +20,21 @@ namespace AssetEditor.UiCommands
         public void Execute()
         {
             var info = _recent!;
+            if (info.ContainerType == PackFileContainerType.SystemFolder)
+            {
+                uiCommandFactory.Create<OpenProjectCommand>().Open(info.Path);
+                return;
+            }
+
             // The loader skips a missing file, which would give an empty pack that saves over the old path
-            if (info.ContainerType != PackFileContainerType.SystemFolder && File.Exists(info.Path) == false)
+            if (File.Exists(info.Path) == false)
             {
                 standardDialogs.ShowDialogBox(string.Format(localizationManager.Get("OpenPackForEditingCommand.NotFound"), info.Path), localizationManager.Get("OpenPackForEditingCommand.Title"));
                 return;
             }
 
             using var busy = BusyWork.Doing($"Opening {Path.GetFileName(info.Path)}");
-            var container = info.ContainerType == PackFileContainerType.SystemFolder
-                ? packFileContainerLoader.CreateFromSystemFolder(info.Path)
-                : packFileContainerLoader.CreateFromPackFile(info.ContainerType, info.Path, info.IsReadOnly);
+            var container = packFileContainerLoader.CreateFromPackFile(info.ContainerType, info.Path, info.IsReadOnly);
 
             if (container == null)
             {

@@ -5,7 +5,7 @@ using AvalonDock.Layout;
 using AvalonDock.Serializer.Xml;
 using Serilog;
 using Shared.Core.Settings;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.CoreLog;
 
 namespace Editors.Shared.Core.Common.BaseControl

@@ -52,9 +52,9 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             var pack = Open();
             var before = Contents(pack);
 
-            pack.SaveToDisk(_path, false, Wh3);
+            pack.SaveToDisk(_path, Wh3);
             Assert.That(Contents(pack), Is.EqualTo(before));
-            pack.SaveToDisk(_path, false, Wh3);
+            pack.SaveToDisk(_path, Wh3);
             Assert.That(Contents(pack), Is.EqualTo(before));
             Assert.That(Contents(Open()), Is.EqualTo(before));
         }
@@ -68,7 +68,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             var bytes = File.ReadAllBytes(_path);
             pack.AddOrUpdateFile(@"zzzz\unreadable.bin", new PackFile("unreadable.bin", new UnreadableSource()));
 
-            Assert.Catch<IOException>(() => pack.SaveToDisk(_path, false, Wh3));
+            Assert.Catch<IOException>(() => pack.SaveToDisk(_path, Wh3));
 
             Assert.That(File.ReadAllBytes(_path), Is.EqualTo(bytes));
             Assert.That(File.Exists(_path + "_temp"), Is.False);
@@ -84,7 +84,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             var bytes = File.ReadAllBytes(_path);
 
             using (new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                Assert.Catch<Exception>(() => pack.SaveToDisk(_path, false, Wh3));
+                Assert.Catch<Exception>(() => pack.SaveToDisk(_path, Wh3));
 
             Assert.That(File.ReadAllBytes(_path), Is.EqualTo(bytes));
             Assert.That(File.Exists(_path + "_temp"), Is.False);
@@ -100,21 +100,8 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             File.WriteAllBytes(_path, bytes);
             File.SetLastWriteTimeUtc(_path, DateTime.UtcNow.AddHours(1));
 
-            Assert.That(() => pack.SaveToDisk(_path, false, Wh3), Throws.InstanceOf<PackFileChangedOnDiskException>());
+            Assert.That(() => pack.SaveToDisk(_path, Wh3), Throws.InstanceOf<PackFileChangedOnDiskException>());
             Assert.That(File.ReadAllBytes(_path), Is.EqualTo(bytes));
-        }
-
-        [Test]
-        public void AFileTheSaveLeavesOut_StillReadsAsItWas_AfterThePackIsReplaced()
-        {
-            var pack = Open();
-            var left = pack.FileList.Keys.Order().First();
-            var before = pack.FileList[left].DataSource.ReadData();
-            pack.PackFileSettings.IgnoredFilesWhenSerializing.Add(left);
-
-            pack.SaveToDisk(_path, false, Wh3);
-
-            Assert.That(pack.FileList[left].DataSource.ReadData(), Is.EqualTo(before));
         }
 
         sealed class UnreadableSource : IDataSource

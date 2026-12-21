@@ -14,7 +14,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Shared.Core.Commands;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.Services;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.Ui.Common;
 using Test.TestingUtility.Shared;
 using XnaVector3 = Microsoft.Xna.Framework.Vector3;

@@ -1,7 +1,7 @@
 using Editors.Shared.Core.Common.BaseControl;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Plugins;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 
 [assembly: AssetEditorPlugin(typeof(Editors.UnitSimulator.UnitSimulatorPlugin))]
 
@@ -23,7 +23,7 @@ namespace Editors.UnitSimulator
         {
             registrar
                 .AddEditor<UnitSimulatorViewModel, EditorHostView>(UnitSimulator, "Unit Simulator")
-                .AddToToolsMenu(ToolsMenuSection.Misc);
+                .AddToEditorsMenu(EditorsMenuSection.Misc);
         }
     }
 }

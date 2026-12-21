@@ -130,7 +130,7 @@ namespace Editors.KeyframeEditor
             var command = new ReplaceFramesCommand();
             command.Configure(clip, frames, edit, hint);
             _commandExecutor.ExecuteCommand(command);
-            IsDirty.Value = _commandExecutor.CanUndo();
+            UpdateHasUnsavedChanges();
             return command;
         }
 

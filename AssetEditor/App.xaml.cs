@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Security;
 using System.Windows;
 using System.Windows.Threading;
 using AssetEditor.Hosting;
@@ -63,6 +64,10 @@ namespace AssetEditor
         {
             ApplicationStateRecorder.Initialize();
             PackFileLog.IsLoggingEnabled = false;
+
+            var projectFilePath = ProjectFileAssociation.FindProjectFile(e.Args);
+            // Windows starts AssetEditor in the folder of the file that was double-clicked, which would keep that folder in use
+            Environment.CurrentDirectory = AppContext.BaseDirectory;
 
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             Current.DispatcherUnhandledException += new DispatcherUnhandledExceptionEventHandler(DispatcherUnhandledExceptionHandler);
@@ -127,7 +132,7 @@ namespace AssetEditor
             localizationManager.GetPossibleLanguages();
             localizationManager.LoadLanguage(settingsService.CurrentSettings.SelectedLangauge);
 
-            // Show the settings window if its the first time the tool is ran
+            // Show the settings window if it's the first time AE is run
             if (settingsService.CurrentSettings.IsFirstTimeStartingApplication)
                 HandleFirstTimeSettings(uiCommandFactory, settingsService);
 
@@ -152,12 +157,20 @@ namespace AssetEditor
 
             ShowPluginFailures();
 
+#if !DEBUG
+            // A development build would take project files over from the installed one
+            RegisterProjectFiles();
+#endif
             if (settingsService.CurrentSettings.CheckForUpdatesAtStartup)
                 _ = CheckVersion(uiCommandFactory, settingsService.CurrentSettings.SkippedUpdateVersion);
             _ = CheckForRevokedPlugins();
 
-            if (settingsService.CurrentSettings.ShowStartPanel)
+            if (settingsService.CurrentSettings.ShowStartPanel && projectFilePath == null)
                 Dispatcher.BeginInvoke(() => ShowStartPanel(settingsService, uiCommandFactory), DispatcherPriority.ApplicationIdle);
+
+            // Last, as a project that can't be opened throws, which would skip whatever came after
+            if (projectFilePath != null)
+                uiCommandFactory.Create<OpenProjectCommand>().Open(projectFilePath);
         }
 
         // Once the main window has drawn. The pick runs after the panel has closed, so its own dialog has the main window behind it.
@@ -166,6 +179,18 @@ namespace AssetEditor
             var panel = new StartPanelViewModel(settingsService, uiCommandFactory);
             new StartPanelWindow(panel) { Owner = MainWindow }.ShowDialog();
             panel.Closed();
+        }
+
+        private static void RegisterProjectFiles()
+        {
+            try
+            {
+                ProjectFileAssociation.Register();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
+            {
+                Logging.Create<App>().Here().Error(exception, "Registering the project file type with Windows failed");
+            }
         }
 
         private static void HandleFirstTimeSettings(IUiCommandFactory uiCommandFactory, ApplicationSettingsService settingsService)
@@ -330,9 +355,7 @@ namespace AssetEditor
             Logging.Create<App>().Here().Fatal(args.Exception.ToString());
 
             var exceptionService = _serviceProvider?.GetService<IStandardDialogs>();
-            if (exceptionService != null && args.Exception is GameMismatchException)
-                exceptionService.ShowDialogBox(args.Exception.Message, _serviceProvider!.GetRequiredService<LocalizationManager>().Get("Dialog.ErrorTitle"));
-            else if (exceptionService != null)
+            if (exceptionService != null)
                exceptionService.ShowExceptionWindow(args.Exception);   
             else
                 MessageBox.Show(args.Exception.ToString(), "Error");

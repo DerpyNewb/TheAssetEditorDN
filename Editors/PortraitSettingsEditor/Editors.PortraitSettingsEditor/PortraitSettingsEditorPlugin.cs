@@ -1,6 +1,6 @@
 using Editors.Shared.Core.Common.BaseControl;
 using Shared.Core.Plugins;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 
 [assembly: AssetEditorPlugin(typeof(Editors.PortraitSettingsEditor.PortraitSettingsEditorPlugin))]
 

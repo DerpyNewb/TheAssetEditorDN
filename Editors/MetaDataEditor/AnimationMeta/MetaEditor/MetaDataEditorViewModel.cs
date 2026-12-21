@@ -4,15 +4,15 @@ using CommunityToolkit.Mvvm.Input;
 using Editors.AnimationMeta.MetaEditor.Check;
 using Editors.AnimationMeta.MetaEditor.Commands;
 using Editors.AnimationMeta.MetaEditor.Examples;
+using Shared.Core.Editors;
 using Shared.Core.Events;
 using Shared.Core.PackFiles.Models;
-using Shared.Core.ToolCreation;
 using Shared.GameFormats.AnimationMeta.Parsing;
 using Shared.Ui.Common;
 
 namespace Editors.AnimationMeta.Presentation
 {
-    public partial class MetaDataEditorViewModel : ObservableObject, IEditorInterface, ISaveableEditor, IFileEditor
+    public partial class MetaDataEditorViewModel : ObservableObject, ISaveAsEditor, IFileEditor, IUndoRedoEditor, ICopyPasteEditor, IDeleteEditor
     {
         private readonly IUiCommandFactory _uiCommandFactory;
         private readonly MetaDataFileParser _metaDataFileParser;
@@ -85,7 +85,9 @@ namespace Editors.AnimationMeta.Presentation
             _eventHub.Publish(new SelecteMetaDataAttributeChangedEvent());
         }
 
-        public bool Save() => _uiCommandFactory.Create<SaveCommand>().Execute(this);
+        public bool Save() => _uiCommandFactory.Create<SaveCommand>().Save(this);
+        public bool CanSaveAs => CurrentFile != null;
+        public bool SaveAs() => _uiCommandFactory.Create<SaveCommand>().SaveAs(this);
         public void Close() => _eventHub.UnRegister(this);
 
         public void LoadFile(PackFile? file)
@@ -119,7 +121,7 @@ namespace Editors.AnimationMeta.Presentation
             _current = Snapshot();
             _edits.Break();
             NotifyUndoRedo();
-            SaveActionCommand.NotifyCanExecuteChanged();
+            NewActionCommand.NotifyCanExecuteChanged();
             CheckActionCommand.NotifyCanExecuteChanged();
             ExamplesActionCommand.NotifyCanExecuteChanged();
             PasteActionCommand.NotifyCanExecuteChanged();
@@ -189,11 +191,11 @@ namespace Editors.AnimationMeta.Presentation
             NotifyUndoRedo();
         }
 
-        bool CanUndo() => _undo.Count != 0;
-        bool CanRedo() => _redo.Count != 0;
+        public bool CanUndo => _undo.Count != 0;
+        public bool CanRedo => _redo.Count != 0;
 
         [RelayCommand(CanExecute = nameof(CanUndo))]
-        void Undo()
+        public void Undo()
         {
             if (_undo.Count == 0 || _current == null)
                 return;
@@ -202,7 +204,7 @@ namespace Editors.AnimationMeta.Presentation
         }
 
         [RelayCommand(CanExecute = nameof(CanRedo))]
-        void Redo()
+        public void Redo()
         {
             if (_redo.Count == 0 || _current == null)
                 return;
@@ -264,15 +266,20 @@ namespace Editors.AnimationMeta.Presentation
 
         [RelayCommand] void MoveUpAction() => _uiCommandFactory.Create<MoveEntryCommand>().ExecuteUp(this);
         [RelayCommand] void MoveDownAction() => _uiCommandFactory.Create<MoveEntryCommand>().ExecuteDown(this);
-        [RelayCommand] void DeleteAction() => _uiCommandFactory.Create<DeleteEntryCommand>(x => x.Configure(this)).Execute();
-        [RelayCommand] void NewAction() => _uiCommandFactory.Create<NewEntryCommand>(x => x.Configure(this)).Execute();
-        [RelayCommand(CanExecute = nameof(HasFile))] void PasteAction() => _uiCommandFactory.Create<CopyPastCommand>().ExecutePaste(this);
-        [RelayCommand] void CopyAction() => _uiCommandFactory.Create<CopyPastCommand>().ExecuteCopy(this);
+        [RelayCommand] void DeleteAction() => Delete();
+        [RelayCommand(CanExecute = nameof(HasFile))] void NewAction() => _uiCommandFactory.Create<NewEntryCommand>(x => x.Configure(this)).Execute();
+        [RelayCommand(CanExecute = nameof(HasFile))] void PasteAction() => Paste();
+        [RelayCommand] void CopyAction() => Copy();
         bool HasFile() => ParsedFile != null;
         [RelayCommand(CanExecute = nameof(HasFile))] void CheckAction() => _uiCommandFactory.Create<CheckMetaCommand>(x => x.Configure(this)).Execute();
         [RelayCommand(CanExecute = nameof(HasFile))] void ExamplesAction() => _uiCommandFactory.Create<OpenVanillaExamplesCommand>(x => x.Configure(this)).Execute();
-        [RelayCommand] void OpenAction() => _uiCommandFactory.Create<OpenMetaFileCommand>().Execute(this);
-        [RelayCommand(CanExecute = nameof(HasFile))] void SaveAction() =>_uiCommandFactory.Create<SaveCommand>().Execute(this);
+
+        public bool CanCopy => Tags.Any(x => x.IsSelected);
+        public bool CanPaste => _uiCommandFactory.Create<CopyPastCommand>().CanPaste(this);
+        public bool CanDelete => Tags.Any(x => x.IsSelected);
+        public void Copy() => _uiCommandFactory.Create<CopyPastCommand>().ExecuteCopy(this);
+        public void Paste() => _uiCommandFactory.Create<CopyPastCommand>().ExecutePaste(this);
+        public void Delete() => _uiCommandFactory.Create<DeleteEntryCommand>(x => x.Configure(this)).Execute();
     }
 }
 

@@ -8,7 +8,7 @@ using Editors.AnimationMeta.Presentation;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.Ui.Common.MenuSystem;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
@@ -52,15 +52,15 @@ namespace Test.E2EVerification
         public void CtrlS_DoesNothing_WithoutAnEditorThatSaves()
         {
             var main = new AppTestRunner(forceValidateServiceScopes: false).ServiceProvider.GetRequiredService<MainViewModel>();
-            var viewer = new Mock<IEditorInterface>().Object;
+            var viewer = new Mock<IEditor>().Object;
             var manager = new Mock<IEditorManager>();
             manager.Setup(x => x.GetAllEditors()).Returns([viewer]);
             main.EditorManager = manager.Object;
             var committed = 0;
 
-            manager.Setup(x => x.GetCurrentEditor()).Returns(0);
+            manager.Setup(x => x.GetCurrentEditor()).Returns(viewer);
             Assert.That(main.OnKeyPressed(Key.S, ModifierKeys.Control, () => committed++), Is.False, "a viewer");
-            manager.Setup(x => x.GetCurrentEditor()).Returns(-1);
+            manager.Setup(x => x.GetCurrentEditor()).Returns((IEditor?)null);
             Assert.That(main.OnKeyPressed(Key.S, ModifierKeys.Control, () => committed++), Is.False, "no tab");
             Assert.That(committed, Is.Zero);
         }

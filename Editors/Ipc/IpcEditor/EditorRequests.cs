@@ -12,7 +12,7 @@ using Microsoft.Xna.Framework;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
 using Shared.Core.PackFiles;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands;
 
 namespace Editors.Ipc
@@ -46,7 +46,7 @@ namespace Editors.Ipc
             if (action == "editors")
             {
                 var current = _editorManager.GetCurrentEditor();
-                return Data(editors.Select((e, i) => new EditorInfo(i, e.DisplayName, e.GetType().Name, i == current)).ToList());
+                return Data(editors.Select((e, i) => new EditorInfo(i, e.DisplayName, e.GetType().Name, e == current)).ToList());
             }
 
             if (action == "keyframe" && string.Equals(request.Name, "open", StringComparison.OrdinalIgnoreCase))
@@ -54,7 +54,7 @@ namespace Editors.Ipc
             if (action == "savepack")
                 return SavePack();
 
-            var index = request.Editor ?? _editorManager.GetCurrentEditor();
+            var index = request.Editor ?? (_editorManager.GetCurrentEditor() is { } selected ? editors.IndexOf(selected) : -1);
             if (index < 0 || index >= editors.Count)
                 return IpcResponse.Failure(editors.Count == 0 ? "No editor is open" : $"No editor {index}; {editors.Count} are open, 0 to {editors.Count - 1}");
             var editor = editors[index];
@@ -90,9 +90,9 @@ namespace Editors.Ipc
             }
         }
 
-        T Get<T>(IEditorInterface editor) where T : notnull => _scopes.GetRequiredService<T>(editor);
+        T Get<T>(IEditor editor) where T : notnull => _scopes.GetRequiredService<T>(editor);
 
-        List<SceneNodeInfo> Scene(IEditorInterface editor)
+        List<SceneNodeInfo> Scene(IEditor editor)
         {
             var selected = (Get<SelectionManager>(editor).GetState() as ObjectSelectionState)?.CurrentSelection() ?? [];
             var nodes = new List<SceneNodeInfo>();
@@ -111,7 +111,7 @@ namespace Editors.Ipc
         }
 
         // A node by its id, its path from Root, or its name when only one node has it.
-        (List<ISceneNode> Nodes, string? Error) Find(IEditorInterface editor, List<string>? keys)
+        (List<ISceneNode> Nodes, string? Error) Find(IEditor editor, List<string>? keys)
         {
             var all = new List<(ISceneNode Node, string Path)>();
             Collect(Get<SceneManager>(editor).RootNode, "");
@@ -140,7 +140,7 @@ namespace Editors.Ipc
             }
         }
 
-        IpcResponse Select(IEditorInterface editor, IpcRequest request)
+        IpcResponse Select(IEditor editor, IpcRequest request)
         {
             var (nodes, error) = Find(editor, request.Nodes);
             if (error != null)
@@ -159,7 +159,7 @@ namespace Editors.Ipc
             return Data(items.Select(x => x.Id).ToList());
         }
 
-        IpcResponse SetVisible(IEditorInterface editor, IpcRequest request)
+        IpcResponse SetVisible(IEditor editor, IpcRequest request)
         {
             if (request.Visible == null)
                 return IpcResponse.Failure("visible needs \"visible\": true or false");
@@ -190,7 +190,7 @@ namespace Editors.Ipc
         static string Describe(IEnumerable<ISceneNode> nodes) => string.Join(", ", nodes.Select(x => $"{x.Name} ({x.Id})"));
 
         // As the Kitbash transform box does it, one mode per undo step: scale, then rotate, then translate.
-        IpcResponse Transform(IEditorInterface editor, IpcRequest request)
+        IpcResponse Transform(IEditor editor, IpcRequest request)
         {
             if (request.Translate == null && request.Rotate == null && request.Scale == null)
                 return IpcResponse.Failure("transform needs translate, rotate or scale, each [x, y, z]");
@@ -246,7 +246,7 @@ namespace Editors.Ipc
             .OrderBy(t => t.Name).ToArray();
 
         // A Kitbash toolbar or menu command by its class name, run as its button runs it. No name lists them.
-        IpcResponse Command(IEditorInterface editor, string? name)
+        IpcResponse Command(IEditor editor, string? name)
         {
             if (editor is not KitbasherViewModel)
                 return IpcResponse.Failure("command works in the Kitbash editor only");
@@ -263,7 +263,7 @@ namespace Editors.Ipc
             return IpcResponse.Success();
         }
 
-        IpcResponse Camera(IEditorInterface editor, IpcRequest request)
+        IpcResponse Camera(IEditor editor, IpcRequest request)
         {
             if (request.LookAt is { Length: not 3 })
                 return IpcResponse.Failure("lookAt must be [x, y, z]");
@@ -289,9 +289,9 @@ namespace Editors.Ipc
 
         // The tab's own Save, as Ctrl+S runs it: into the editable pack in memory; savepack puts that on disk. A save that
         // asks first, as Kitbash's dialog does the first time, answers pending and the dialog is the user's.
-        static IpcResponse Save(IEditorInterface editor)
+        static IpcResponse Save(IEditor editor)
         {
-            if (editor is not ISaveableEditor saveable)
+            if (editor is not ISaveEditor saveable)
                 return IpcResponse.Failure($"{editor.DisplayName} ({editor.GetType().Name}) does not save");
             return saveable.Save() ? IpcResponse.Success() : IpcResponse.Failure($"{editor.DisplayName} did not save; its status bar or the log says why");
         }
@@ -309,15 +309,11 @@ namespace Editors.Ipc
 
         // A tab with unsaved changes would ask "Are you sure?" in a box the pipe cannot answer, so it stays open unless
         // discard says to drop them.
-        IpcResponse Close(IEditorInterface editor, bool discard)
+        IpcResponse Close(IEditor editor, bool discard)
         {
-            if (editor is ISaveableEditor { HasUnsavedChanges: true } saveable)
-            {
-                if (!discard)
-                    return IpcResponse.Failure($"{editor.DisplayName} has unsaved changes; save it, or close with \"discard\": true");
-                saveable.HasUnsavedChanges = false;
-            }
-            _editorManager.CloseTool(editor);
+            if (editor is ISaveEditor { HasUnsavedChanges: true } && !discard)
+                return IpcResponse.Failure($"{editor.DisplayName} has unsaved changes; save it, or close with \"discard\": true");
+            _editorManager.CloseEditorWithoutAsking(editor);
             return _editorManager.GetAllEditors().Contains(editor) ? IpcResponse.Failure($"{editor.DisplayName} did not close") : IpcResponse.Success();
         }
 

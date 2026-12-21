@@ -34,7 +34,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
 
         (PackFileService Pfs, SystemFolderContainer Project) Open()
         {
-            var project = new SystemFolderContainer(Path.Combine(_dir, "project"), Game.Warhammer3, new FileSystemAccess(), new Mock<IFileSystemWatcher>().Object);
+            var project = new SystemFolderContainer(AssetEditorProjectFileService.GetDefaultPath(Path.Combine(_dir, "project")), Game.Warhammer3, new FileSystemAccess(), new Mock<IFileSystemWatcher>().Object);
             var pfs = PackFileServiceTestHelper.Create(new Mock<IGlobalEventHub>().Object, enforceGameFilesMustBeLoaded: false, messageDialogs: new Mock<IMessageDialogs>().Object);
             pfs.AddContainer(project, true);
             return (pfs, project);
@@ -54,10 +54,10 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         public void ARebuild_ReplacesTheBuiltPack_AndLeavesNoTempFileBehind()
         {
             var (pfs, project) = Open();
-            pfs.SavePackContainer(project, _output, false);
+            pfs.SavePackContainer(project, _output);
             AddFile(pfs, project, "added.txt");
 
-            pfs.SavePackContainer(project, _output, false);
+            pfs.SavePackContainer(project, _output);
 
             Assert.That(FilesIn(_output), Does.Contain(@"data\added.txt"));
             Assert.That(File.Exists(_output + "_temp"), Is.False);
@@ -69,12 +69,12 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         public void ARebuildThatCannotReplaceTheBuiltPack_LeavesItAsItWas_AndNoTempFile()
         {
             var (pfs, project) = Open();
-            pfs.SavePackContainer(project, _output, false);
+            pfs.SavePackContainer(project, _output);
             var bytes = File.ReadAllBytes(_output);
             AddFile(pfs, project, "added.txt");
 
             using (new FileStream(_output, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                Assert.Catch<Exception>(() => pfs.SavePackContainer(project, _output, false));
+                Assert.Catch<Exception>(() => pfs.SavePackContainer(project, _output));
 
             Assert.That(File.ReadAllBytes(_output), Is.EqualTo(bytes));
             Assert.That(File.Exists(_output + "_temp"), Is.False);
@@ -85,7 +85,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         public void ABuildOverAPackOpenInTheEditor_IsRefusedByName_AndThatPackStillReadsItsFiles()
         {
             var (pfs, project) = Open();
-            pfs.SavePackContainer(project, _output, false);
+            pfs.SavePackContainer(project, _output);
             var bytes = File.ReadAllBytes(_output);
             PackFileContainer open;
             using (var stream = File.OpenRead(_output))
@@ -94,7 +94,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             pfs.AddContainer(open, false);
             AddFile(pfs, project, "added.txt");
 
-            Assert.That(() => pfs.SavePackContainer(project, Path.Combine(_dir, "out", ".", "BUILT.pack"), false),
+            Assert.That(() => pfs.SavePackContainer(project, Path.Combine(_dir, "out", ".", "BUILT.pack")),
                 Throws.InstanceOf<IOException>().With.Message.Contains("built"));
 
             Assert.That(File.ReadAllBytes(_output), Is.EqualTo(bytes));

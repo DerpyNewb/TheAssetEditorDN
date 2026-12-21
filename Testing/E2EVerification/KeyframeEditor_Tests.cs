@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework;
 using GameWorld.Core.Commands.Bone;
 using Editors.Shared.Core.Common;
 using Shared.Core.Commands;
-using Shared.Core.ToolCreation;
+using Shared.Core.Editors;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
 
@@ -60,7 +60,7 @@ namespace Test.E2EVerification
             Assert.That(clip, Is.Not.Null, "the idle animation did not load onto the rider");
             var frames = clip!.DynamicFrames.Count;
             Assert.That(editor.FramesDurationInSeconds, Is.EqualTo(clip.PlayTimeInSec.ToString()));
-            Assert.That(editor.IsDirty.Value, Is.False);
+            Assert.That(editor.HasUnsavedChanges, Is.False);
 
             editor.DuplicateFrame();
             Assert.That(editor.Rider.AnimationClip!.DynamicFrames.Count, Is.EqualTo(frames + 1));
@@ -153,7 +153,7 @@ namespace Test.E2EVerification
                 Assert.That((frame2.Position[bone], frame2.Rotation[bone]), Is.EqualTo((expected.BoneTransforms[bone].Translation, expected.BoneTransforms[bone].Rotation)), $"bone {bone}");
             Assert.That((Pose(0), Pose(6)), Is.EqualTo((loaded[0], loaded[6])), "A and B are left as they were");
             Assert.That(Enumerable.Range(1, 5).Count(x => Pose(x) != loaded[x]), Is.EqualTo(5), "every frame between was set");
-            Assert.That(editor.IsDirty.Value, Is.True);
+            Assert.That(editor.HasUnsavedChanges, Is.True);
 
             editor.UndoPose();
             Assert.That(Enumerable.Range(0, 7).Select(Pose), Is.EqualTo(loaded), "one undo puts all of them back");
@@ -179,14 +179,14 @@ namespace Test.E2EVerification
             var riderDuration = editor.FramesDurationInSeconds;
             editor.FramesDurationInSeconds = "3";
             editor.ApplyDuration();
-            Assert.That(editor.IsDirty.Value, Is.True);
+            Assert.That(editor.HasUnsavedChanges, Is.True);
 
             var mountClip = editor.Rider.AnimationClip!.Clone();
             mountClip.PlayTimeInSec = 9;
             sceneObjectEditor.SetAnimationClip(editor.Mount, mountClip, "mount");
 
             Assert.That(editor.FramesDurationInSeconds, Is.EqualTo("3"), $"was {riderDuration} before the edit");
-            Assert.That(editor.IsDirty.Value, Is.True, "loading a mount animation discarded the unsaved flag");
+            Assert.That(editor.HasUnsavedChanges, Is.True, "loading a mount animation discarded the unsaved flag");
         }
 
         // A one-frame clip saved as one dynamic frame and no static frame, a file CA never ships and the game crashes on

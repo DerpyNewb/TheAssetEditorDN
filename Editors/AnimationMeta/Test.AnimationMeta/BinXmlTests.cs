@@ -53,7 +53,7 @@ namespace Test.AnimationMeta
         {
             var table = Table();
             var before = table.ToByteArray();
-            var text = new AnimationBinWh3FileToXmlConverter(null!, null!, null!).GetText(before);
+            var text = new AnimationBinWh3FileToXmlConverter(null!, null!, null!, new()).GetText(before);
             table.AnimationTableEntries = BinXml.FromText(text)!;
             Assert.That(table.ToByteArray(), Is.EqualTo(before));
         }

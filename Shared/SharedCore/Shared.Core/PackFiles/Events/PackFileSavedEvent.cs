@@ -28,12 +28,17 @@ namespace Shared.Core.PackFiles.Events
     public enum FileRemovalReason { Deleted, Moved, RemovedOnDisk }
     // One file got a new name in the same folder. A FilesUpdated event for the file follows it.
     public record PackFileContainerFileRenamedEvent(IPackFileContainer Container, PackFile File, string OldPath, string NewPath) : PackFileContainerManipulationEvent;
+    // Only the file trees have an empty folder, so the container hasn't changed
+    public record PackFileContainerFolderAddedEvent(IPackFileContainer Container, string Folder);
     // RemovedFiles are the files that were in it
     public record PackFileContainerFolderRemovedEvent(IPackFileContainer Container, string Folder, List<PackFile> RemovedFiles) : PackFileContainerManipulationEvent;
     public record PackFileContainerFolderRenamedEvent(IPackFileContainer Container, string OldNodePath, string NewNodePath) : PackFileContainerManipulationEvent;
 
     // Another program changed these files of a folder project on disk. AE's own saves don't raise it.
     public record PackFileContainerFilesChangedOnDiskEvent(IPackFileContainer Container, List<PackFile> ChangedFiles) : PackFileContainerManipulationEvent;
+
+    // The container has a new name, given by its file on disk
+    public record PackFileContainerRenamedEvent(IPackFileContainer Container);
 
     // The pack was re-read after another program saved it. UnsavedFiles are the AE edits kept on top of the new version.
     public record PackFileContainerReloadedEvent(IPackFileContainer Container, List<PackFile> UnsavedFiles) : PackFileContainerManipulationEvent;

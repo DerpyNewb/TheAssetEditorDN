@@ -19,7 +19,7 @@ namespace Shared.Core.PackFiles.Models.Containers
     internal class CachedPackFileContainer : IPackFileContainerInternal, IDisposable
     {
         private static readonly ILogger _logger = Logging.CreateStatic(typeof(CachedPackFileContainer));
-        private const int CurrentSchemaVersion = 8;
+        private const int CurrentSchemaVersion = 9;
 
         private CacheDbContext _context;
         private readonly DbContextOptions<CacheDbContext> _dbOptions;
@@ -52,10 +52,8 @@ namespace Shared.Core.PackFiles.Models.Containers
         public PackFileContainerType ContainerType => PackFileContainerType.Database;
         public HashSet<string> SourcePackFilePaths { get; set; } = [];
 
-        public void SaveSettings()
-        {
-            PackFileSettings.Save();
-        }
+        // Only a project has any on disk
+        public void SaveSettings() { }
 
         /// <summary>
         /// Creates a file-backed CachedPackFileContainer.
@@ -65,7 +63,7 @@ namespace Shared.Core.PackFiles.Models.Containers
             Name = name;
             SystemFilePath = string.Empty;
             DbFilePath = dbFilePath;
-            PackFileSettings.SaveLocationPath = dbFilePath;
+            PackFileSettings.OutputPath = dbFilePath;
             StorageMode = CacheStorageMode.File;
             _dbOptions = new DbContextOptionsBuilder<CacheDbContext>()
                 .UseSqlite($"Data Source={dbFilePath};Pooling=False")
@@ -82,7 +80,7 @@ namespace Shared.Core.PackFiles.Models.Containers
             Name = name;
             SystemFilePath = string.Empty;
             DbFilePath = TryResolveFileDbPath(dbOptions);
-            PackFileSettings.SaveLocationPath = DbFilePath;
+            PackFileSettings.OutputPath = DbFilePath;
             StorageMode = DbFilePath == null ? CacheStorageMode.InMemory : CacheStorageMode.File;
             _dbOptions = dbOptions;
             _context = new CacheDbContext(dbOptions);

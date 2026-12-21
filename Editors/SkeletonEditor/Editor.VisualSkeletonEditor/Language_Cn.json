@@ -1,21 +1,14 @@
 {
-  "MenuBar.Tools.VisualSkeletonEditor": "骨架工具",
+  "MenuBar.Editors.VisualSkeletonEditor": "骨架工具",
+
   "SkeletonEditor.Title": "骨架编辑器:",
   "SkeletonEditor.Labels.Skeleton": "骨架",
   "SkeletonEditor.Labels.RefMesh": "参考网格",
   "SkeletonEditor.Buttons.Load": "加载",
-  "SkeletonEditor.Buttons.New": "新建",
+  "SkeletonEditor.Buttons.New": "新建骨骼",
   "SkeletonEditor.Buttons.Duplicate": "复制",
-  "SkeletonEditor.Buttons.Delete": "删除",
-  "SkeletonEditor.Buttons.Copy": "复制",
-  "SkeletonEditor.Buttons.Paste": "粘贴",
   "SkeletonEditor.Buttons.FocusSelectedBone": "聚焦选中骨骼",
   "SkeletonEditor.Buttons.Bake": "烘焙",
-  "SkeletonEditor.Buttons.Save": "保存",
-  "SkeletonEditor.Buttons.Undo": "撤销",
-  "SkeletonEditor.Buttons.Redo": "重做",
-  "SkeletonEditor.Buttons.UndoTooltip": "撤销 (Ctrl+Z)",
-  "SkeletonEditor.Buttons.RedoTooltip": "重做 (Ctrl+Y)",
   "SkeletonEditor.SettingsGroupHeader": "设置:",
   "SkeletonEditor.Settings.SourceSkeleton": "源骨架",
   "SkeletonEditor.Settings.SelectedBoneScale": "选中骨骼缩放",
@@ -27,6 +20,7 @@
   "SkeletonEditor.SelectedBone.Translation": "位移",
   "SkeletonEditor.SelectedBone.Rotation": "旋转",
   "SkeletonEditor.SelectedBone.LengthScale": "长度缩放",
+
   "SkeletonEditor.Buttons.SaveAs": "另存为...",
   "SkeletonEditor.Tooltips.SkeletonPath": "保存时写入的文件。输入可编辑包中的路径即可将骨骼保存到该处。",
   "SkeletonEditor.SelectedBone.Parent": "父骨骼",
@@ -35,8 +29,8 @@
   "SkeletonEditor.SelectedBone.HandleMove": "移动",
   "SkeletonEditor.SelectedBone.HandleRotate": "旋转",
   "SkeletonEditor.SelectedBone.HandleTooltip": "在视图中点击骨骼即可选中，然后拖动控制柄来移动或旋转它。其子骨骼会一起移动，每次拖动为一个撤销步骤。再次点击已亮起的按钮可隐藏控制柄。",
-  "SkeletonEditor.NoBoneSelected": "未选择骨骼。",
-  "SkeletonEditor.NothingToPaste": "请先复制一个骨骼；当前没有可粘贴的内容。",
   "SkeletonEditor.Settings.ShowBoneAxes": "显示骨骼轴",
-  "SkeletonEditor.Settings.ShowBoneAxesTooltip": "绘制所选骨骼自身的轴：X 红色，Y 绿色，Z 蓝色"
+  "SkeletonEditor.Settings.ShowBoneAxesTooltip": "绘制所选骨骼自身的轴：X 红色，Y 绿色，Z 蓝色",
+  "SkeletonEditor.NoBoneSelected": "未选择骨骼。",
+  "SkeletonEditor.NothingToPaste": "请先复制一个骨骼；当前没有可粘贴的内容。"
 }

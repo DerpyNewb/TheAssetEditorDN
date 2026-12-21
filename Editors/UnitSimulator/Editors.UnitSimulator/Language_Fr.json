@@ -1,5 +1,5 @@
 {
-  "MenuBar.Tools.UnitSimulator_Editor":  "Simulateur d'unités",
+  "MenuBar.Editors.UnitSimulator_Editor":  "Simulateur d'unités",
   "UnitSimulator.Pane.Pairing": "Appariement",
   "UnitSimulator.Pane.Personalities": "Personnalités",
   "UnitSimulator.Pane.MountMeta": "Méta de la monture",
