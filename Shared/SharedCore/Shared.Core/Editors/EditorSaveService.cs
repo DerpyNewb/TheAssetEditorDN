@@ -72,7 +72,8 @@ namespace Shared.Core.Editors
         private bool SaveAndReport(IEditor editor, Func<bool> save)
         {
             var overwrittenFiles = new List<PackFile>();
-            eventHub.Register<PackFileSavedEvent>(this, x => overwrittenFiles.Add(x.File));
+            var listener = new object(); // not this: a save started while another one asks would unregister both
+            eventHub.Register<PackFileSavedEvent>(listener, x => overwrittenFiles.Add(x.File));
             bool saved;
             try
             {
@@ -80,7 +81,7 @@ namespace Shared.Core.Editors
             }
             finally
             {
-                eventHub.UnRegister(this);
+                eventHub.UnRegister(listener);
             }
 
             if (overwrittenFiles.Count != 0)

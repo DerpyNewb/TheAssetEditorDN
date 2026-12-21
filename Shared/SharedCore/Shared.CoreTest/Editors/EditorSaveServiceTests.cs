@@ -2,6 +2,7 @@
 using Shared.Core.Editors;
 using Shared.Core.Events;
 using Shared.Core.PackFiles;
+using Shared.Core.PackFiles.Events;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.Services;
 
@@ -41,14 +42,22 @@ namespace Shared.CoreTest.Editors
 
         static EditorSaveService Create(int currentEditor, params IEditor[] tabs) => Create(currentEditor, new Mock<IPackFileContainer>().Object, tabs);
 
-        static EditorSaveService Create(int currentEditor, IPackFileContainer? activePack, IEditor[] tabs)
+        class EditorSavingThrough(Func<bool> save) : ISaveEditor
+        {
+            public string DisplayName { get; set; } = "b.bmd";
+            public bool HasUnsavedChanges { get; set; } = true;
+            public bool Save() => save();
+            public void Close() { }
+        }
+
+        static EditorSaveService Create(int currentEditor, IPackFileContainer? activePack, IEditor[] tabs, IGlobalEventHub? eventHub = null)
         {
             var packFileService = new Mock<IPackFileService>();
             packFileService.Setup(x => x.GetEditablePack()).Returns(activePack);
             var editorManager = new Mock<IEditorManager>();
             editorManager.Setup(x => x.GetAllEditors()).Returns(tabs.ToList());
             editorManager.Setup(x => x.GetCurrentEditor()).Returns(tabs.ElementAtOrDefault(currentEditor));
-            return new EditorSaveService(editorManager.Object, packFileService.Object, new Mock<IGlobalEventHub>().Object, new Mock<IMessageDialogs>().Object, new LocalizationManager());
+            return new EditorSaveService(editorManager.Object, packFileService.Object, eventHub ?? new Mock<IGlobalEventHub>().Object, new Mock<IMessageDialogs>().Object, new LocalizationManager());
         }
 
         [Test]
@@ -175,6 +184,32 @@ namespace Shared.CoreTest.Editors
             Assert.That((editor.Saves, editor.SavesAs), Is.EqualTo((0, 0)));
 
             Assert.That(service.HasUnsavedChanges(editor), Is.True, "closing the tab still asks");
+        }
+
+        [Test]
+        public void A_save_started_inside_another_save_doesnt_lose_the_outer_ones_files()
+        {
+            var scopeRepository = new Mock<IScopeRepository>();
+            scopeRepository.Setup(x => x.GetRequiredServiceRootScope<IEventHub>()).Returns(new Mock<IEventHub>().Object);
+            scopeRepository.Setup(x => x.GetEditorHandles()).Returns([]);
+            var hub = new GlobalEventHub(new ScopedEventHubs(scopeRepository.Object));
+            var file = PackFile.CreateFromASCII("b.bmd", "");
+            var inner = new SaveableEditor();
+            EditorSaveService service = null!;
+            var outer = new EditorSavingThrough(() =>
+            {
+                service.Save(inner);
+                hub.Publish(new PackFileSavedEvent(file));
+                return true;
+            });
+            service = Create(0, new Mock<IPackFileContainer>().Object, [outer, inner], hub);
+            EditorSavedEvent? saved = null;
+            hub.Register<EditorSavedEvent>(this, x => saved = x);
+
+            service.Save(outer);
+
+            Assert.That(inner.Saves, Is.EqualTo(1));
+            Assert.That(saved?.OverwrittenFiles, Is.EqualTo(new[] { file }));
         }
 
         [Test]

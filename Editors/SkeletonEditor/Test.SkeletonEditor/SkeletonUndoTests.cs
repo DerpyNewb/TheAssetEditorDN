@@ -85,7 +85,6 @@ namespace Test.SkeletonEditor
             return runner.GetRequiredServiceInCurrentEditorScope<SkeletonEditorViewModel>();
         }
 
-        // Deleting again would take whichever bone now has its number
         [Test]
         public void A_bone_deleted_after_an_undo_is_no_longer_selected()
         {
@@ -103,6 +102,19 @@ namespace Test.SkeletonEditor
             Assert.That(Count(editor.Bones), Is.EqualTo(boneCount));
             editor.Undo();
             Assert.That(SkeletonToolHelpers.GetSkeletonNodeFromName("upperleg_left", editor.Bones), Is.Not.Null, "a delete with no bone picked is no undo step");
+        }
+
+        [Test]
+        public void A_bone_whose_delete_is_redone_is_no_longer_selected()
+        {
+            var editor = Open();
+            editor.SelectedBone = SkeletonToolHelpers.GetSkeletonNodeFromName("upperleg_left", editor.Bones);
+            editor.Delete();
+            editor.Undo();
+            Assert.That(editor.SelectedBone?.BoneName, Is.EqualTo("upperleg_left"), "precondition: the undo selected it");
+
+            editor.Redo();
+            Assert.That(editor.SelectedBone, Is.Null);
         }
 
         [Test]

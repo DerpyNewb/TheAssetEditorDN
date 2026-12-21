@@ -32,12 +32,13 @@ namespace Editors.KitbasherEditor.Commands
         public void Execute()
         {
             // Create undo state
-            _originalSelectionState = _selectionManager.GetStateCopy<FaceSelectionState>();
+            var selection = _selectionManager.GetState<FaceSelectionState>(); // null on a redo after a mesh was picked in the scene tree
+            _originalSelectionState = selection?.Clone() as FaceSelectionState ?? _originalSelectionState;
             _originalGeometry = _geo.Clone();
 
             // Execute
             _geo.RemoveFaces(_facesToDelete);
-            _selectionManager.GetState<FaceSelectionState>().Clear();
+            selection?.Clear();
         }
 
         public void Undo()

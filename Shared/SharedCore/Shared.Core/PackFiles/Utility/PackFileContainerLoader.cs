@@ -114,8 +114,7 @@ namespace Shared.Core.PackFiles.Utility
             return _systemFolderContainerFactory.Create(ProjectFileOf(packFileSystemPath));
         }
 
-        // The folder's own project file, an old one updated first, as Open Project does. One named after the folder regardless
-        // would hide an aeproject.json, or sit beside a project file with another name.
+        // Not GetDefaultPath alone: a file named after the folder would hide an aeproject.json or a project file with another name
         static string ProjectFileOf(string folderPath)
         {
             var projectFiles = new AssetEditorProjectFileService(new FileSystemAccess());

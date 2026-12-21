@@ -74,6 +74,22 @@ namespace Test.Ipc
                 Times.Never);
         }
 
+        [Test]
+        public async Task EnsureLoadedAsync_SaysWhyALoadFailed()
+        {
+            var folder = Path.GetFullPath("two_project_files");
+            var containerLoader = new Mock<IPackFileContainerLoader>();
+            containerLoader
+                .Setup(x => x.CreateFromPackFile(PackFileContainerType.Normal, folder, true))
+                .Throws(new InvalidOperationException("has several project files"));
+            var sut = new ExternalPackLoader(new Mock<IPackFileService>().Object, containerLoader.Object, new RecordingUiDispatcher());
+
+            var result = await sut.EnsureLoadedAsync(folder, CancellationToken.None);
+
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.Error, Does.Contain("has several project files"));
+        }
+
         private sealed class RecordingUiDispatcher : IUiDispatcher
         {
             public int InvocationCount { get; private set; }

@@ -229,7 +229,6 @@ namespace Test.Ipc
             Assert.That((refused.Ok, refused.Error), Is.EqualTo((false, "No project or pack is open to save into")));
         }
 
-        // Another tab with the same file open reloads it on this event, which only EditorSaveService raises
         [Test]
         public void Save_SaysWhichFilesItOverwrote()
         {

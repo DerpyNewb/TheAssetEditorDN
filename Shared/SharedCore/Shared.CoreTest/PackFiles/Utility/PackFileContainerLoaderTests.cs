@@ -91,8 +91,6 @@ namespace Shared.CoreTest.PackFiles.Utility
             _dialogs.Verify(d => d.ShowDialogBox(It.Is<string>(m => m.Contains("Karl_and_celestialgeneral")), It.IsAny<string>()), Times.Once);
         }
 
-        // Open Project updates an old project file. A folder passed as a pack was given a new one named after it instead, which
-        // hid the old file's output path and ignore list from then on.
         [Test]
         public void AFolderWithAnOldProjectFile_IsOpenedThroughItsUpdatedCopy()
         {

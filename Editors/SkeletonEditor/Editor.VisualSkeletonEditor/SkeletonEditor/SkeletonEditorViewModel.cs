@@ -188,8 +188,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
                 Bones.Add(bone);
 
             // The list is a tree, roots first, so a bone is found by its index rather than at it.
-            if (boneToSelect >= 0)
-                SelectedBone = Find(Bones, boneToSelect);
+            SelectedBone = boneToSelect >= 0 ? Find(Bones, boneToSelect) : null;
         }
 
         static SkeletonBoneNode? Find(IEnumerable<SkeletonBoneNode> bones, int boneIndex) =>

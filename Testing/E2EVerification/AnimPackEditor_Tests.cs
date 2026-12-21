@@ -184,7 +184,6 @@ namespace Test.E2EVerification
             Assert.That(table.ToByteArray(), Is.EqualTo(after));
         }
 
-        // The tab's name turns red through this
         [Test, Apartment(ApartmentState.STA)]
         public void TheTabHearsAboutTypedTextAndAboutAChangeToThePack()
         {

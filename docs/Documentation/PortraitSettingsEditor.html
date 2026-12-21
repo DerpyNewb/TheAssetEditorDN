@@ -146,9 +146,9 @@
     <h2 id="saving">Saving</h2>
 
     <p>
-        Press Ctrl+S (or whatever the Save hotkey is set to in Settings). The editor writes the file to its own path in your active project.
-        Save doesn't write the pack to disk. Edits stay in AssetEditor until you save the project itself, with File &rarr; Save active projects
-        (or Save active pack or project, if you edit <code>.pack</code> files directly). <a href="PackFileHandling.html">PackFile Handling</a> covers both.
+        Press Ctrl+S (or whatever the Save hotkey is set to in Settings). The editor writes the file to its own path in your project, or in the <code>.pack</code> you are editing.
+        Save doesn't change the packfile the game loads. In a project, build that packfile with File &rarr; Build Pack for Project.
+        A <code>.pack</code> you edit directly changes on disk when you choose File &rarr; Save Pack. <a href="PackFileHandling.html">PackFile Handling</a> covers both.
         There is no Save As, so to write a file under a new name, copy and rename it in the pack explorer first, as described under <a href="#opening">Opening a file</a>.
         Closing the editor with unsaved changes asks first. There is no undo, so to go back to what is saved, close the editor without saving and open the file again.
     </p>

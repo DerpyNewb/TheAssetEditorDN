@@ -44,7 +44,7 @@ namespace Editors.Ipc
             catch (Exception ex)
             {
                 _logger.Here().Error(ex, $"Failed loading external pack file {normalizedDiskPath}");
-                return PackLoadResult.Fail("Pack file load failed");
+                return PackLoadResult.Fail($"Pack file load failed: {ex.Message}");
             }
         }
 
