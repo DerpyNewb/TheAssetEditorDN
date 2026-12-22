@@ -59,6 +59,25 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             Assert.That(Contents(Open()), Is.EqualTo(before));
         }
 
+        [Test]
+        public void AnEncryptedPackSavedOverItself_StaysEncrypted_WithTheEditInIt()
+        {
+            File.Copy(PathHelper.GetDataFile("EncryptionTests/pfh5_64_bit_keystream.pack"), _path, true);
+            var pack = Open();
+            Assert.That(pack.IsReadOnly, Is.False);
+            var expected = Contents(pack);
+            var edited = expected.Keys.First();
+            expected[edited] = "Edited, and longer than one encrypted block"u8.ToArray();
+            pack.FileList[edited].DataSource = new MemorySource(expected[edited]);
+
+            pack.SaveToDisk(_path, Wh3);
+
+            var reopened = Open();
+            Assert.That(Contents(pack), Is.EqualTo(expected));
+            Assert.That(Contents(reopened), Is.EqualTo(expected));
+            Assert.That(reopened.FileList.Values.Select(x => ((PackedFileSource)x.DataSource).IsEncrypted), Is.All.True);
+        }
+
         // The last file written cannot be read, so the save fails after every other file is already in the new pack.
         [Test]
         public void ASaveThatFailsPartway_LeavesThePackOnDiskAndTheEditorAsTheyWere()

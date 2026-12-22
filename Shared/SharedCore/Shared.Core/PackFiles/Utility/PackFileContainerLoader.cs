@@ -216,9 +216,11 @@ namespace Shared.Core.PackFiles.Utility
             if (appearsCompatible)
                 return;
 
+            // Its files decrypt to garbage under this game, and a save would write that back
+            packContainer.IsReadOnly = true;
             _messageDialogs.ShowDialogBox(
                 $"{Path.GetFileName(packFilePath)} does not appear to be for the active game in the settings " +
-                $"({gameInformation.DisplayName}). Set the active game to the game the pack file is intended for.");
+                $"({gameInformation.DisplayName}), so it was opened read-only. Set the active game to the game the pack file is intended for, then open it again.");
         }
 
         private static bool HasValidEncryptedContent(IPackFileContainer container)

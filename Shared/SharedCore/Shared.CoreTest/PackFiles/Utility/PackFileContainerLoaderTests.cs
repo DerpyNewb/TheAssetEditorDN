@@ -462,11 +462,12 @@ namespace Shared.CoreTest.PackFiles.Utility
             var loader = CreateLoader();
             var activeGame = GameInformationDatabase.GetGameById(Game.Warhammer3);
 
-            loader.CreateFromPackFile(
+            var pack = loader.CreateFromPackFile(
                 PackFileContainerType.Normal,
                 PathHelper.GetDataFile("EncryptionTests/pfh4_32_bit_keystream.pack"),
                 loadAsReadOnly);
 
+            Assert.That(pack.IsReadOnly, Is.True);
             _dialogs.Verify(d => d.ShowDialogBox(
                 It.Is<string>(message => message.Contains($"does not appear to be for the active game in the settings ({activeGame.DisplayName})")),
                 "Error"), Times.Once);
@@ -480,11 +481,12 @@ namespace Shared.CoreTest.PackFiles.Utility
             var loader = CreateLoader();
             var activeGame = GameInformationDatabase.GetGameById(Game.Warhammer);
 
-            loader.CreateFromPackFile(
+            var pack = loader.CreateFromPackFile(
                 PackFileContainerType.Normal,
                 PathHelper.GetDataFile("EncryptionTests/pfh4_32_bit_keystream.pack"),
                 loadAsReadOnly);
 
+            Assert.That(pack.IsReadOnly, Is.True);
             _dialogs.Verify(d => d.ShowDialogBox(
                 It.Is<string>(message => message.Contains($"does not appear to be for the active game in the settings ({activeGame.DisplayName})")),
                 "Error"), Times.Once);
@@ -497,11 +499,12 @@ namespace Shared.CoreTest.PackFiles.Utility
             _settingsService.CurrentSettings.CurrentGame = Game.Attila;
             var loader = CreateLoader();
 
-            loader.CreateFromPackFile(
+            var pack = loader.CreateFromPackFile(
                 PackFileContainerType.Normal,
                 PathHelper.GetDataFile("EncryptionTests/pfh4_32_bit_keystream.pack"),
                 loadAsReadOnly);
 
+            Assert.That(pack.IsReadOnly, Is.EqualTo(loadAsReadOnly));
             _dialogs.Verify(d => d.ShowDialogBox(It.Is<string>(message => message.Contains("does not appear to be for")), "Error"), Times.Never);
         }
     }

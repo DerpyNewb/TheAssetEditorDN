@@ -159,8 +159,8 @@
         Before a save replaces the .pack, the version on disk is copied to the backup folder, and a pack with unsaved changes is also written there every few minutes.
         <b>File &rarr; Restore backup</b> puts a pack back to one of these copies. The options are on the <b>Saving</b> tab of the <a href="Settings.html">settings</a>; with the copies turned off, the status bar says "no backup".<br />
         Every pack AssetEditor saves is written to a temporary file and read back first, and only replaces the old pack if every file in it is exactly what was meant to be written.
-        The active game's rules decide which files are stored compressed, and that goes for files you didn't edit too. What is in them stays the same. A pack AssetEditor can't write back safely
-        (encrypted, or the same file path listed twice) opens read-only, with a message saying why.
+        The active game's rules decide which files are stored compressed, and that goes for files you didn't edit too. What is in them stays the same. An encrypted pack is saved encrypted, as it was.
+        A pack AssetEditor can't write back safely (one whose file list is encrypted, or with the same file path listed twice) opens read-only, with a message saying why. So does an encrypted pack made for another game than the active one.
     </p>
 
     <h3>Working alongside RPFM</h3>
