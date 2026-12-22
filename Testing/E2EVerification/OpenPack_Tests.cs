@@ -41,7 +41,7 @@ namespace Test.E2EVerification
             var runner = new AppTestRunner(forceValidateServiceScopes: false);
             runner.CreateCaContainer();
             runner.Dialogs.Setup(x => x.ShowSystemOpenFileDialog(It.IsAny<bool>(), It.IsAny<string>())).Returns(new SystemOpenFileDialogResult(true, [_path]));
-            runner.CommandFactory.Create<OpenPackForEditingCommand>().Execute();
+            runner.CommandFactory.Create<OpenPackCommand>().Execute();
             return runner;
         }
 

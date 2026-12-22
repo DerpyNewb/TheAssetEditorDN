@@ -68,7 +68,7 @@ public class RmvToBlenderExportTests
         var runner = BlenderRunnerTests.RealRunner();
         var bytes = KarlPack().FindFile(KarlBody)!.DataSource.ReadData();
         var pfs = PackFileServiceTestHelper.Create();
-        var container = pfs.CreateNewPackFileContainer("bare", PackFileCAType.MOD);
+        var container = pfs.CreateNewPackFileContainer("bare", PackFileType.MOD);
         pfs.AddFilesToPack(container, [new NewPackFileEntry(Path.GetDirectoryName(KarlBody)!, PackFile.CreateFromBytes("emp_karl_franz.rigid_model_v2", bytes))]);
         var input = pfs.FindFile(KarlBody)!;
         var output = Path.Combine(OutFolder("bare"), "karl.blend");

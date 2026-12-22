@@ -40,7 +40,7 @@ namespace Test.GltfImportExport.Exporting.Exporters.RmvToGlft
             }
             rmv.RecalculateOffsets();
             var edited = PackFile.CreateFromBytes(Path.GetFileName(KarlRmv), ModelFactory.Create().Save(rmv));
-            var output = pfs.CreateNewPackFileContainer("out", PackFileCAType.MOD, true);
+            var output = pfs.CreateNewPackFileContainer("out", PackFileType.MOD, true);
             pfs.AddFilesToPack(output, [new NewPackFileEntry(Path.GetDirectoryName(KarlRmv)!, edited)]);
             Assert.That(ModelFactory.Create().Load(edited.DataSource.ReadData()).ModelList[0][0].Mesh.VertexList.All(v => v.WeightCount == 0));
 

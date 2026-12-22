@@ -105,6 +105,6 @@
     "MenuBar.File.RestoreBackup": "Restaurer une sauvegarde",
     "MenuBar.File.RestoreBackup.ToolTip": "Remettre un pack dans l'état d'une de ses sauvegardes (Paramètres > Enregistrement), sans l'ouvrir. Liste tous les packs qui ont des sauvegardes.",
     "MenuBar.File.OpenPack": "Ouvrir un Packfile",
-    "MenuBar.File.OpenPack.ToolTip": "Ouvrir un .pack pour le modifier directement : Enregistrer écrit dans le même fichier. Ne l'ouvrez pas dans RPFM en même temps.",
+    "MenuBar.File.OpenPack.ToolTip": "Ouvrir un .pack pour le modifier directement : Enregistrer écrit dans le même fichier. Ne l'ouvrez pas dans RPFM en même temps. Si « Always edit packs directly » est décoché dans les Paramètres, il s'ouvre en lecture seule.",
     "AnimationPlayer.Speed": "Vitesse"
 }

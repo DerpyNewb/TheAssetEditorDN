@@ -151,9 +151,17 @@ namespace AssetEditor.ViewModels
         [RelayCommand] private void OpenSettingsWindow() => _uiCommandFactory.Create<OpenSettingsDialogCommand>().Execute();
         [RelayCommand] private void OpenProjectFolder() => _uiCommandFactory.Create<OpenProjectCommand>().Execute();
         [RelayCommand] private void ImportPackAsProject() => _uiCommandFactory.Create<ImportPackAsAsProjectCommand>().Execute();
-        [RelayCommand] private void ImportReferencePack() => _uiCommandFactory.Create<ImportReferencePackCommand>().Execute();
-        [RelayCommand] private void OpenPack() => _uiCommandFactory.Create<OpenPackForEditingCommand>().Execute();
+        [RelayCommand] private void OpenPack() => _uiCommandFactory.Create<OpenPackCommand>().Execute();
         [RelayCommand] private void CreateNewProject() => _uiCommandFactory.Create<CreateNewProjectCommand>().Execute();
+
+        /// <summary>File > Import reference Packfile: read-only, whatever Always edit packs directly says, so the editable pack stays.</summary>
+        [RelayCommand]
+        private void ImportReferencePack()
+        {
+            var dialog = _standardDialogs.ShowSystemOpenFileDialog(filter: "Pack files (*.pack)|*.pack|All files (*.*)|*.*");
+            if (dialog.Result && dialog.FilePaths.Count != 0)
+                _uiCommandFactory.Create<ImportReferencePackCommand>(x => x.Configure(dialog.FilePaths[0])).Execute();
+        }
 
         /// <summary>File > Import 3D model: into the root of the editable pack, offering to create one when there is none.</summary>
         [RelayCommand]
@@ -190,7 +198,7 @@ namespace AssetEditor.ViewModels
                     return;
                 }
 
-                pack = _packfileService.CreateNewPackFileContainer(Path.GetFileName(path), PackFileCAType.MOD);
+                pack = _packfileService.CreateNewPackFileContainer(Path.GetFileName(path), PackFileType.MOD);
                 _packfileService.SavePackContainer(pack, path);
                 _packfileService.SetEditablePack(pack);
                 _settingsService.AddRecentlyOpenedPackFile(path, pack.ContainerType, false);
@@ -386,15 +394,15 @@ namespace AssetEditor.ViewModels
         [RelayCommand] private static void ClearAssetEditorFolder() => ApplicationFolderCleaner.Clear(DirectoryHelper.ApplicationDirectory);
 
         [RelayCommand]
-        private void ClearProjectFileAssociation()
+        private void ClearFileAssociations()
         {
             try
             {
-                ProjectFileAssociation.Unregister();
+                FileAssociations.Unregister();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
             {
-                _standardDialogs.ShowDialogBox(string.Format(_localizationManager.Get("ClearProjectFileAssociation.Failed"), exception.Message), _localizationManager.Get("Dialog.ErrorTitle"));
+                _standardDialogs.ShowDialogBox(string.Format(_localizationManager.Get("ClearFileAssociations.Failed"), exception.Message), _localizationManager.Get("Dialog.ErrorTitle"));
             }
         }
 

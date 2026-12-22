@@ -5,7 +5,6 @@ using Shared.Core.Misc;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
-using Shared.Core.Settings;
 
 namespace AssetEditor.UiCommands
 {
@@ -16,51 +15,53 @@ namespace AssetEditor.UiCommands
         private readonly IPackFileService _packFileService;
         private readonly IPackFileContainerLoader _packFileContainerLoader;
         private readonly IStandardDialogs _standardDialogs;
-        private readonly ApplicationSettingsService _settingsService;
         private readonly LocalizationManager _localizationManager;
+        private string _packPath = string.Empty;
 
         public OpenPackForEditingCommand(
             IPackFileService packFileService,
             IPackFileContainerLoader packFileContainerLoader,
             IStandardDialogs standardDialogs,
-            ApplicationSettingsService settingsService,
             LocalizationManager localizationManager)
         {
             _packFileService = packFileService;
             _packFileContainerLoader = packFileContainerLoader;
             _standardDialogs = standardDialogs;
-            _settingsService = settingsService;
             _localizationManager = localizationManager;
+        }
+
+        public void Configure(string packPath)
+        {
+            _packPath = packPath;
         }
 
         public void Execute()
         {
-            var dialog = _standardDialogs.ShowSystemOpenFileDialog(filter: "Pack files (*.pack)|*.pack|All files (*.*)|*.*");
-            if (dialog.Result == false || dialog.FilePaths.Count == 0)
-                return;
-
-            Open(dialog.FilePaths[0]);
-        }
-
-        public void Open(string packPath)
-        {
             // The loader skips a missing file, which would give an empty pack that saves over the old path
-            if (File.Exists(packPath) == false)
+            if (File.Exists(_packPath) == false)
             {
-                _standardDialogs.ShowDialogBox(string.Format(_localizationManager.Get("OpenPackForEditingCommand.NotFound"), packPath), _localizationManager.Get("OpenPackForEditingCommand.Title"));
+                _standardDialogs.ShowDialogBox(string.Format(_localizationManager.Get("OpenPackForEditingCommand.NotFound"), _packPath), _localizationManager.Get("OpenPackForEditingCommand.Title"));
                 return;
             }
 
             // Checked before loading, so an open pack isn't read a second time just to be refused
-            if (_packFileService.IsPackFileLoaded(packPath))
+            if (_packFileService.IsPackFileLoaded(_packPath))
             {
-                _standardDialogs.ShowDialogBox(string.Format(_localizationManager.Get("OpenPackForEditingCommand.AlreadyOpen"), packPath), _localizationManager.Get("OpenPackForEditingCommand.Title"));
+                _standardDialogs.ShowDialogBox(string.Format(_localizationManager.Get("OpenPackForEditingCommand.AlreadyOpen"), _packPath), _localizationManager.Get("OpenPackForEditingCommand.Title"));
+                return;
+            }
+
+            // Asked for by Always edit packs directly or Open Recent, as Make Editable isn't offered on one
+            if (_packFileContainerLoader.IsCaPack(_packPath))
+            {
+                _standardDialogs.ShowDialogBox(string.Format(_localizationManager.Get("OpenPackForEditingCommand.GamePack"), Path.GetFileName(_packPath)), _localizationManager.Get("OpenPackForEditingCommand.Title"));
+                _packFileService.AddContainer(_packFileContainerLoader.CreateFromPackFile(PackFileContainerType.Normal, _packPath, true), false);
                 return;
             }
 
             // The pack tree is rebuilt after the load, still under this name.
-            using var busy = BusyWork.Doing($"Opening {Path.GetFileName(packPath)}");
-            var container = _packFileContainerLoader.CreateFromPackFile(PackFileContainerType.Normal, packPath, false);
+            using var busy = BusyWork.Doing($"Opening {Path.GetFileName(_packPath)}");
+            var container = _packFileContainerLoader.CreateFromPackFile(PackFileContainerType.Normal, _packPath, false);
 
             // If the loader opened it read-only, it said why (AE can't write it back safely); it can still be browsed
             _packFileService.AddContainer(container, container.IsReadOnly == false);

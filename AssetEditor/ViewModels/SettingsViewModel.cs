@@ -52,6 +52,7 @@ namespace AssetEditor.ViewModels
         [ObservableProperty] private bool _backupBeforeSave;
         [ObservableProperty] private int _backupsKept;
         [ObservableProperty] private string _backupFolder;
+        [ObservableProperty] private bool _alwaysEditPacksDirectly;
         [ObservableProperty] private double _cameraZoomSpeed;
         [ObservableProperty] private double _cameraOrbitSpeed;
         [ObservableProperty] private double _cameraPanSpeed;
@@ -118,6 +119,7 @@ namespace AssetEditor.ViewModels
                     group.Select(x => new HotkeyRow(x, localizationManager.Get(x.Name), hotkeys.Get(x.Id))).OrderBy(x => x.Name).ToList(),
                     localizationManager.Get("SettingsWindow.HotkeyClash")))
                 .OrderBy(x => x.Name).ToList();
+            AlwaysEditPacksDirectly = _settingsService.CurrentSettings.AlwaysEditPacksDirectly;
             CameraZoomSpeed = _settingsService.CurrentSettings.CameraZoomSpeed;
             CameraOrbitSpeed = _settingsService.CurrentSettings.CameraOrbitSpeed;
             CameraPanSpeed = _settingsService.CurrentSettings.CameraPanSpeed;
@@ -184,6 +186,7 @@ namespace AssetEditor.ViewModels
             _settingsService.CurrentSettings.BackupBeforeSave = BackupBeforeSave;
             _settingsService.CurrentSettings.BackupsKept = Math.Max(1, BackupsKept);
             _settingsService.CurrentSettings.BackupFolder = BackupFolder?.Trim() ?? "";
+            _settingsService.CurrentSettings.AlwaysEditPacksDirectly = AlwaysEditPacksDirectly;
             _settingsService.CurrentSettings.CameraZoomSpeed = ClampCameraSpeed(CameraZoomSpeed);
             _settingsService.CurrentSettings.CameraOrbitSpeed = ClampCameraSpeed(CameraOrbitSpeed);
             _settingsService.CurrentSettings.CameraPanSpeed = ClampCameraSpeed(CameraPanSpeed);

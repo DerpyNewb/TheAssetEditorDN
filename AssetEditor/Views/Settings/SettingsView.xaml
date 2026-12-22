@@ -64,6 +64,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Text="{loc:Loc SettingsWindow.StartMaximised}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.StartMaximisedTooltip}"/>
@@ -75,8 +76,11 @@
                     <TextBlock Grid.Row="2" Text="{loc:Loc SettingsWindow.CheckForUpdatesAtStartup}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.CheckForUpdatesAtStartupTooltip}"/>
                     <CheckBox Grid.Row="2" Grid.Column="1" Margin="-1, 0, 0, 5" IsChecked="{Binding CheckForUpdatesAtStartup, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" ToolTip="{loc:Loc SettingsWindow.CheckForUpdatesAtStartupTooltip}"/>
 
-                    <TextBlock Grid.Row="3" Text="{loc:Loc SettingsWindow.MaxRecentPackFiles}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.MaxRecentPackFilesTooltip}"/>
-                    <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0, 0, 0, 5">
+                    <TextBlock Grid.Row="3" Text="{loc:Loc SettingsWindow.AlwaysEditPacksDirectly}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.AlwaysEditPacksDirectlyTooltip}"/>
+                    <CheckBox Grid.Row="3" Grid.Column="1" Margin="-1, 0, 0, 5" IsChecked="{Binding AlwaysEditPacksDirectly, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" ToolTip="{loc:Loc SettingsWindow.AlwaysEditPacksDirectlyTooltip}"/>
+
+                    <TextBlock Grid.Row="4" Text="{loc:Loc SettingsWindow.MaxRecentPackFiles}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.MaxRecentPackFilesTooltip}"/>
+                    <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0, 0, 0, 5">
                         <TextBox Text="{Binding MaxRecentPackFiles, UpdateSourceTrigger=LostFocus}" MaxLength="3" Width="150" HorizontalContentAlignment="Right" ToolTip="{loc:Loc SettingsWindow.MaxRecentPackFilesTooltip}"/>
                         <Button Content="{loc:Loc SettingsWindow.ClearRecentPackFiles}" Command="{Binding ClearRecentPackFilesCommand}" Padding="8, 0" Margin="5, 0, 0, 0" ToolTip="{loc:Loc SettingsWindow.ClearRecentPackFilesTooltip}"/>
                     </StackPanel>

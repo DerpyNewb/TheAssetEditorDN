@@ -4,7 +4,6 @@ using Shared.Core.Games;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.Services;
-using Shared.Core.Settings;
 
 namespace AssetEditor.UiCommands
 {
@@ -14,26 +13,20 @@ namespace AssetEditor.UiCommands
     {
         private readonly IPackFileService _packFileService;
         private readonly IStandardDialogs _standardDialogs;
-        private readonly ApplicationSettingsService _settingsService;
         private readonly LocalizationManager _localizationManager;
 
         public CreateNewPackCommand(
             IPackFileService packFileService,
             IStandardDialogs standardDialogs,
-            ApplicationSettingsService settingsService,
             LocalizationManager localizationManager)
         {
             _packFileService = packFileService;
             _standardDialogs = standardDialogs;
-            _settingsService = settingsService;
             _localizationManager = localizationManager;
         }
 
         public void Execute()
         {
-            if (_settingsService.CurrentSettings.EnablePackEditing == false)
-                return;
-
             var input = _standardDialogs.ShowTextInputDialog(_localizationManager.Get("CreateNewPackCommand.Title"));
             if (input.Result == false)
                 return;
@@ -48,7 +41,7 @@ namespace AssetEditor.UiCommands
                 return;
             }
 
-            _packFileService.CreateNewPackFileContainer(name, PackFileCAType.MOD, true);
+            _packFileService.CreateNewPackFileContainer(name, PackFileType.MOD, true);
         }
     }
 }

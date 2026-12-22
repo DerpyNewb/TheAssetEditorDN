@@ -35,7 +35,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
         (PackFileService Pfs, SystemFolderContainer Project) Open()
         {
             var project = new SystemFolderContainer(AssetEditorProjectFileService.GetDefaultPath(Path.Combine(_dir, "project")), Game.Warhammer3, new FileSystemAccess(), new Mock<IFileSystemWatcher>().Object);
-            var pfs = PackFileServiceTestHelper.Create(new Mock<IGlobalEventHub>().Object, enforceGameFilesMustBeLoaded: false, messageDialogs: new Mock<IMessageDialogs>().Object);
+            var pfs = PackFileServiceTestHelper.Create(new Mock<IGlobalEventHub>().Object, messageDialogs: new Mock<IMessageDialogs>().Object);
             pfs.AddContainer(project, true);
             return (pfs, project);
         }

@@ -26,7 +26,13 @@ namespace AssetEditor.UiCommands
                 return;
             }
 
-            // The loader skips a missing file, which would give an empty pack that saves over the old path
+            if (info.IsReadOnly == false)
+            {
+                uiCommandFactory.Create<OpenPackForEditingCommand>(x => x.Configure(info.Path)).Execute();
+                return;
+            }
+
+            // The loader skips a missing file, which would give an empty pack
             if (File.Exists(info.Path) == false)
             {
                 standardDialogs.ShowDialogBox(string.Format(localizationManager.Get("OpenPackForEditingCommand.NotFound"), info.Path), localizationManager.Get("OpenPackForEditingCommand.Title"));
@@ -34,7 +40,7 @@ namespace AssetEditor.UiCommands
             }
 
             using var busy = BusyWork.Doing($"Opening {Path.GetFileName(info.Path)}");
-            var container = packFileContainerLoader.CreateFromPackFile(info.ContainerType, info.Path, info.IsReadOnly);
+            var container = packFileContainerLoader.CreateFromPackFile(info.ContainerType, info.Path, true);
 
             if (container == null)
             {

@@ -136,7 +136,7 @@ namespace AssetEditor.ViewModels
             return true;
         }
 
-        public void OpenPack(string path) => _uiCommandFactory.Create<OpenPackForEditingCommand>().Open(path);
+        public void OpenPack(string path) => _uiCommandFactory.Create<OpenPackCommand>().Open(path);
         public void OpenFile(PackFile file) => _editorOpenFileService.OpenFile(file);
 
         [RelayCommand] private void TogglePackFileExplorer()

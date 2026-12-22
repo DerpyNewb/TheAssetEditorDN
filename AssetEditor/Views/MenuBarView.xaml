@@ -143,8 +143,8 @@
                           ToolTip="{loc:MenuToolTip MenuBar.File.OpenAssetEditorFolder}"/>
                 <MenuItem Header="{loc:Loc MenuBar.File.ClearAssetEditorFolder}" Command="{Binding MenuBar.ClearAssetEditorFolderCommand}"
                           ToolTip="{loc:MenuToolTip MenuBar.File.ClearAssetEditorFolder}"/>
-                <MenuItem Header="{loc:Loc MenuBar.File.ClearProjectFileAssociation}" Command="{Binding MenuBar.ClearProjectFileAssociationCommand}"
-                          ToolTip="{loc:MenuToolTip MenuBar.File.ClearProjectFileAssociation}"/>
+                <MenuItem Header="{loc:Loc MenuBar.File.ClearFileAssociations}" Command="{Binding MenuBar.ClearFileAssociationsCommand}"
+                          ToolTip="{loc:MenuToolTip MenuBar.File.ClearFileAssociations}"/>
 
                 <Separator/>
 

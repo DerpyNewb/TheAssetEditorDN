@@ -24,8 +24,8 @@ namespace GameWorld.Core.Test.Rendering.Shaders.SpecGloss
         [SetUp]
         public void Setup()
         {
-            _pfs = PackFileServiceTestHelper.Create(enforceGameFilesMustBeLoaded: false);
-            var _ = _pfs.CreateNewPackFileContainer("output", PackFileCAType.MOD, true);
+            _pfs = PackFileServiceTestHelper.Create();
+            var _ = _pfs.CreateNewPackFileContainer("output", PackFileType.MOD, true);
         }
 
         CapabilityMaterialFactory GetMaterialFactory(Game game)

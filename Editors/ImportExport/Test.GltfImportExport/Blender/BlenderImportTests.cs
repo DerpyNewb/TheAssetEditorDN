@@ -19,7 +19,7 @@ public class BlenderImportTests
     static (PackFileService Pfs, IPackFileContainer Container) Destination()
     {
         var pfs = PackFileServiceTestHelper.Create();
-        var container = pfs.CreateNewPackFileContainer("dest", PackFileCAType.MOD, setEditablePack: true);
+        var container = pfs.CreateNewPackFileContainer("dest", PackFileType.MOD, setEditablePack: true);
         return (pfs, container);
     }
 

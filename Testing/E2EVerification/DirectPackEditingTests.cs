@@ -1,5 +1,6 @@
 using AssetEditor.UiCommands;
 using Moq;
+using Shared.Core.Events;
 using Shared.Core.Games;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
@@ -29,7 +30,6 @@ namespace E2EVerification
             File.WriteAllBytes(_packPath, [1, 2, 3]);
 
             _settings = new ApplicationSettingsService(Game.Warhammer3);
-            _settings.CurrentSettings.EnablePackEditing = true;
             _packFileService = new Mock<IPackFileService>();
             _loader = new Mock<IPackFileContainerLoader>();
             _dialogs = new Mock<IStandardDialogs>();
@@ -42,7 +42,26 @@ namespace E2EVerification
                 Directory.Delete(_dataDir, true);
         }
 
-        private OpenPackForEditingCommand CreateCommand() => new(_packFileService.Object, _loader.Object, _dialogs.Object, _settings, new LocalizationManager());
+        private OpenPackForEditingCommand CreateCommand() => new(_packFileService.Object, _loader.Object, _dialogs.Object, new LocalizationManager());
+
+        private void OpenForEditing()
+        {
+            var command = CreateCommand();
+            command.Configure(_packPath);
+            command.Execute();
+        }
+
+        private Mock<IUiCommandFactory> CreateUiCommandFactory()
+        {
+            var uiCommandFactory = new Mock<IUiCommandFactory>();
+            uiCommandFactory.Setup(x => x.Create(It.IsAny<Action<OpenPackForEditingCommand>?>())).Returns((Action<OpenPackForEditingCommand>? configure) =>
+            {
+                var command = CreateCommand();
+                configure?.Invoke(command);
+                return command;
+            });
+            return uiCommandFactory;
+        }
 
         private Mock<IPackFileContainer> LoaderReturns(bool isReadOnly)
         {
@@ -57,10 +76,37 @@ namespace E2EVerification
         {
             var container = LoaderReturns(isReadOnly: false);
 
-            CreateCommand().Open(_packPath);
+            OpenForEditing();
 
             _packFileService.Verify(x => x.AddContainer(container.Object, true), Times.Once);
             Assert.That(Directory.GetFileSystemEntries(_dataDir), Is.EqualTo(new[] { _packPath }));
+        }
+
+        [Test]
+        public void OpenPack_UnlessTurnedOffInSettings_OpensItForEditing()
+        {
+            var container = LoaderReturns(isReadOnly: false);
+
+            new OpenPackCommand(CreateUiCommandFactory().Object, _dialogs.Object, _loader.Object, _settings).Open(_packPath);
+
+            _packFileService.Verify(x => x.AddContainer(container.Object, true), Times.Once);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OpenRecent_APackLastOpenedEditable_IsEditableAgain_UnlessItIsAGamePack(bool isGamePack)
+        {
+            var container = LoaderReturns(isReadOnly: false);
+            var readOnly = new Mock<IPackFileContainer>().Object;
+            _loader.Setup(x => x.IsCaPack(_packPath)).Returns(isGamePack);
+            _loader.Setup(x => x.CreateFromPackFile(PackFileContainerType.Normal, _packPath, true)).Returns(readOnly);
+            var command = new OpenRecentPackCommand(_packFileService.Object, _loader.Object, CreateUiCommandFactory().Object, _dialogs.Object, new LocalizationManager());
+            command.Configure(new RecentPackFileInfo(_packPath, PackFileContainerType.Normal, false));
+
+            command.Execute();
+
+            _packFileService.Verify(x => x.AddContainer(container.Object, true), Times.Exactly(isGamePack ? 0 : 1));
+            _packFileService.Verify(x => x.AddContainer(readOnly, false), Times.Exactly(isGamePack ? 1 : 0));
         }
 
         [Test]
@@ -68,7 +114,7 @@ namespace E2EVerification
         {
             _packFileService.Setup(x => x.IsPackFileLoaded(_packPath)).Returns(true);
 
-            CreateCommand().Open(_packPath);
+            OpenForEditing();
 
             _loader.VerifyNoOtherCalls();
             _dialogs.Verify(x => x.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>()), Times.Once);
@@ -79,7 +125,7 @@ namespace E2EVerification
         {
             File.Delete(_packPath);
 
-            CreateCommand().Open(_packPath);
+            OpenForEditing();
 
             _loader.VerifyNoOtherCalls();
             _packFileService.Verify(x => x.AddContainer(It.IsAny<IPackFileContainer>(), It.IsAny<bool>(), It.IsAny<bool>()), Times.Never);
@@ -91,7 +137,7 @@ namespace E2EVerification
         {
             var container = LoaderReturns(isReadOnly: true);
 
-            CreateCommand().Open(_packPath);
+            OpenForEditing();
 
             _packFileService.Verify(x => x.AddContainer(container.Object, false), Times.Once);
         }

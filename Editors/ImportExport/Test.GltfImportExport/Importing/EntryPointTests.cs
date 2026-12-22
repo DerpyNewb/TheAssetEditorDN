@@ -26,7 +26,7 @@ public class EntryPointTests
     static (RootTreeNode Root, TreeNode Rmv2, TreeNode Dds, TreeNode Folder) Tree(bool isCa)
     {
         var pfs = PackFileServiceTestHelper.Create();
-        var container = pfs.CreateNewPackFileContainer("tree", PackFileCAType.MOD);
+        var container = pfs.CreateNewPackFileContainer("tree", PackFileType.MOD);
         pfs.AddFilesToPack(container, [
             new NewPackFileEntry("models", PackFile.CreateFromBytes("thing.rigid_model_v2", [0])),
             new NewPackFileEntry("models", PackFile.CreateFromBytes("thing.dds", [0])),

@@ -61,7 +61,7 @@ namespace AssetEditor.UiCommands
 
             using var busy = BusyWork.Doing($"Opening the project {Path.GetFileNameWithoutExtension(project.FilePath)}");
             var folderPack = _systemFolderContainerFactory.Create(project.FilePath);
-            // Refused, e.g. already open or no game packs loaded: don't make a project that isn't loaded the editable pack
+            // Refused, e.g. already open: don't make a project that isn't loaded the editable pack
             if (_packFileService.AddContainer(folderPack) == null)
             {
                 (folderPack as IDisposable)?.Dispose();

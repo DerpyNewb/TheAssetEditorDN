@@ -195,7 +195,7 @@ public class BlenderRunnerTests
         Assert.That(new Editors.GltfImportExport.Exporting.Exporters.RmvToBlender.RmvToBlenderExporter(pfs, runner)
             .Export(pfs.FindFile(RmvToBlenderExportTests.KarlHammer)!, blend).Ok, Is.True);
         var dest = PackFileServiceTestHelper.Create();
-        var container = dest.CreateNewPackFileContainer("dest", Shared.Core.PackFiles.Models.PackFileCAType.MOD);
+        var container = dest.CreateNewPackFileContainer("dest", Shared.Core.PackFiles.Models.PackFileType.MOD);
         var before = JobFolders();
 
         var outcome = new Editors.GltfImportExport.Importing.Importers.BlenderToRmv.BlenderImporter(dest, runner).Import(blend, container, "test", null, 0, false);

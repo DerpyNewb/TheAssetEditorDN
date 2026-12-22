@@ -33,8 +33,8 @@ namespace Test.KitbashEditor.SceneSaving
         [SetUp]
         public void Setup()
         {
-            _pfs = PackFileServiceTestHelper.Create(enforceGameFilesMustBeLoaded: false);
-            _pack = _pfs.CreateNewPackFileContainer("output", PackFileCAType.MOD, true);
+            _pfs = PackFileServiceTestHelper.Create();
+            _pack = _pfs.CreateNewPackFileContainer("output", PackFileType.MOD, true);
         }
 
         [Test]
