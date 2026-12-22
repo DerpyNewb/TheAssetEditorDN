@@ -34,10 +34,10 @@ namespace Test.E2EVerification
             var app = new ScratchApp { ServiceProvider = runner.ServiceProvider };
             foreach (var dict in new[] { $"Themes/ColourDictionaries/{Environment.GetEnvironmentVariable("SCRATCH_THEME") ?? "DarkTheme"}.xaml", "Themes/ControlColours.xaml", "Themes/Controls.xaml" })
                 app.Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(new Uri($"/AssetEditor;component/{dict}", UriKind.Relative)));
+            app.Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(new Uri("/Shared.Ui;component/Common/ValueConverters/CommonConverters.xaml", UriKind.Relative)));
 
-            var settings = runner.ServiceProvider.GetService(typeof(ApplicationSettingsService))!;
             var vmType = typeof(AssetEditor.ViewModels.MainViewModel).Assembly.GetType("AssetEditor.ViewModels.SettingsViewModel")!;
-            var vm = Activator.CreateInstance(vmType, settings, loc, runner.ServiceProvider.GetService(typeof(Shared.Ui.Common.MenuSystem.HotkeyService)));
+            var vm = Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance(runner.ServiceProvider, vmType);
             // SCRATCH_CLASH: Kitbash's Redo moved onto Undo's Ctrl+Z and the gizmo bigger cleared, to show the warning and an empty box.
             if (Environment.GetEnvironmentVariable("SCRATCH_CLASH") is { Length: > 0 })
             {
