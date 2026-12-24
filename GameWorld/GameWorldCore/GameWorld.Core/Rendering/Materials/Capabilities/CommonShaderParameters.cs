@@ -16,6 +16,8 @@ namespace GameWorld.Core.Rendering.Materials.Capabilities
         public Matrix ModelMatrix { get; set; }
 
         public float LightIntensityMult { get; set; }
+        public float DirectLightIntensity { get; set; } = 1;
+        public float EnvironmentIntensity { get; set; } = 1;
         public Vector3 LightColour { get; set; }
         public Vector4 ModelColour { get; set; } = Vector4.One;
         public IReadOnlyList<PointLight> PointLights { get; set; } = [];
@@ -27,6 +29,8 @@ namespace GameWorld.Core.Rendering.Materials.Capabilities
             effect.Parameters["EnvMapTransform"].SetValue(Matrix.CreateRotationY(EnvLightRotationsRadians_Y));
             effect.Parameters["DirLightTransform"].SetValue(Matrix.CreateRotationY(DirLightRotationRadians_Y) * Matrix.CreateRotationX(DirLightRotationRadians_X));
             effect.Parameters["LightMult"].SetValue(LightIntensityMult);
+            effect.Parameters["SunMult"].SetValue(DirectLightIntensity);
+            effect.Parameters["EnvMult"].SetValue(EnvironmentIntensity);
             effect.Parameters["World"].SetValue(ModelMatrix);
             effect.Parameters["CameraPos"].SetValue(CameraPosition);
             effect.Parameters["Constant_LightColour"].SetValue(LightColour);
@@ -46,6 +50,8 @@ namespace GameWorld.Core.Rendering.Materials.Capabilities
             DirLightRotationRadians_X = parameters.DirLightRotationRadians_X;
             DirLightRotationRadians_Y = parameters.DirLightRotationRadians_Y;
             LightIntensityMult = parameters.LightIntensityMult;
+            DirectLightIntensity = parameters.DirectLightIntensity;
+            EnvironmentIntensity = parameters.EnvironmentIntensity;
             LightColour = parameters.LightColour;
             ModelColour = parameters.ModelColour;
             PointLights = parameters.PointLights;
@@ -64,6 +70,8 @@ namespace GameWorld.Core.Rendering.Materials.Capabilities
                 DirLightRotationRadians_Y = DirLightRotationRadians_Y,
                 ModelMatrix = ModelMatrix,
                 LightIntensityMult = LightIntensityMult,
+                DirectLightIntensity = DirectLightIntensity,
+                EnvironmentIntensity = EnvironmentIntensity,
                 ModelColour = ModelColour,
                 PointLights = PointLights,
             };

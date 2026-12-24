@@ -87,7 +87,7 @@
   "EditorHost.Menu.ResetLayout": "Reset layout",
   "AnimationPlayer.SpeedTooltip": "Plays the animation slower, with its meta effects and tag flashes, to watch timing closely.",
   "EditorHost.Menu.Lighting": "Lighting...",
-  "EditorHost.Menu.Lighting.ToolTip": "The Kitbash editor's render settings: the light's intensity, colour and turn, which light the models and lit smoke, and the grid",
+  "EditorHost.Menu.Lighting.ToolTip": "The Kitbash editor's render settings: the light's intensity, colour and turn, which light the models and lit smoke, the sky around them, and the grid",
   "EditorHost.Menu.Screenshot": "Screenshot",
   "EditorHost.Menu.Screenshot.ToolTip": "Saves the next frame at twice the view's size where the Kitbash editor's PhotoStudio saves its screenshots, and opens that folder",
   "TextEditor.SaveWithError": "{0}\n\nThe file might not work. Save anyway?",

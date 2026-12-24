@@ -2,6 +2,7 @@
 using CommunityToolkit.Diagnostics;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.Rendering;
+using GameWorld.Core.Rendering.Sky;
 using GameWorld.Core.WpfWindow;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -46,6 +47,7 @@ namespace GameWorld.Core.Components.Rendering
         readonly BlendState _addLight = new() { ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One, AlphaSourceBlend = Blend.Zero, AlphaDestinationBlend = Blend.One };
         RenderTarget2D _screenRenderTarget;
         RenderTarget2D? _depthRenderTarget;
+        SceneSky? _sky;
 
         public SpriteBatch CommonSpriteBatch { get; private set; }
         public SpriteFont DefaultFont { get; private set; }
@@ -121,6 +123,17 @@ namespace GameWorld.Core.Components.Rendering
             RasterStateHelper.Rebuild(_rasterStates, _cullingEnabled, _bigSceneDepthBiasMode, _graphicsResourceCreator);
         }
 
+        public SkySource? Sky => _sky?.Source;
+
+        public void SetSky(SkySource? source)
+        {
+            var sky = source == null ? null : new SceneSky(source, _resourceLibrary.LoadPanorama(source), _deviceResolverComponent.Device, _graphicsResourceCreator);
+            _sky?.Dispose(_graphicsResourceCreator);
+            _sky = sky;
+        }
+
+        public List<SkySource> FindSkies() => _resourceLibrary.FindSkies();
+
         public bool BackfaceCulling { get => _cullingEnabled; set => RebuildRasterStates(value, _bigSceneDepthBiasMode); }
         public bool LargeSceneCulling { get => _bigSceneDepthBiasMode; set => RebuildRasterStates(_cullingEnabled, value); }
 
@@ -190,6 +203,7 @@ namespace GameWorld.Core.Components.Rendering
             {
                 PointLights = _renderItems[RenderBuckedId.Transparent].OfType<ILightSource>().SelectMany(x => x.Lights()).Take(CommonShaderParameters.MaxPointLights).ToList()
             };
+            _resourceLibrary.UseSky(_sky);
             var backgroundColour = ApplicationSettingsHelper.GetEnumAsColour(_applicationSettingsService.CurrentSettings.RenderEngineBackgroundColour);
 
             _normalRenderTarget = RenderTargetHelper.GetRenderTarget(device, _normalRenderTarget, imageUpScale, _graphicsResourceCreator, screenWidth, screenHeight);
@@ -206,6 +220,14 @@ namespace GameWorld.Core.Components.Rendering
                 commonShaderParameters = commonShaderParameters with { SceneDepth = DrawSceneDepth(device, commonShaderParameters) };
             device.SetRenderTarget(_normalRenderTarget);
             device.Clear(Color.Transparent);
+
+            if (_sky != null && _sceneLightParameters.ShowSky)
+            {
+                var viewport = device.Viewport;
+                SetSquareViewport(device);
+                _sky.Draw(device, _resourceLibrary.GetStaticEffect(ShaderTypes.Sky), commonShaderParameters);
+                device.Viewport = viewport;
+            }
 
             // 2D drawing: every item in these buckets is an overlay (labels, the axis widget, FPS and stats text)
             if (drawGuides)
@@ -442,6 +464,8 @@ namespace GameWorld.Core.Components.Rendering
 
             CommonSpriteBatch = _graphicsResourceCreator.DisposeTracked(CommonSpriteBatch);
 
+            _sky?.Dispose(_graphicsResourceCreator);
+            _sky = null;
             _bloomFilter?.Dispose();
             _addLight.Dispose();
             _normalRenderTarget = _graphicsResourceCreator.DisposeTracked(_normalRenderTarget);

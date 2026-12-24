@@ -1,8 +1,11 @@
 ﻿using System.Windows;
 using GameWorld.Core.Components.Grid;
 using GameWorld.Core.Components.Rendering;
+using GameWorld.Core.Rendering.Sky;
+using Microsoft.Win32;
 using Microsoft.Xna.Framework;
 using Shared.Ui.BaseDialogs.ColourPickerButton;
+using Shared.Ui.Common;
 
 namespace Editors.Shared.Core.Common.RenderSettingsDialog
 {
@@ -32,11 +35,19 @@ namespace Editors.Shared.Core.Common.RenderSettingsDialog
                 EnvLightRotationY = sceneRenderParameterStore.EnvLightRotationDegrees_Y,
                 DirectLightRotationX = sceneRenderParameterStore.DirLightRotationDegrees_X,
                 DirectLightRotationY = sceneRenderParameterStore.DirLightRotationDegrees_Y,
+                DirectLightIntensity = sceneRenderParameterStore.DirectLightIntensity,
+                ShowSky = sceneRenderParameterStore.ShowSky,
+                EnvironmentIntensity = sceneRenderParameterStore.EnvironmentIntensity,
 
                 FactionColour0 = new ColourPickerViewModel(sceneRenderParameterStore.FactionColour0, ColourChanged),
                 FactionColour1 = new ColourPickerViewModel(sceneRenderParameterStore.FactionColour1, ColourChanged),
                 FactionColour2 = new ColourPickerViewModel(sceneRenderParameterStore.FactionColour2, ColourChanged)
             };
+
+            _model.Environments.Add(new EnvironmentChoice(LocExtension.GetText("KitbashTool.RenderSettings.BuiltInEnvironment"), null));
+            if (renderEngineComponent.Sky is { } sky)
+                _model.Environments.Add(new EnvironmentChoice(sky.Name, sky));
+            _model.Environment = _model.Environments.Last();
 
             _model.PropertyChanged += OnModelChanged;
 
@@ -46,9 +57,68 @@ namespace Editors.Shared.Core.Common.RenderSettingsDialog
             ContentRendered += Window_OnContentRendered;
         }
 
-        private void Window_OnContentRendered(object sender, EventArgs e)
+        private async void Window_OnContentRendered(object sender, EventArgs e)
         {
             InvalidateVisual();
+            await ListSkies();
+        }
+
+        internal async Task ListSkies()
+        {
+            var skies = await Task.Run(_renderEngineComponent.FindSkies);
+            var current = _renderEngineComponent.Sky;
+            var at = current is { FromDisk: true } ? 2 : 1;
+            foreach (var sky in skies)
+            {
+                if (sky == current)
+                    at = _model.Environments.IndexOf(_model.Environment!) + 1;
+                else
+                    _model.Environments.Insert(at++, new EnvironmentChoice(sky.Name, sky));
+            }
+        }
+
+        private void OpenSky_OnClick(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog { Filter = $"{LocExtension.GetText("KitbashTool.RenderSettings.SkyFiles")} ({PanoramaReader.FileFilter})|{PanoramaReader.FileFilter}" };
+            if (dialog.ShowDialog(this) == true)
+                OpenSky(dialog.FileName);
+        }
+
+        internal void OpenSky(string path)
+        {
+            var sky = SkySource.OnDisk(path);
+            var choice = _model.Environments.FirstOrDefault(x => x.Sky == sky);
+            if (choice == null)
+            {
+                choice = new EnvironmentChoice(sky.Name, sky);
+                _model.Environments.Insert(1, choice);
+            }
+            _model.Environment = choice;
+        }
+
+        private void LoadEnvironment()
+        {
+            var picked = _model.Environment;
+            var sky = picked?.Sky;
+            if (sky == _renderEngineComponent.Sky)
+                return;
+            using var _ = new WaitCursor();
+            try
+            {
+                _renderEngineComponent.SetSky(sky);
+                _model.EnvironmentError = "";
+            }
+            catch (Exception e)
+            {
+                _model.EnvironmentError = e.Message;
+                // Later: the list is still handing over the pick that failed, and would go on showing it
+                Dispatcher.BeginInvoke(() =>
+                {
+                    _model.Environment = _model.Environments.First(x => x.Sky == _renderEngineComponent.Sky);
+                    if (sky!.FromDisk)
+                        _model.Environments.Remove(picked!);
+                });
+            }
         }
 
         private void ColourChanged(Vector3 _)
@@ -58,6 +128,9 @@ namespace Editors.Shared.Core.Common.RenderSettingsDialog
 
         private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
+            if (e?.PropertyName == nameof(RenderSettingsModel.Environment))
+                LoadEnvironment();
+
             _renderEngineComponent.BackfaceCulling = _model.UseBackfaceCulling;
             _renderEngineComponent.LargeSceneCulling = _model.UseBigSceneCulling;
 
@@ -70,6 +143,9 @@ namespace Editors.Shared.Core.Common.RenderSettingsDialog
             _sceneRenderParameterStore.EnvLightRotationDegrees_Y = _model.EnvLightRotationY;
             _sceneRenderParameterStore.DirLightRotationDegrees_X = _model.DirectLightRotationX;
             _sceneRenderParameterStore.DirLightRotationDegrees_Y = _model.DirectLightRotationY;
+            _sceneRenderParameterStore.DirectLightIntensity = _model.DirectLightIntensity;
+            _sceneRenderParameterStore.ShowSky = _model.ShowSky;
+            _sceneRenderParameterStore.EnvironmentIntensity = _model.EnvironmentIntensity;
 
             _sceneRenderParameterStore.FactionColour0 = _model.FactionColour0.SelectedColour;
             _sceneRenderParameterStore.FactionColour1 = _model.FactionColour1.SelectedColour;

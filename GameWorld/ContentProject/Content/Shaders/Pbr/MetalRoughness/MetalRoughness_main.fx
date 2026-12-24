@@ -105,7 +105,7 @@ float4 DefaultPixelShader(in PixelInputType input, bool bIsFrontFace : SV_IsFron
     float unchartedSunFactor = 3.0f;
     
     //  Light the pixel...    
-    float3 hdr_linear_col = standard_lighting_model_directional_light(get_sun_colour() * unchartedSunFactor, rotatedNormalizedLightDirection, normalizedViewDirection, slm_uncompressed);
+    float3 hdr_linear_col = standard_lighting_model_directional_light(get_sun_colour() * unchartedSunFactor * SunMult, rotatedNormalizedLightDirection, normalizedViewDirection, slm_uncompressed);
 
     // Apply global constant light colour so the scene lighting can be globally tuned
     hdr_linear_col *= Constant_LightColour;

@@ -72,7 +72,7 @@
   "VfxEditor.ARigidModelV2FromThe": "从已加载的 Pack 中选择一个 .rigid_model_v2，放在特效所在位置作为参考。仅用于预览，不会写入文件。",
   "VfxEditor.Clear": "清除",
   "VfxEditor.Lighting": "光照...",
-  "VfxEditor.TheKitbashEditorSRenderSettings": "Kitbash 编辑器的渲染设置：光照的强度、颜色和旋转（受光烟雾和模型一样会受其影响），以及网格",
+  "VfxEditor.TheKitbashEditorSRenderSettings": "Kitbash 编辑器的渲染设置：光照的强度、颜色和旋转（受光烟雾和模型一样会受其影响）、周围的天空，以及网格",
   "VfxEditor.Screenshot": "截图",
   "VfxEditor.SavesTheNextFrameAtTwice": "以视图两倍的尺寸保存下一帧，保存到 Kitbash 编辑器的 PhotoStudio 存放截图的位置，并打开该文件夹",
   "VfxEditor.WhatThePreviewCouldNotFind": "预览无法找到的内容，以及它省略的内容"

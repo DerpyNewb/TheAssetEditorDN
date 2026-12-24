@@ -87,7 +87,7 @@
   "EditorHost.Menu.ResetLayout": "重置布局",
   "AnimationPlayer.SpeedTooltip": "放慢动画播放速度，元数据特效和标签闪烁同步放慢，便于仔细查看时间点。",
   "EditorHost.Menu.Lighting": "灯光...",
-  "EditorHost.Menu.Lighting.ToolTip": "打开 Kitbash 编辑器的渲染设置：灯光强度、颜色和方向（照亮模型和受光烟雾）以及网格",
+  "EditorHost.Menu.Lighting.ToolTip": "打开 Kitbash 编辑器的渲染设置：灯光强度、颜色和方向（照亮模型和受光烟雾）、周围的天空以及网格",
   "EditorHost.Menu.Screenshot": "截图",
   "EditorHost.Menu.Screenshot.ToolTip": "以视图两倍大小保存下一帧到 Kitbash 编辑器 PhotoStudio 的截图文件夹，并打开该文件夹",
   "TextEditor.SaveWithError": "{0}\n\n该文件可能无法正常使用。仍要保存吗？",

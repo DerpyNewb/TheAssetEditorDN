@@ -735,7 +735,7 @@ namespace Test.AnimationMeta
                 light?.Begin(0);
                 light?.Move(100, System.Windows.Input.ModifierKeys.None);
                 Assert.That((store.LightIntensityMult, scrubs.Select(x => x?.Mode)), Is.EqualTo((2f, new Shared.Ui.Common.Behaviors.ScrubMode?[]
-                    { Shared.Ui.Common.Behaviors.ScrubMode.Decimal, Shared.Ui.Common.Behaviors.ScrubMode.Integer, Shared.Ui.Common.Behaviors.ScrubMode.Integer, Shared.Ui.Common.Behaviors.ScrubMode.Integer })));
+                    { Shared.Ui.Common.Behaviors.ScrubMode.Decimal, Shared.Ui.Common.Behaviors.ScrubMode.Decimal, Shared.Ui.Common.Behaviors.ScrubMode.Integer, Shared.Ui.Common.Behaviors.ScrubMode.Integer, Shared.Ui.Common.Behaviors.ScrubMode.Decimal, Shared.Ui.Common.Behaviors.ScrubMode.Integer })));
             }
             finally
             {

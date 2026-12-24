@@ -2,6 +2,8 @@
 using Microsoft.Xna.Framework.Graphics;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
+using GameWorld.Core.Rendering.Sky;
+using System.IO;
 
 namespace GameWorld.Core.Rendering
 {
@@ -19,7 +21,8 @@ namespace GameWorld.Core.Rendering
         Grid,
         VertexPoint,
         EdgeQuad,
-        Particle
+        Particle,
+        Sky
     }
 
     public class ResourceLibrary
@@ -65,20 +68,16 @@ namespace GameWorld.Core.Rendering
                 LoadEffect("Shaders\\InstancingShader", ShaderTypes.GeometryInstance);
                 LoadEffect("Shaders\\VertexPointShader", ShaderTypes.VertexPoint);
                 LoadEffect("Shaders\\EdgeQuadShader", ShaderTypes.EdgeQuad);
-                var particle = LoadEffect("Shaders\\Particle", ShaderTypes.Particle);
+                LoadEffect("Shaders\\Particle", ShaderTypes.Particle);
+                LoadEffect("Shaders\\Sky", ShaderTypes.Sky);
 
                 _pbrDiffuse = _content.Load<TextureCube>("textures\\phazer\\DiffuseAmbientLightCubeMap");
                 _pbrSpecular= _content.Load<TextureCube>("textures\\phazer\\SpecularAmbientLightCubemap");
                 _pbrLut = _content.Load<Texture2D>("textures\\phazer\\Brdf_rgba32f_raw");
                 
-                mr.Parameters["tex_cube_diffuse"]?.SetValue(_pbrDiffuse);
-                mr.Parameters["tex_cube_specular"]?.SetValue(_pbrSpecular);
                 mr.Parameters["specularBRDF_LUT"]?.SetValue(_pbrLut);
-                sg.Parameters["tex_cube_diffuse"]?.SetValue(_pbrDiffuse);
-                sg.Parameters["tex_cube_specular"]?.SetValue(_pbrSpecular);
                 sg.Parameters["specularBRDF_LUT"]?.SetValue(_pbrLut);
-                // A lit particle takes the sky's light off the cube a model takes it off.
-                particle.Parameters["AmbientCube"]?.SetValue(_pbrDiffuse);
+                UseSky(null);
 
                 // Last, so the next 3D editor tries again if something failed to load
                 _isInitialized = true;
@@ -89,6 +88,29 @@ namespace GameWorld.Core.Rendering
                 throw;
             }
         }
+
+        /// <summary>Lights what is drawn next with a sky, or with the built-in cubemaps. Every 3D view shares the shaders, so each one
+        /// says so before it draws.</summary>
+        public void UseSky(SceneSky? sky)
+        {
+            var (diffuse, reflections) = (sky?.Diffuse ?? _pbrDiffuse, sky?.Reflections ?? _pbrSpecular);
+            foreach (var type in new[] { ShaderTypes.Pbs_MetalRough, ShaderTypes.Pbr_SpecGloss })
+            {
+                _cachedShaders[type].Parameters["tex_cube_diffuse"]?.SetValue(diffuse);
+                _cachedShaders[type].Parameters["tex_cube_specular"]?.SetValue(reflections);
+            }
+            // A lit particle takes the sky's light off the cube a model takes it off.
+            _cachedShaders[ShaderTypes.Particle].Parameters["AmbientCube"]?.SetValue(diffuse);
+        }
+
+        public Panorama LoadPanorama(SkySource source)
+        {
+            var content = source.FromDisk ? File.ReadAllBytes(source.Path)
+                : (_pfs.FindFile(source.Path) ?? throw new FileNotFoundException($"No loaded pack has {source.Path}.")).DataSource.ReadData();
+            return PanoramaReader.Read(source.Path, content);
+        }
+
+        public List<SkySource> FindSkies() => SkySource.InPacks(_pfs);
 
         // The shared device, for the content manager above
         sealed class SharedDeviceServices(GraphicsDevice graphicsDevice) : IServiceProvider, IGraphicsDeviceService

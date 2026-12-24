@@ -130,7 +130,9 @@ namespace GameWorld.Core.Components
         public void ResetLightingParams()
         {
             _sceneRenderParametersStore.LightIntensityMult = 1.0f;
-            _sceneRenderParametersStore.EnvLightRotationDegrees_Y = 20.0f;
+            _sceneRenderParametersStore.DirectLightIntensity = 1.0f;
+            _sceneRenderParametersStore.EnvironmentIntensity = 1.0f;
+            _sceneRenderParametersStore.EnvLightRotationDegrees_Y = 0.0f;
             _sceneRenderParametersStore.DirLightRotationDegrees_X = 0.0f;
             _sceneRenderParametersStore.DirLightRotationDegrees_Y = 0.0f;
         }

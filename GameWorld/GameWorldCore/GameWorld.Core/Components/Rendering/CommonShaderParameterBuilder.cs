@@ -10,7 +10,7 @@ namespace GameWorld.Core.Components.Rendering
             // Light follows camera rotation for better model visibility
             float dirLightRotX = MathHelper.ToRadians(sceneLightParameters.DirLightRotationDegrees_X) + camera.Pitch;
             float dirLightRotY = MathHelper.ToRadians(sceneLightParameters.DirLightRotationDegrees_Y) + camera.Yaw;
-            float envLightRotY = MathHelper.ToRadians(sceneLightParameters.EnvLightRotationDegrees_Y) + camera.Yaw;
+            float envLightRotY = MathHelper.ToRadians(sceneLightParameters.EnvLightRotationDegrees_Y);
 
             var commonShaderParameters = new CommonShaderParameters(
                 camera.ViewMatrix,
@@ -27,7 +27,11 @@ namespace GameWorld.Core.Components.Rendering
                 sceneLightParameters.LightColour,
                 viewportHeight,
                 viewportWidth
-                );
+                )
+            {
+                DirectLightIntensity = sceneLightParameters.DirectLightIntensity,
+                EnvironmentIntensity = sceneLightParameters.EnvironmentIntensity,
+            };
 
             return commonShaderParameters;
         }

@@ -21,6 +21,10 @@ namespace GameWorld.Core.Rendering
         /// <summary>Multiplies the model's colour and is its alpha: a rigid particle's colour off its chain. White and opaque by default.</summary>
         public Vector4 ModelColour { get; init; } = Vector4.One;
 
+        public float DirectLightIntensity { get; init; } = 1;
+
+        public float EnvironmentIntensity { get; init; } = 1;
+
         /// <summary>The VFX preview's light particles this frame, which light the solid scene as well as the ground; the shaders take
         /// the first <see cref="MaxPointLights"/>.</summary>
         public IReadOnlyList<PointLight> PointLights { get; init; } = [];

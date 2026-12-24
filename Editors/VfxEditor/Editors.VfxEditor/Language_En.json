@@ -72,7 +72,7 @@
   "VfxEditor.ARigidModelV2FromThe": "A .rigid_model_v2 from the loaded packs to stand where the effect is, as a guide. The preview only; nothing is written to the file.",
   "VfxEditor.Clear": "Clear",
   "VfxEditor.Lighting": "Lighting...",
-  "VfxEditor.TheKitbashEditorSRenderSettings": "The Kitbash editor's render settings: the light's intensity, colour and turn, which lit smoke takes as the models do, and the grid",
+  "VfxEditor.TheKitbashEditorSRenderSettings": "The Kitbash editor's render settings: the light's intensity, colour and turn, which lit smoke takes as the models do, the sky around them, and the grid",
   "VfxEditor.Screenshot": "Screenshot",
   "VfxEditor.SavesTheNextFrameAtTwice": "Saves the next frame at twice the view's size where the Kitbash editor's PhotoStudio saves its screenshots, and opens that folder",
   "VfxEditor.WhatThePreviewCouldNotFind": "What the preview could not find, and what it leaves out"

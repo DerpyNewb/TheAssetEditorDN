@@ -140,6 +140,7 @@ namespace GameWorld.Core.Vfx
                 effect.Parameters["SunDirection"].SetValue(toSun);
                 effect.Parameters["SunColour"].SetValue(sun);
                 effect.Parameters["AmbientColour"].SetValue(sky);
+                effect.Parameters["EnvMapTransform"].SetValue(Matrix.CreateRotationY(parameters.EnvLightRotationsRadians_Y));
                 effect.Parameters["CameraBack"].SetValue(Vector3.Normalize(new Vector3(parameters.View.M13, parameters.View.M23, parameters.View.M33)));
                 effect.Parameters["Scattering"].SetValue(new Vector4(l.Small, l.Large, l.Directionality, l.Emissive));
                 effect.Parameters["AverageSize"].SetValue(l.AverageSize);
@@ -229,7 +230,7 @@ namespace GameWorld.Core.Vfx
         {
             var turn = Matrix.CreateRotationY(p.DirLightRotationRadians_Y) * Matrix.CreateRotationX(p.DirLightRotationRadians_X);
             var toSun = Vector3.Normalize(Vector3.TransformNormal(Vector3.Normalize(new Vector3(0.1f, 0.1f, 1)), turn));
-            return (toSun, p.LightColour * SunStrength(p), p.LightColour * (0.261f * p.LightIntensityMult));
+            return (toSun, p.LightColour * (SunStrength(p) * p.DirectLightIntensity), p.LightColour * (0.261f * p.LightIntensityMult * p.EnvironmentIntensity));
         }
 
         /// <summary>The light a face square to the sun takes, before the light colour: 20000 x 3 x the intensity x sin^2(0.5 deg).</summary>

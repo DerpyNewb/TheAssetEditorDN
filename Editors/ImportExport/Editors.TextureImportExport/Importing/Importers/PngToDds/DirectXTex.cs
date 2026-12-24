@@ -4,8 +4,8 @@ using DirectXTexNet;
 namespace Editors.TextureImportExport.Importing.Importers.PngToDds
 {
     /// <summary>DirectXTexNet's <see cref="TexHelper"/>, with its native half loaded from beside this assembly.
-    /// <see cref="TexHelper.Instance"/> only looks under AppContext.BaseDirectory, the exe's folder, but this plugin's
-    /// packages are in its own folder in AssetEditor's Plugins folder.</summary>
+    /// <see cref="TexHelper.Instance"/> only looks under AppContext.BaseDirectory, the exe's folder, which it is only in while AssetEditor
+    /// itself uses the package; otherwise it is in this plugin's folder.</summary>
     public static class DirectXTex
     {
         const string ImplementationFile = "DirectXTexNetImpl.dll";

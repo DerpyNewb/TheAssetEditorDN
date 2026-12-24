@@ -14,6 +14,8 @@ float4x4 EnvMapTransform;
 float4x4 DirLightTransform;
 
 float LightMult = 1;
+float SunMult = 1;
+float EnvMult = 1;
 
 bool debug = true;
 float exposure = 1;
@@ -42,6 +44,11 @@ float3 PointLightAt(int i, float3 position, out float3 direction)
     float3 to = PointLights[i].xyz - position;
     direction = normalize(to);
     return PointLightColours[i].rgb * LightFalloff(length(to) / max(PointLights[i].w, 0.0001));
+}
+
+float3 TurnToEnvironment(float3 direction)
+{
+    return mul(direction, (float3x3) EnvMapTransform);
 }
 
 // Textures

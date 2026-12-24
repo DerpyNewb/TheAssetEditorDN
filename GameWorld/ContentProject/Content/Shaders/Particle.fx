@@ -88,6 +88,7 @@ float3 AmbientColour;
 float3 CameraBack;
 float4 Scattering;
 float AverageSize;
+float4x4 EnvMapTransform;
 TextureCube AmbientCube;
 samplerCUBE AmbientSampler = sampler_state
 {
@@ -205,7 +206,7 @@ float3 ParticleLight(float3 n, float width)
 	float rayleigh = 0.059683 * (1 + c * c);
 	float henyey = (1 - g) * (1 - g) * 0.079577 / pow(max(1 + g * g - 2 * g * c, 0.000001), 1.5);
 	float sun = sigma > 0 ? saturate((small * rayleigh + large * henyey) / sigma * (1 - through) + through) : 0;
-	return lerp(sun * SunColour, Scattering.www, saturate(Scattering.w)) + texCUBE(AmbientSampler, n).rgb * AmbientColour;
+	return lerp(sun * SunColour, Scattering.www, saturate(Scattering.w)) + texCUBE(AmbientSampler, mul(n, (float3x3)EnvMapTransform)).rgb * AmbientColour;
 }
 
 // Straight alpha adds its colour times its alpha, premultiplied its colour as drawn (ParticleRenderItem.BlendFor).

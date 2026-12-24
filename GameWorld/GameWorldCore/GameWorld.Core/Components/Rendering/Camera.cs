@@ -221,10 +221,13 @@ namespace GameWorld.Core.Components.Rendering
         private Matrix CreateProjection(float aspectRatio)
         {
             var projection = CurrentProjectionType == ProjectionType.Perspective
-                ? Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspectRatio, 0.01f, 25000f)
-                : Matrix.CreateOrthographic(OrthoSize * aspectRatio, OrthoSize, 0.01f, 25000f);
-            return projection * Matrix.CreateScale(-1, 1, 1);
+                ? PerspectiveProjection(aspectRatio)
+                : Matrix.CreateOrthographic(OrthoSize * aspectRatio, OrthoSize, 0.01f, 25000f) * Matrix.CreateScale(-1, 1, 1);
+            return projection;
         }
+
+        public static Matrix PerspectiveProjection(float aspectRatio) =>
+            Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, aspectRatio, 0.01f, 25000f) * Matrix.CreateScale(-1, 1, 1);
 
         private void InvalidateView()
         {

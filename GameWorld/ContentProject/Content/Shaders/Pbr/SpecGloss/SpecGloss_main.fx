@@ -82,7 +82,7 @@ float4 mainPS(in PixelInputType input, bool bIsFrontFace : SV_IsFrontFace) : SV_
     const float3 diretLightColor = float3(1, 1, 1); // TODO: make cpu side constant    
     
     // Light the pixel...
-    float3 hdr_linear_col = standard_lighting_model_directional_light(diretLightColor * directlightIntensity, rotatedNormalizedLightDirection, normalizedViewDirection, standard_mat);
+    float3 hdr_linear_col = standard_lighting_model_directional_light(diretLightColor * directlightIntensity * SunMult, rotatedNormalizedLightDirection, normalizedViewDirection, standard_mat);
 
     // Apply global constant light colour so the scene lighting can be globally tuned
     hdr_linear_col *= Constant_LightColour;

@@ -57,10 +57,10 @@
             </DockPanel>
         </basedialogs:AeAttribute>
 
-        <basedialogs:AeAttribute DockPanel.Dock="Top" LabelText="{loc:Loc KitbashTool.RenderSettings.EnvLightRotationX}" LabelWidth="150">
-            <TextBox Margin="2" Text="{Binding EnvLightRotationY, UpdateSourceTrigger=LostFocus}" MaxLength="8"  VerticalContentAlignment="Center" Width="100" HorizontalAlignment="Left" HorizontalContentAlignment="Right">
+        <basedialogs:AeAttribute DockPanel.Dock="Top" LabelText="{loc:Loc KitbashTool.RenderSettings.DirectLightIntensity}" LabelWidth="150">
+            <TextBox Margin="2" Text="{Binding DirectLightIntensity, UpdateSourceTrigger=LostFocus}" MaxLength="8"  VerticalContentAlignment="Center" Width="100" HorizontalAlignment="Left" HorizontalContentAlignment="Right">
                 <b:Interaction.Behaviors>
-                    <behaviors:NumberScrubBehavior Mode="Integer"/>
+                    <behaviors:NumberScrubBehavior/>
                 </b:Interaction.Behaviors>
             </TextBox>
         </basedialogs:AeAttribute>
@@ -75,6 +75,46 @@
 
         <basedialogs:AeAttribute DockPanel.Dock="Top" LabelText="{loc:Loc KitbashTool.RenderSettings.DirectLightRotationY}" LabelWidth="150">
             <TextBox Margin="2" Text="{Binding DirectLightRotationY, UpdateSourceTrigger=LostFocus}" MaxLength="8"  VerticalContentAlignment="Center" Width="100" HorizontalAlignment="Left" HorizontalContentAlignment="Right">
+                <b:Interaction.Behaviors>
+                    <behaviors:NumberScrubBehavior Mode="Integer"/>
+                </b:Interaction.Behaviors>
+            </TextBox>
+        </basedialogs:AeAttribute>
+
+        <basedialogs:AeAttribute DockPanel.Dock="Top" LabelText="{loc:Loc KitbashTool.RenderSettings.Environment}" LabelWidth="150">
+            <DockPanel LastChildFill="False">
+                <ComboBox Margin="2" Width="200" ItemsSource="{Binding Environments}" DisplayMemberPath="Name" TextSearch.TextPath="Name" SelectedItem="{Binding Environment, Mode=TwoWay}"
+                          ToolTip="{loc:Loc KitbashTool.RenderSettings.EnvironmentTooltip}"/>
+                <Button Margin="2" Padding="8,0" Content="{loc:Loc KitbashTool.RenderSettings.OpenSky}" Click="OpenSky_OnClick" ToolTip="{loc:Loc KitbashTool.RenderSettings.OpenSkyTooltip}"/>
+            </DockPanel>
+        </basedialogs:AeAttribute>
+
+        <TextBlock DockPanel.Dock="Top" Text="{Binding EnvironmentError}" Foreground="Red" TextWrapping="Wrap" MaxWidth="440" Margin="5,0,5,2">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <basedialogs:AeAttribute DockPanel.Dock="Top" LabelText="{loc:Loc KitbashTool.RenderSettings.ShowSky}" LabelWidth="150">
+            <CheckBox IsChecked="{Binding ShowSky, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" IsEnabled="{Binding HasSky}"/>
+        </basedialogs:AeAttribute>
+
+        <basedialogs:AeAttribute DockPanel.Dock="Top" LabelText="{loc:Loc KitbashTool.RenderSettings.EnvironmentIntensity}" LabelWidth="150">
+            <TextBox Margin="2" Text="{Binding EnvironmentIntensity, UpdateSourceTrigger=LostFocus}" MaxLength="8"  VerticalContentAlignment="Center" Width="100" HorizontalAlignment="Left" HorizontalContentAlignment="Right">
+                <b:Interaction.Behaviors>
+                    <behaviors:NumberScrubBehavior/>
+                </b:Interaction.Behaviors>
+            </TextBox>
+        </basedialogs:AeAttribute>
+
+        <basedialogs:AeAttribute DockPanel.Dock="Top" LabelText="{loc:Loc KitbashTool.RenderSettings.EnvLightRotationX}" LabelWidth="150">
+            <TextBox Margin="2" Text="{Binding EnvLightRotationY, UpdateSourceTrigger=LostFocus}" MaxLength="8"  VerticalContentAlignment="Center" Width="100" HorizontalAlignment="Left" HorizontalContentAlignment="Right">
                 <b:Interaction.Behaviors>
                     <behaviors:NumberScrubBehavior Mode="Integer"/>
                 </b:Interaction.Behaviors>

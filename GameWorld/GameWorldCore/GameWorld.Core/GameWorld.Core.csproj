@@ -8,6 +8,7 @@
 	</PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="DirectXTexNet" Version="1.0.7" />
     <PackageReference Include="Pfim" Version="0.11.4" />
   </ItemGroup>
 

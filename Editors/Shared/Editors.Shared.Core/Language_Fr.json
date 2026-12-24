@@ -26,7 +26,7 @@
   "EditorHost.Menu.ResetLayout": "Réinitialiser la disposition",
   "AnimationPlayer.SpeedTooltip": "Joue l'animation plus lentement, avec ses effets de méta et le clignotement des balises, pour suivre le timing de près.",
   "EditorHost.Menu.Lighting": "Éclairage...",
-  "EditorHost.Menu.Lighting.ToolTip": "Les réglages de rendu de l'éditeur Kitbash : intensité, couleur et orientation de la lumière, qui éclaire les modèles et la fumée éclairée, et la grille",
+  "EditorHost.Menu.Lighting.ToolTip": "Les réglages de rendu de l'éditeur Kitbash : intensité, couleur et orientation de la lumière, qui éclaire les modèles et la fumée éclairée, le ciel qui les entoure, et la grille",
   "EditorHost.Menu.Screenshot": "Capture d'écran",
   "EditorHost.Menu.Screenshot.ToolTip": "Enregistre l'image suivante à deux fois la taille de la vue, là où le PhotoStudio de l'éditeur Kitbash enregistre ses captures, et ouvre ce dossier"
 }
