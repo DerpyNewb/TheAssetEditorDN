@@ -1,4 +1,6 @@
-﻿namespace Editors.KitbasherEditor.ChildEditors.PhotoStudio
+﻿using GameWorld.Core.Rendering.Sky;
+
+namespace Editors.KitbasherEditor.ChildEditors.PhotoStudio
 {
     public class PhotoStuidoSettings
     {
@@ -22,7 +24,12 @@
         public float LightColourY { get; set; }
         public float LightColourZ { get; set; }
 
-        public float EnvLightRotationY { get; set; }
+        // Not EnvLightRotationY: presets saved while that did nothing hold its old default of 20
+        public float EnvironmentRotationY { get; set; }
+        public float EnvironmentIntensity { get; set; } = 1;
+        public float DirectLightIntensity { get; set; } = 1;
+        public SkySource? Sky { get; set; }
+        public bool ShowSky { get; set; } = true;
         public float DirectLightRotationX { get; set; }
         public float DirectLightRotationY { get; set; }
     }

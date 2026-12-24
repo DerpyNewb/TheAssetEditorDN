@@ -14,7 +14,6 @@ using Test.TestingUtility.Shared;
 
 namespace Test.Editors.Shared.Core
 {
-    // The Lighting window's environment list: what it offers, what picking one does, and what a bad file does.
     [Apartment(ApartmentState.STA)]
     public class RenderSettingsWindowTests
     {
@@ -106,7 +105,7 @@ namespace Test.Editors.Shared.Core
             Pump(window);
             Assert.Multiple(() =>
             {
-                Assert.That(model.EnvironmentError, Is.Not.Empty);
+                Assert.That(model.EnvironmentError, Does.StartWith("broken.hdr can't be read."));
                 Assert.That(model.Environment!.Name, Is.EqualTo("studio.hdr"));
                 Assert.That(Names(model), Is.EqualTo(new[] { "studio.hdr" }));
                 Assert.That(_engine.Sky, Is.EqualTo(SkySource.OnDisk(file)));
@@ -115,7 +114,6 @@ namespace Test.Editors.Shared.Core
             Assert.That((model.EnvironmentError, _engine.Sky!.Name), Is.EqualTo(("", "other.hdr")));
         }
 
-        // The combo box shows what the scene has after a pick that failed, not the pick.
         [Test]
         public void TheListGoesBackAfterASkyThatCantBeRead()
         {
@@ -135,6 +133,26 @@ namespace Test.Editors.Shared.Core
             {
                 window.Close();
             }
+        }
+
+        [Test]
+        public void OpeningTheSameFileAgainReadsItAgain()
+        {
+            var (window, model) = Open();
+            var file = Hdr("studio.hdr");
+            window.OpenSky(file);
+            File.WriteAllText(file, "nothing");
+            window.OpenSky(file);
+            Pump(window);
+            Assert.Multiple(() =>
+            {
+                Assert.That(model.EnvironmentError, Does.StartWith("studio.hdr can't be read."));
+                Assert.That((model.Environment!.Name, _engine.Sky!.Name), Is.EqualTo(("studio.hdr", "studio.hdr")), "the scene still has the picture it read before");
+                Assert.That(Names(model), Is.EqualTo(new[] { "studio.hdr" }));
+            });
+            Hdr("studio.hdr");
+            window.OpenSky(file);
+            Assert.That(model.EnvironmentError, Is.Empty);
         }
 
         static void Pump(Window window) => window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);

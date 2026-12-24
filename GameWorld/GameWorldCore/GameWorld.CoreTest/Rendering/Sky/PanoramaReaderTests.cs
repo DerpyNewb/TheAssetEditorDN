@@ -3,9 +3,11 @@ using System.Runtime.InteropServices;
 using System.Text;
 using DirectXTexNet;
 using GameWorld.Core.Rendering.Sky;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.Settings;
 using Test.TestingUtility.Shared;
 
 namespace GameWorld.Core.Test.Rendering.Sky
@@ -125,6 +127,27 @@ namespace GameWorld.Core.Test.Rendering.Sky
             foreach (var (at, value) in new[] { (12, 1024), (16, 2048), (24, 2048) })
                 BitConverter.TryWriteBytes(dds.AsSpan(at), value);
             Assert.That(() => PanoramaReader.Read("volume.dds", dds), Throws.InstanceOf<InvalidDataException>().With.Message.Contains("too large"));
+        }
+
+        [Test]
+        public void AFileThatCantBeReadIsNamed([Values("sky.hdr", "sky.dds", "sky.png")] string name, [Values("", "nothing here", "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 64 +X 128\n")] string content)
+        {
+            Assert.That(() => PanoramaReader.Read(@"c:\skies\" + name, Encoding.ASCII.GetBytes(content)),
+                Throws.InstanceOf<InvalidDataException>().With.Message.StartsWith(name + " can't be read."));
+        }
+
+        [Test]
+        public void AnotherGamesSkiesAreNotListed()
+        {
+            using var runner = new AssetEditorTestRunner([]);
+            var settings = runner.ServiceProvider.GetRequiredService<ApplicationSettingsService>().CurrentSettings;
+            foreach (var game in new[] { global::Shared.Core.Games.Game.Warhammer2, global::Shared.Core.Games.Game.Warhammer3 })
+            {
+                settings.CurrentGame = game;
+                runner.PackFileService.AddFilesToPack(runner.CreateEmptyPackFile($"{game}", true),
+                    [new NewPackFileEntry(@"skyboxes\tex", PackFile.CreateFromBytes($"{game}_diffuse.dds", [0]))]);
+            }
+            Assert.That(SkySource.InPacks(runner.PackFileService).Select(x => x.Name), Is.EqualTo(new[] { "warhammer3" }));
         }
 
         [Test]

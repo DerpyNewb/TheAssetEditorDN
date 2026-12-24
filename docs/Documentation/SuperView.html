@@ -117,14 +117,17 @@
     <p><b>Lighting...</b> above the 3D view opens the render settings. <b>Environment</b> picks what surrounds the model: it is
     lit by it, reflects it, and stands in front of it.</p>
     <ul>
-        <li>The list has the built-in lighting and every sky in the loaded packs, the game's and any mod's.</li>
+        <li>The list has the built-in lighting and the skies in the loaded packs, the game's and any mod's. A mod's sky is
+        listed if it is in <code>skyboxes\tex</code> and its name ends in <code>_base_colour.dds</code> or
+        <code>_diffuse.dds</code>.</li>
         <li><b>Open file...</b> takes your own panorama (<code>.hdr</code>, <code>.dds</code>, <code>.png</code> or
         <code>.jpg</code>) or a <code>.dds</code> cubemap. A panorama is twice as wide as it is tall, or four times when it
         stops at the horizon.</li>
         <li><b>Show as background</b> hides the sky and keeps its light.</li>
         <li>To see the model lit by the sky alone, set <b>Direct light intensity</b> to 0. <b>Environment intensity</b> then
         sets how bright the sky is.</li>
-        <li>The choice lasts until the tab is closed.</li>
+        <li>The choice lasts until the tab is closed. In the Kitbash editor, a
+        <a href="Kitbash_PhotoStudio.html">Photo Studio</a> setup saves it.</li>
     </ul>
 
     <h2 id="3d">Editing tags in the 3D view</h2>

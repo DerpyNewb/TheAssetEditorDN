@@ -27,21 +27,29 @@ namespace GameWorld.Core.Rendering.Sky
             var diffuse = SkyLighting.Diffuse(panorama, _exposure);
             var reflections = SkyLighting.Reflections(panorama, _exposure);
 
-            _picture = creator.CreateTexture2D(panorama.Width, panorama.Height, false, SurfaceFormat.HalfVector4);
-            _picture.SetData(panorama.Pixels);
-            Diffuse = CreateCube(device, creator, SkyLighting.DiffuseSize, [diffuse]);
-            Reflections = CreateCube(device, creator, SkyLighting.ReflectionSize, reflections);
+            try
+            {
+                _picture = creator.CreateTexture2D(panorama.Width, panorama.Height, false, SurfaceFormat.HalfVector4);
+                _picture.SetData(panorama.Pixels);
+                Diffuse = creator.Track(new TextureCube(device, SkyLighting.DiffuseSize, false, SurfaceFormat.HalfVector4));
+                Fill(Diffuse, [diffuse]);
+                Reflections = creator.Track(new TextureCube(device, SkyLighting.ReflectionSize, true, SurfaceFormat.HalfVector4));
+                Fill(Reflections, reflections);
+            }
+            catch
+            {
+                Dispose(creator);
+                throw;
+            }
         }
 
-        static TextureCube CreateCube(GraphicsDevice device, IGraphicsResourceCreator creator, int size, HalfColour[][][] mips)
+        static void Fill(TextureCube cube, HalfColour[][][] mips)
         {
-            var cube = creator.Track(new TextureCube(device, size, mips.Length > 1, SurfaceFormat.HalfVector4));
             for (var mip = 0; mip < mips.Length; mip++)
             {
                 for (var face = 0; face < 6; face++)
                     cube.SetData((CubeMapFace)face, mip, null, mips[mip][face], 0, mips[mip][face].Length);
             }
-            return cube;
         }
 
         public void Draw(GraphicsDevice device, Effect effect, CommonShaderParameters parameters)
@@ -57,8 +65,11 @@ namespace GameWorld.Core.Rendering.Sky
             effect.Parameters["Panorama"].SetValue(_picture);
 
             (device.BlendState, device.DepthStencilState, device.RasterizerState) = (BlendState.Opaque, DepthStencilState.None, RasterizerState.CullNone);
+            // The pass leaves its own sampler on the device, and the models take whatever it holds
+            var sampler = device.SamplerStates[0];
             effect.CurrentTechnique.Passes[0].Apply();
             _quad.RenderQuad(device, -Vector2.One, Vector2.One);
+            device.SamplerStates[0] = sampler;
         }
 
         public void Dispose(IGraphicsResourceCreator creator)

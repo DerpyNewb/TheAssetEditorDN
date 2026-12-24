@@ -52,7 +52,6 @@ namespace GameWorld.Core.Test.Rendering.Sky
             Assert.That(small.Pixels.Select(x => x.ToVector3().X), Is.All.EqualTo(2));
         }
 
-        // An even sky lights every side the same, reflects the same at every roughness, and is as bright as any other.
         [TestCase(256, 128, 2f)]
         [TestCase(256, 64, 0.01f)]
         public void AnEvenSkyIsEvenLightHoweverItWasExposed(int width, int height, float brightness)
@@ -63,7 +62,6 @@ namespace GameWorld.Core.Test.Rendering.Sky
             Assert.That(light.Select(x => (float)x.G), Is.All.EqualTo(1.15f).Within(0.006f));
         }
 
-        // Each face is lit by, and reflects, what lies its way.
         [Test]
         public void EachFaceTakesTheLightOnItsSide([Range(0, 5)] int face)
         {

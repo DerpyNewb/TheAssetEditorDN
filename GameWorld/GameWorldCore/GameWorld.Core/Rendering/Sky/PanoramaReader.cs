@@ -18,6 +18,18 @@ namespace GameWorld.Core.Rendering.Sky
 
         public static Panorama Read(string fileName, byte[] content)
         {
+            try
+            {
+                return Decode(fileName, content);
+            }
+            catch (Exception e) when (e is not (InvalidDataException or OutOfMemoryException))
+            {
+                throw new InvalidDataException($"{Path.GetFileName(fileName)} can't be read. It is damaged, too large, or not the kind of file its name says.", e);
+            }
+        }
+
+        static Panorama Decode(string fileName, byte[] content)
+        {
             var handle = GCHandle.Alloc(content, GCHandleType.Pinned);
             try
             {

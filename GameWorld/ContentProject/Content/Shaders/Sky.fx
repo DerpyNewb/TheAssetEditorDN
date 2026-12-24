@@ -34,7 +34,7 @@ SkyVertex SkyVS(float4 position : POSITION0, float2 uv : TEXCOORD0)
 // The direction and its place on the panorama are Panorama.ToUv's, and the picture is toned as a metal-roughness model is
 float4 SkyPS(SkyVertex input) : SV_TARGET0
 {
-	float4 world = mul(float4(input.Screen, 1, 1), ScreenToWorld);
+	float4 world = mul(float4(input.Screen, 0, 1), ScreenToWorld);
 	float3 d = normalize(TurnToEnvironment(world.xyz / world.w));
 	float2 uv = float2(0.5 + atan2(d.x, d.z) / 6.2831853, (0.5 - asin(clamp(d.y, -1, 1)) / 3.1415927) * VerticalScale);
 	float3 light = tex2Dlod(PanoramaSampler, float4(uv, 0, 0)).rgb * Light;

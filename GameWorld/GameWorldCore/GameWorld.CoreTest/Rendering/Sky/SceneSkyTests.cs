@@ -9,6 +9,7 @@ using DirectXTexNet;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Moq;
 using Test.TestingUtility.Shared;
 
 namespace GameWorld.Core.Test.Rendering.Sky
@@ -66,6 +67,67 @@ namespace GameWorld.Core.Test.Rendering.Sky
             _scope.Dispose();
             _runner.Dispose();
             File.Delete(_file);
+        }
+
+        int Difference(Color[] a, Color[] b) => a.Zip(b, (x, y) => Math.Max(Math.Abs(x.R - y.R), Math.Max(Math.Abs(x.G - y.G), Math.Abs(x.B - y.B)))).Max();
+
+        IRenderItem Plate(bool metalRough = true, bool matt = false, byte roughness = 0) =>
+            new Mirror(_library.GetStaticEffect(metalRough ? ShaderTypes.Pbs_MetalRough : ShaderTypes.Pbr_SpecGloss), _device, metalRough) { Matt = matt, Roughness = roughness };
+
+        // A screenshot leaves out the overlays, which used to put back the sampler the sky's shader leaves on the device.
+        [Test]
+        public void AScreenshotShowsTheModelAsTheViewDoes()
+        {
+            _painted = SkyLightingTests.Paint(1024, 512, d => new Vector3(((int)(MathF.Atan2(d.X, d.Z) * 12) & 1) == 0 ? 1 : 0.02f));
+            Save(_file, _painted);
+            _engine.SetSky(SkySource.OnDisk(_file));
+            (_camera.Yaw, _camera.Pitch, _store.DirectLightIntensity) = (0.6f, 0.1f, 0);
+            Frame(_engine, Plate(roughness: 32));
+            var view = Frame(_engine, Plate(roughness: 32));
+
+            var folder = Directory.CreateTempSubdirectory("sky").FullName;
+            _engine.SaveNextFrame(new SaveRenderImageSettings("sky", false, false, 1, folder));
+            var screenshot = Frame(_engine, Plate(roughness: 32));
+            Directory.Delete(folder, true);
+            Assert.That(Difference(view, screenshot), Is.LessThanOrEqualTo(2));
+        }
+
+        [Test]
+        public void TheBuiltInLightingIsNotTurnedToStartWith()
+        {
+            (_camera.Yaw, _camera.Pitch) = (0.8f, 0.3f);
+            var untouched = Frame(_engine, Plate());
+            _store.EnvLightRotationDegrees_Y = 20;
+            Assert.That(Frame(_engine, Plate()), Is.Not.EqualTo(untouched));
+            _store.EnvLightRotationDegrees_Y = 0;
+            Assert.That(Frame(_engine, Plate()), Is.EqualTo(untouched));
+        }
+
+        [Test]
+        public void AnIntensityBelowNothingIsNothing([Values] bool metalRough, [Values] bool direct)
+        {
+            Color[] Lit(float intensity)
+            {
+                (_store.DirectLightIntensity, _store.EnvironmentIntensity) = direct ? (intensity, 1f) : (1f, intensity);
+                return Frame(_engine, Plate(metalRough, matt: true));
+            }
+            _engine.SetSky(SkySource.OnDisk(_file));
+            var none = Lit(0);
+            Assert.That(Lit(-0.2f), Is.EqualTo(none));
+        }
+
+        [Test]
+        public void ASkyThatFailsHalfWayFreesWhatItMade()
+        {
+            var creator = _scope.ServiceProvider.GetRequiredService<IGraphicsResourceCreator>();
+            var count = creator.Records.Count;
+            var failing = new Mock<IGraphicsResourceCreator>();
+            failing.Setup(x => x.CreateTexture2D(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<SurfaceFormat>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>()))
+                .Returns((int width, int height, bool mips, SurfaceFormat format, string _, string _, int _) => creator.CreateTexture2D(width, height, mips, format));
+            failing.Setup(x => x.Track(It.IsAny<TextureCube>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>())).Throws<OutOfMemoryException>();
+            failing.Setup(x => x.DisposeTracked(It.IsAny<Texture2D>())).Returns((Texture2D x) => creator.DisposeTracked(x));
+            Assert.That(() => new SceneSky(SkySource.OnDisk(_file), _painted, _device, failing.Object), Throws.InstanceOf<OutOfMemoryException>());
+            Assert.That(creator.Records, Has.Count.EqualTo(count));
         }
 
         Color[] Frame(RenderEngineComponent engine, params IRenderItem[] items)
@@ -216,9 +278,10 @@ namespace GameWorld.Core.Test.Rendering.Sky
             Assert.That(creator.Records, Has.Count.EqualTo(count - 3));
         }
 
-        // A mirror facing the camera shows what is behind the camera, turned with the sky as the background is.
+        // A mirror facing the camera shows what is behind the camera, turned with the sky as the background is; a matt plate takes
+        // most of its light from there.
         [Test]
-        public void AMirrorShowsTheSkyBehindTheCamera([Values(0f, 2.1f, -1.3f)] float yaw, [Values(0f, 70f)] float turn, [Values] bool metalRough)
+        public void APlateTakesTheSkyBehindTheCamera([Values(0.3f, 2.1f, -1.3f)] float yaw, [Values(0f, 70f)] float turn, [Values] bool metalRough, [Values] bool matt)
         {
             _engine.SetSky(SkySource.OnDisk(_file));
             (_store.DirectLightIntensity, _store.EnvLightRotationDegrees_Y) = (0, turn);
@@ -226,10 +289,10 @@ namespace GameWorld.Core.Test.Rendering.Sky
             var behind = Way(Frame(_engine)[32 * Size + 32]);
 
             (_camera.Yaw, _camera.Pitch) = (yaw, 0);
-            var mirror = Frame(_engine, new Mirror(_library.GetStaticEffect(metalRough ? ShaderTypes.Pbs_MetalRough : ShaderTypes.Pbr_SpecGloss), _device, metalRough))[32 * Size + 32];
-            if (metalRough)
+            var mirror = Frame(_engine, Plate(metalRough, matt))[32 * Size + 32];
+            if (metalRough && !matt)
                 Assert.That(Vector3.Distance(Way(mirror), behind), Is.LessThan(0.15), $"{Way(mirror)} for {behind}");
-            else // the old shader has its own brightness and tone, which keep the order of the colours
+            else
                 Assert.That(Order(mirror.ToVector3()), Is.EqualTo(Order(behind)));
         }
 
@@ -241,7 +304,7 @@ namespace GameWorld.Core.Test.Rendering.Sky
             float Brightness(float sun, float sky)
             {
                 (_store.DirectLightIntensity, _store.EnvironmentIntensity) = (sun, sky);
-                var pixel = Frame(_engine, new Mirror(_library.GetStaticEffect(metalRough ? ShaderTypes.Pbs_MetalRough : ShaderTypes.Pbr_SpecGloss), _device, metalRough) { Matt = true })[32 * Size + 32];
+                var pixel = Frame(_engine, Plate(metalRough, matt: true))[32 * Size + 32];
                 return pixel.R + pixel.G + pixel.B;
             }
             var (both, sun, sky, neither) = (Brightness(1, 1), Brightness(1, 0), Brightness(0, 1), Brightness(0, 0));
@@ -257,6 +320,7 @@ namespace GameWorld.Core.Test.Rendering.Sky
         sealed class Mirror(Effect effect, GraphicsDevice device, bool metalRough) : IRenderItem
         {
             public bool Matt { get; init; }
+            public byte Roughness { get; init; }
 
             Texture2D Plain(Color colour)
             {
@@ -272,7 +336,7 @@ namespace GameWorld.Core.Test.Rendering.Sky
                 var capability = new CommonShaderParametersCapability();
                 capability.Assign(parameters, Matrix.Identity);
                 capability.Apply(effect, null!);
-                var (white, gloss) = (Plain(Color.White), Plain(Matt ? new Color(0, metalRough ? 255 : 0, 0) : new Color(255, 0, 0)));
+                var (white, gloss) = (Plain(Color.White), Plain(Matt ? new Color(0, metalRough ? 255 : 0, 0) : new Color(255, metalRough ? Roughness : 0, 0)));
                 effect.Parameters["DiffuseTexture"].SetValue(white);
                 effect.Parameters["SpecularTexture"]?.SetValue(white);
                 effect.Parameters["GlossTexture"].SetValue(gloss);

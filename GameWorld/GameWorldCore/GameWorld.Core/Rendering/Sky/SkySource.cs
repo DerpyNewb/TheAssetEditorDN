@@ -15,7 +15,7 @@ namespace GameWorld.Core.Rendering.Sky
 
         public static List<SkySource> InPacks(IPackFileService packs)
         {
-            var names = packs.GetAllPackfileContainers()
+            var names = packs.GetActiveGamePackFileContainers()
                 .SelectMany(x => x.GetAllFilesByFolder().TryGetValue(Folder, out var files) ? files : [])
                 .Select(x => x.ToLowerInvariant())
                 .ToHashSet();

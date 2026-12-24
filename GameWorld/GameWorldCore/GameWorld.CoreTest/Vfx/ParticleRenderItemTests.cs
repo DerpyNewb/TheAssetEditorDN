@@ -208,35 +208,39 @@ namespace GameWorld.Core.Test.Vfx
         [TestCase(0f, 0f, 0.4f, 0f, 0.6f, 0.5f, 0f, 1f)]
         [TestCase(0.8f, 0f, 0.4f, 0.5f, 0.8f, 0.2f, 0f, 1f)]
         [TestCase(0.8f, 0f, 0.4f, 0f, 0.8f, 0.04f, 0f, 2f)]
-        public void Lighting_LightsASmokeQuadAsCaDoes(float small, float large, float directionality, float emissive, float averageSize, float colour, float turn, float intensity)
+        [TestCase(0.8f, 0f, 0.4f, 0f, 0.8f, 0.04f, 0f, 1f, 0.5f)]
+        public void Lighting_LightsASmokeQuadAsCaDoes(float small, float large, float directionality, float emissive, float averageSize, float colour, float turn, float intensity, float direct = 1)
         {
             var lighting = new ParticleLighting(small, large, directionality, emissive, averageSize);
-            var view = View with { DirLightRotationRadians_Y = turn, LightIntensityMult = intensity };
+            var view = View with { DirLightRotationRadians_Y = turn, LightIntensityMult = intensity, DirectLightIntensity = direct };
             var camera = ParticleRenderItem.CameraAxes.From(view, Matrix.Identity);
             var quad = new ParticleState(Vector3.Zero, Vector3.Zero, new Vector2(10, 10), 0, new Vector3(colour), 1, 0, 0);
             var pixel = Render(() => ParticleRenderItem.DrawEmitter(_device, Shader, view, Matrix.Identity, camera, new EmitterSettings { Lighting = lighting }, _white, [quad]));
 
             var toSun = Vector3.Normalize(Vector3.TransformNormal(Vector3.Normalize(new Vector3(0.1f, 0.1f, 1)), Matrix.CreateRotationY(turn)));
-            var sun = 20000 * 3 * intensity * MathF.Pow(MathF.Sin(MathHelper.ToRadians(0.5f)), 2);
+            var sun = 20000 * 3 * intensity * direct * MathF.Pow(MathF.Sin(MathHelper.ToRadians(0.5f)), 2);
             var stored = new Color(new Vector4(colour, colour, colour, 1)).R / 255f;
             var expected = Encode(Math.Clamp(Uncharted2(stored * CaLight(lighting, 10, Vector3.UnitZ, toSun, Vector3.UnitZ, sun)), 0, 1));
             Assert.That(pixel.X, Is.EqualTo(expected).Within(0.01), $"lit {pixel.X}, unlit {colour}");
         }
 
         // The sky's light, through the ambient cube the models use, at its 0.261: no sun here, as no particles scatter it.
-        [Test]
-        public void Lighting_TheSkyLightsASmokeQuad()
+        // The quad faces +Z, so half a turn lights it from the other side.
+        [TestCase(0f, CubeMapFace.PositiveZ, 1f)]
+        [TestCase(MathHelper.Pi, CubeMapFace.NegativeZ, 2f)]
+        public void Lighting_TheSkyLightsASmokeQuad(float turn, CubeMapFace lit, float intensity)
         {
             using var sky = new TextureCube(_device, 1, false, SurfaceFormat.Color);
             foreach (var face in Enum.GetValues<CubeMapFace>())
-                sky.SetData(face, new[] { new Color(128, 128, 128, 255) });
+                sky.SetData(face, new[] { face == lit ? new Color(128, 128, 128, 255) : Color.Black });
             var effect = Shader;
-            var camera = ParticleRenderItem.CameraAxes.From(View, Matrix.Identity);
+            var view = View with { EnvLightRotationsRadians_Y = turn, EnvironmentIntensity = intensity };
+            var camera = ParticleRenderItem.CameraAxes.From(view, Matrix.Identity);
             var quad = new ParticleState(Vector3.Zero, Vector3.Zero, new Vector2(10, 10), 0, Vector3.One, 1, 0, 0);
             effect.Parameters["AmbientCube"].SetValue(sky);
-            var pixel = Render(() => ParticleRenderItem.DrawEmitter(_device, effect, View, Matrix.Identity, camera,
+            var pixel = Render(() => ParticleRenderItem.DrawEmitter(_device, effect, view, Matrix.Identity, camera,
                 new EmitterSettings { Lighting = new ParticleLighting(0, 0, 0.4f, 0, 0.6f) }, _white, [quad]));
-            Assert.That(pixel.X, Is.EqualTo(Encode(Uncharted2(128 / 255f * 0.261f))).Within(0.01));
+            Assert.That(pixel.X, Is.EqualTo(Encode(Uncharted2(128 / 255f * 0.261f * intensity))).Within(0.01));
         }
 
         // A lit particle's colour is light, as a model's is, and blooms no more than a model's does.

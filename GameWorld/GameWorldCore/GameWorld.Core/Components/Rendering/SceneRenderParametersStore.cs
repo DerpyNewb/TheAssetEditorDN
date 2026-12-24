@@ -8,8 +8,8 @@ namespace GameWorld.Core.Components.Rendering
         public float DirLightRotationDegrees_X { get; set; } = 0;
         public float DirLightRotationDegrees_Y { get; set; } = 0;
         public float LightIntensityMult { get; set; } = 1;
-        public float DirectLightIntensity { get; set; } = 1;
-        public float EnvironmentIntensity { get; set; } = 1;
+        public float DirectLightIntensity { get; set => field = Math.Max(0, value); } = 1;
+        public float EnvironmentIntensity { get; set => field = Math.Max(0, value); } = 1;
         public bool ShowSky { get; set; } = true;
         public Vector3 LightColour { get; set; } = Color.White.ToVector3();
 

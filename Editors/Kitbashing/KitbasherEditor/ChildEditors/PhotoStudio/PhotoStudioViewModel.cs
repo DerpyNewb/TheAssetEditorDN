@@ -48,35 +48,25 @@ namespace Editors.KitbasherEditor.ChildEditors.PhotoStudio
             RefreshCameraValues();
 
             // Lighting
-            LightColour = new ColourPickerViewModel(sceneRenderParameterStore.LightColour, OnLightVectorChanged);
-            LightIntensity = sceneRenderParameterStore.LightIntensityMult;
-            EnvLightRotationY = sceneRenderParameterStore.EnvLightRotationDegrees_Y;
-            DirectLightRotationX = sceneRenderParameterStore.DirLightRotationDegrees_X;
-            DirectLightRotationY = sceneRenderParameterStore.DirLightRotationDegrees_Y;
+            ReadLight();
 
             _allowUpdates = true;
         }
 
         void OnCamerVectorChanged(Vector3 _) => UpdateCamera();
-        void OnLightVectorChanged(Vector3 _) => UpdateLight();
+        void OnLightVectorChanged(Vector3 _) => SetLight(x => x.LightColour = LightColour.SelectedColour);
         partial void OnCameraPitchChanged(float value) => UpdateCamera();
         partial void OnCameraYawChanged(float value) => UpdateCamera();
         partial void OnCameraZoomChanged(float value) => UpdateCamera();
-        partial void OnLightIntensityChanged(float value) => UpdateLight();
-        partial void OnEnvLightRotationYChanged(float value) => UpdateLight();
-        partial void OnDirectLightRotationXChanged(float value) => UpdateLight();
-        partial void OnDirectLightRotationYChanged(float value) => UpdateLight();
+        partial void OnLightIntensityChanged(float value) => SetLight(x => x.LightIntensityMult = value);
+        partial void OnEnvLightRotationYChanged(float value) => SetLight(x => x.EnvLightRotationDegrees_Y = value);
+        partial void OnDirectLightRotationXChanged(float value) => SetLight(x => x.DirLightRotationDegrees_X = value);
+        partial void OnDirectLightRotationYChanged(float value) => SetLight(x => x.DirLightRotationDegrees_Y = value);
 
-        void UpdateLight()
+        void SetLight(Action<SceneRenderParametersStore> set)
         {
-            if (_allowUpdates == false)
-                return;
-
-            _sceneRenderParameterStore.LightColour = LightColour.SelectedColour;
-            _sceneRenderParameterStore.LightIntensityMult = LightIntensity;
-            _sceneRenderParameterStore.EnvLightRotationDegrees_Y = EnvLightRotationY;
-            _sceneRenderParameterStore.DirLightRotationDegrees_X = DirectLightRotationX;
-            _sceneRenderParameterStore.DirLightRotationDegrees_Y = DirectLightRotationY;
+            if (_allowUpdates)
+                set(_sceneRenderParameterStore);
         }
 
         void UpdateCamera()
@@ -103,14 +93,13 @@ namespace Editors.KitbasherEditor.ChildEditors.PhotoStudio
             _allowUpdates = true;
         }
 
-        [RelayCommand]
-        private void SaveSettings()
+        internal PhotoStuidoSettings GetSettings()
         {
             var camPos = CameraPosition.GetAsVector3();
             var camLook = CameraLookAt.GetAsVector3();
-            var lightCol = LightColour.SelectedColour;
+            var light = _sceneRenderParameterStore;
 
-            var settings = new PhotoStuidoSettings
+            return new PhotoStuidoSettings
             {
                 CameraPositionX = camPos.X,
                 CameraPositionY = camPos.Y,
@@ -121,15 +110,23 @@ namespace Editors.KitbasherEditor.ChildEditors.PhotoStudio
                 CameraLookAtX = camLook.X,
                 CameraLookAtY = camLook.Y,
                 CameraLookAtZ = camLook.Z,
-                LightIntensity = LightIntensity,
-                LightColourX = lightCol.X,
-                LightColourY = lightCol.Y,
-                LightColourZ = lightCol.Z,
-                EnvLightRotationY = EnvLightRotationY,
-                DirectLightRotationX = DirectLightRotationX,
-                DirectLightRotationY = DirectLightRotationY,
+                LightIntensity = light.LightIntensityMult,
+                LightColourX = light.LightColour.X,
+                LightColourY = light.LightColour.Y,
+                LightColourZ = light.LightColour.Z,
+                EnvironmentRotationY = light.EnvLightRotationDegrees_Y,
+                EnvironmentIntensity = light.EnvironmentIntensity,
+                DirectLightIntensity = light.DirectLightIntensity,
+                Sky = _renderEngineComponent.Sky,
+                ShowSky = light.ShowSky,
+                DirectLightRotationX = light.DirLightRotationDegrees_X,
+                DirectLightRotationY = light.DirLightRotationDegrees_Y,
             };
+        }
 
+        [RelayCommand]
+        private void SaveSettings()
+        {
             var dlg = new SaveFileDialog()
             {
                 Filter = "Json files (*.json)|*.json|All files (*.*)|*.*",
@@ -141,7 +138,7 @@ namespace Editors.KitbasherEditor.ChildEditors.PhotoStudio
             if (result != true)
                 return;
 
-            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+            var json = JsonSerializer.Serialize(GetSettings(), new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(dlg.FileName, json);
         }
 
@@ -165,26 +162,49 @@ namespace Editors.KitbasherEditor.ChildEditors.PhotoStudio
                 if (settings == null)
                     return;
 
-                CameraPosition.Set(settings.CameraPositionX, settings.CameraPositionY, settings.CameraPositionZ);
-                CameraYaw = settings.CameraYaw;
-                CameraPitch = settings.CameraPitch;
-                CameraZoom = settings.CameraZoom;
-                CameraLookAt.Set(settings.CameraLookAtX, settings.CameraLookAtY, settings.CameraLookAtZ);
-
-                var importedLight = new Vector3(settings.LightColourX, settings.LightColourY, settings.LightColourZ);
-                LightColour = new ColourPickerViewModel(importedLight, OnLightVectorChanged);
-                LightIntensity = settings.LightIntensity;
-                EnvLightRotationY = settings.EnvLightRotationY;
-                DirectLightRotationX = settings.DirectLightRotationX;
-                DirectLightRotationY = settings.DirectLightRotationY;
-
-                UpdateLight();
-                UpdateCamera();
+                Apply(settings);
             }
             catch(Exception ex)
             {
                 _standardDialogs.ShowExceptionWindow(ex);
             }
+        }
+
+        internal void Apply(PhotoStuidoSettings settings)
+        {
+            CameraPosition.Set(settings.CameraPositionX, settings.CameraPositionY, settings.CameraPositionZ);
+            CameraYaw = settings.CameraYaw;
+            CameraPitch = settings.CameraPitch;
+            CameraZoom = settings.CameraZoom;
+            CameraLookAt.Set(settings.CameraLookAtX, settings.CameraLookAtY, settings.CameraLookAtZ);
+            UpdateCamera();
+
+            var light = _sceneRenderParameterStore;
+            light.LightColour = new Vector3(settings.LightColourX, settings.LightColourY, settings.LightColourZ);
+            light.LightIntensityMult = settings.LightIntensity;
+            light.EnvLightRotationDegrees_Y = settings.EnvironmentRotationY;
+            light.EnvironmentIntensity = settings.EnvironmentIntensity;
+            light.DirectLightIntensity = settings.DirectLightIntensity;
+            light.ShowSky = settings.ShowSky;
+            light.DirLightRotationDegrees_X = settings.DirectLightRotationX;
+            light.DirLightRotationDegrees_Y = settings.DirectLightRotationY;
+            ReadLight();
+
+            if (settings.Sky == _renderEngineComponent.Sky)
+                return;
+            // Opening a file on another computer signs in to it, which a setup someone shared must not do by itself
+            if (settings.Sky is { FromDisk: true } sky && new Uri(sky.Path).IsUnc)
+                throw new InvalidDataException($"This setup's sky is on another computer: {sky.Path}. Open it in the render settings to use it.");
+            _renderEngineComponent.SetSky(settings.Sky);
+        }
+
+        void ReadLight()
+        {
+            LightColour = new ColourPickerViewModel(_sceneRenderParameterStore.LightColour, OnLightVectorChanged);
+            LightIntensity = _sceneRenderParameterStore.LightIntensityMult;
+            EnvLightRotationY = _sceneRenderParameterStore.EnvLightRotationDegrees_Y;
+            DirectLightRotationX = _sceneRenderParameterStore.DirLightRotationDegrees_X;
+            DirectLightRotationY = _sceneRenderParameterStore.DirLightRotationDegrees_Y;
         }
 
         [RelayCommand]

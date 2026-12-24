@@ -93,15 +93,16 @@ namespace Editors.Shared.Core.Common.RenderSettingsDialog
                 choice = new EnvironmentChoice(sky.Name, sky);
                 _model.Environments.Insert(1, choice);
             }
-            _model.Environment = choice;
+            if (_model.Environment == choice)
+                LoadEnvironment();
+            else
+                _model.Environment = choice;
         }
 
         private void LoadEnvironment()
         {
             var picked = _model.Environment;
             var sky = picked?.Sky;
-            if (sky == _renderEngineComponent.Sky)
-                return;
             using var _ = new WaitCursor();
             try
             {
@@ -115,7 +116,7 @@ namespace Editors.Shared.Core.Common.RenderSettingsDialog
                 Dispatcher.BeginInvoke(() =>
                 {
                     _model.Environment = _model.Environments.First(x => x.Sky == _renderEngineComponent.Sky);
-                    if (sky!.FromDisk)
+                    if (sky is { FromDisk: true } && sky != _renderEngineComponent.Sky)
                         _model.Environments.Remove(picked!);
                 });
             }
@@ -128,7 +129,7 @@ namespace Editors.Shared.Core.Common.RenderSettingsDialog
 
         private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e?.PropertyName == nameof(RenderSettingsModel.Environment))
+            if (e?.PropertyName == nameof(RenderSettingsModel.Environment) && _model.Environment?.Sky != _renderEngineComponent.Sky)
                 LoadEnvironment();
 
             _renderEngineComponent.BackfaceCulling = _model.UseBackfaceCulling;
