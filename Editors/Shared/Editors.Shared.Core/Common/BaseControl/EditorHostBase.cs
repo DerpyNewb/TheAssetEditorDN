@@ -108,7 +108,7 @@ namespace Editors.Shared.Core.Common.BaseControl
         /// <summary>The Kitbash editor's render settings: the light's intensity, colour and turn, which lights the models and lit
         /// smoke, the environment's turn, and the grid.</summary>
         [RelayCommand]
-        void OpenRenderSettings() => new RenderSettingsWindow(_inputParams.RenderEngine, _inputParams.SceneParameters, _inputParams.Grid) { Owner = Application.Current.MainWindow }.ShowDialog();
+        void OpenRenderSettings() => RenderSettingsWindow.Open(Application.Current.MainWindow, _inputParams.RenderEngine, _inputParams.SceneParameters, _inputParams.Grid);
 
         /// <summary>The next frame at twice the view's size, as PhotoStudio takes one.</summary>
         [RelayCommand]

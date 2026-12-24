@@ -23,11 +23,7 @@ namespace Editors.KitbasherEditor.UiCommands
             _gridComponent = gridComponent;
         }
 
-        public void Execute()
-        {
-            var window = new RenderSettingsWindow(_renderEngineComponent, _sceneLightParametersStore, _gridComponent) { Owner = Application.Current.MainWindow };
-            window.ShowDialog();
-        } 
+        public void Execute() => RenderSettingsWindow.Open(Application.Current.MainWindow, _renderEngineComponent, _sceneLightParametersStore, _gridComponent);
     }
 }
 

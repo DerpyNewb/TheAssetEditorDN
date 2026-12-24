@@ -410,6 +410,11 @@ namespace Test.VfxEditor
             Assert.That((editor.ShowGrid, grid.ShowGrid), Is.EqualTo((true, true)));
             editor.ShowGrid = false;
             Assert.That(grid.ShowGrid, Is.False);
+
+            var changed = new List<string?>();
+            editor.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+            grid.ShowGrid = true;
+            Assert.That((editor.ShowGrid, changed), Is.EqualTo((true, new[] { nameof(editor.ShowGrid) })), "the Lighting window has the same box");
         }
 
         // The bar under the viewport opens the Kitbash editor's render settings, whose light lit particles take too, and takes a

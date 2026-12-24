@@ -23,38 +23,75 @@ namespace Editors.Shared.Core.Common.RenderSettingsDialog
             _gridComponent = gridComponent;
             _model = new RenderSettingsModel()
             {
-                UseBackfaceCulling = renderEngineComponent.BackfaceCulling,
-                UseBigSceneCulling = renderEngineComponent.LargeSceneCulling,
-                
-                ShowGrid = _gridComponent.ShowGrid,
-                GridColour = new ColourPickerViewModel(_gridComponent.GridColur, ColourChanged),
-
-                LightIntensity = sceneRenderParameterStore.LightIntensityMult,
-                LightColour = new ColourPickerViewModel(sceneRenderParameterStore.LightColour, ColourChanged),
-
-                EnvLightRotationY = sceneRenderParameterStore.EnvLightRotationDegrees_Y,
-                DirectLightRotationX = sceneRenderParameterStore.DirLightRotationDegrees_X,
-                DirectLightRotationY = sceneRenderParameterStore.DirLightRotationDegrees_Y,
-                DirectLightIntensity = sceneRenderParameterStore.DirectLightIntensity,
-                ShowSky = sceneRenderParameterStore.ShowSky,
-                EnvironmentIntensity = sceneRenderParameterStore.EnvironmentIntensity,
-
-                FactionColour0 = new ColourPickerViewModel(sceneRenderParameterStore.FactionColour0, ColourChanged),
-                FactionColour1 = new ColourPickerViewModel(sceneRenderParameterStore.FactionColour1, ColourChanged),
-                FactionColour2 = new ColourPickerViewModel(sceneRenderParameterStore.FactionColour2, ColourChanged)
+                GridColour = new ColourPickerViewModel(default, ColourChanged),
+                LightColour = new ColourPickerViewModel(default, ColourChanged),
+                FactionColour0 = new ColourPickerViewModel(default, ColourChanged),
+                FactionColour1 = new ColourPickerViewModel(default, ColourChanged),
+                FactionColour2 = new ColourPickerViewModel(default, ColourChanged)
             };
-
             _model.Environments.Add(new EnvironmentChoice(LocExtension.GetText("KitbashTool.RenderSettings.BuiltInEnvironment"), null));
-            if (renderEngineComponent.Sky is { } sky)
-                _model.Environments.Add(new EnvironmentChoice(sky.Name, sky));
-            _model.Environment = _model.Environments.Last();
-
-            _model.PropertyChanged += OnModelChanged;
+            ReadScene();
 
             DataContext = _model;
             InitializeComponent();
             // Not set in the XAML: its generated code would name this class from "Editors.", which the Editors.Shared.Core.Editors namespace hides
             ContentRendered += Window_OnContentRendered;
+            Activated += (_, _) => ReadScene();
+            Deactivated += (_, _) => WpfHelpers.CommitFocusedTextBox(this);
+            renderEngineComponent.Disposed += Close;
+            Closed += (_, _) => renderEngineComponent.Disposed -= Close;
+        }
+
+        public static void Open(Window owner, RenderEngineComponent renderEngineComponent, SceneRenderParametersStore sceneRenderParameterStore, GridComponent gridComponent)
+        {
+            var window = owner.OwnedWindows.OfType<RenderSettingsWindow>().FirstOrDefault(x => x._renderEngineComponent == renderEngineComponent);
+            if (window == null)
+            {
+                new RenderSettingsWindow(renderEngineComponent, sceneRenderParameterStore, gridComponent) { Owner = owner }.Show();
+                return;
+            }
+            window.WindowState = WindowState.Normal;
+            window.Activate();
+        }
+
+        private void ReadScene()
+        {
+            _model.PropertyChanged -= OnModelChanged;
+
+            _model.UseBackfaceCulling = _renderEngineComponent.BackfaceCulling;
+            _model.UseBigSceneCulling = _renderEngineComponent.LargeSceneCulling;
+
+            _model.ShowGrid = _gridComponent.ShowGrid;
+            _model.GridColour.Show(_gridComponent.GridColur);
+
+            _model.LightIntensity = _sceneRenderParameterStore.LightIntensityMult;
+            _model.LightColour.Show(_sceneRenderParameterStore.LightColour);
+
+            _model.EnvLightRotationY = _sceneRenderParameterStore.EnvLightRotationDegrees_Y;
+            _model.DirectLightRotationX = _sceneRenderParameterStore.DirLightRotationDegrees_X;
+            _model.DirectLightRotationY = _sceneRenderParameterStore.DirLightRotationDegrees_Y;
+            _model.DirectLightIntensity = _sceneRenderParameterStore.DirectLightIntensity;
+            _model.ShowSky = _sceneRenderParameterStore.ShowSky;
+            _model.EnvironmentIntensity = _sceneRenderParameterStore.EnvironmentIntensity;
+
+            _model.FactionColour0.Show(_sceneRenderParameterStore.FactionColour0);
+            _model.FactionColour1.Show(_sceneRenderParameterStore.FactionColour1);
+            _model.FactionColour2.Show(_sceneRenderParameterStore.FactionColour2);
+
+            _model.Environment = ChoiceOf(_renderEngineComponent.Sky);
+
+            _model.PropertyChanged += OnModelChanged;
+        }
+
+        private EnvironmentChoice ChoiceOf(SkySource? sky)
+        {
+            var choice = _model.Environments.FirstOrDefault(x => x.Sky == sky);
+            if (choice == null)
+            {
+                choice = new EnvironmentChoice(sky!.Name, sky);
+                _model.Environments.Insert(1, choice);
+            }
+            return choice;
         }
 
         private async void Window_OnContentRendered(object sender, EventArgs e)
@@ -86,13 +123,7 @@ namespace Editors.Shared.Core.Common.RenderSettingsDialog
 
         internal void OpenSky(string path)
         {
-            var sky = SkySource.OnDisk(path);
-            var choice = _model.Environments.FirstOrDefault(x => x.Sky == sky);
-            if (choice == null)
-            {
-                choice = new EnvironmentChoice(sky.Name, sky);
-                _model.Environments.Insert(1, choice);
-            }
+            var choice = ChoiceOf(SkySource.OnDisk(path));
             if (_model.Environment == choice)
                 LoadEnvironment();
             else

@@ -123,6 +123,8 @@ namespace GameWorld.Core.Components.Rendering
             RasterStateHelper.Rebuild(_rasterStates, _cullingEnabled, _bigSceneDepthBiasMode, _graphicsResourceCreator);
         }
 
+        public event Action? Disposed;
+
         public SkySource? Sky => _sky?.Source;
 
         public void SetSky(SkySource? source)
@@ -460,6 +462,7 @@ namespace GameWorld.Core.Components.Rendering
 
         public void Dispose()
         {
+            Disposed?.Invoke();
             _eventHub.UnRegister(this);
 
             CommonSpriteBatch = _graphicsResourceCreator.DisposeTracked(CommonSpriteBatch);

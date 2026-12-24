@@ -66,6 +66,7 @@ namespace Editors.VfxEditor.ViewModels
             eventHub.Register<PackFileContainerFilesUpdatedEvent>(this, x => OnPackFilesChanged(x.ChangedFiles));
             eventHub.Register<PackFileContainerReloadedEvent>(this, x => OnPathsChanged(x.Container.GetAllFiles().Keys));
             _grid = grid;
+            _grid.ShowGridChanged += () => OnPropertyChanged(nameof(ShowGrid));
             _packFileService = packFileService;
             _commands = commands;
             _session = new VfxFileSession(packFileService, fileSaveService);
@@ -780,7 +781,7 @@ namespace Editors.VfxEditor.ViewModels
 
         public double Wind { get => _preview.Wind; set { if (double.IsFinite(value)) _preview.Wind = (float)value; OnPropertyChanged(); RefreshPreview(); } }
 
-        public bool ShowGrid { get => _grid.ShowGrid; set { _grid.ShowGrid = value; OnPropertyChanged(); } }
+        public bool ShowGrid { get => _grid.ShowGrid; set => _grid.ShowGrid = value; }
 
         /// <summary>Where a screenshot goes, and whether that folder opens after.</summary>
         internal string ScreenshotFolder { get; set; } = Path.Combine(DirectoryHelper.ApplicationDirectory, "PhotoStudio", "Screenshots");
@@ -789,11 +790,7 @@ namespace Editors.VfxEditor.ViewModels
         /// <summary>The Kitbash editor's render settings: the light's intensity, colour and turn, which lit particles take as the
         /// models do, and the grid.</summary>
         [RelayCommand]
-        void OpenRenderSettings()
-        {
-            new RenderSettingsWindow(_renderEngine, _sceneParameters, _grid) { Owner = System.Windows.Application.Current.MainWindow }.ShowDialog();
-            OnPropertyChanged(nameof(ShowGrid));
-        }
+        void OpenRenderSettings() => RenderSettingsWindow.Open(System.Windows.Application.Current.MainWindow, _renderEngine, _sceneParameters, _grid);
 
         /// <summary>The next frame at twice the view's size, as PhotoStudio takes one, named after the effect.</summary>
         [RelayCommand]

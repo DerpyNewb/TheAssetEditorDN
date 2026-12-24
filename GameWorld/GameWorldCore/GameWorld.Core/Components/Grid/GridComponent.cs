@@ -18,7 +18,12 @@ namespace GameWorld.Core.Components.Grid
         private Effect? _shaderEffect;
         private GridRenderItem? _renderItem;
 
-        public bool ShowGrid { get; set; } = true;
+        public event Action? ShowGridChanged;
+        public bool ShowGrid
+        {
+            get => field;
+            set { if (field != value) { field = value; ShowGridChanged?.Invoke(); } }
+        } = true;
         public Vector3 GridColur { get; set; } = new Vector3(0f, 0f, 0f);
 
         public GridComponent(ArcBallCamera camera, IScopedResourceLibrary resourceLibrary, RenderEngineComponent renderEngineComponent)

@@ -36,7 +36,8 @@ namespace Test.Editors.Shared.Core
             game.AddComponent(_scope.ServiceProvider.GetRequiredService<ArcBallCamera>());
             _engine = game.AddComponent(_scope.ServiceProvider.GetRequiredService<RenderEngineComponent>());
             var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-            app.Resources["CustomWindowStyle"] = new Style(typeof(Window));
+            app.Resources["CustomWindowStyle"] = new Style(typeof(Window))
+                { Setters = { new Setter(Window.ShowActivatedProperty, false), new Setter(Window.ShowInTaskbarProperty, false), new Setter(Window.LeftProperty, -10000.0) } };
             _folder = Directory.CreateTempSubdirectory("skies").FullName;
         }
 
@@ -60,6 +61,105 @@ namespace Test.Editors.Shared.Core
             var services = _scope.ServiceProvider;
             var window = new RenderSettingsWindow(_engine, services.GetRequiredService<SceneRenderParametersStore>(), services.GetRequiredService<GridComponent>());
             return (window, (RenderSettingsModel)window.DataContext);
+        }
+
+        Window ShowOwner()
+        {
+            var owner = new Window { ShowActivated = false, ShowInTaskbar = false, Left = -10000 };
+            owner.Show();
+            return owner;
+        }
+
+        void OpenFrom(Window owner, RenderEngineComponent engine)
+        {
+            var services = _scope.ServiceProvider;
+            RenderSettingsWindow.Open(owner, engine, services.GetRequiredService<SceneRenderParametersStore>(), services.GetRequiredService<GridComponent>());
+        }
+
+        static void Raise(Window window, string method) =>
+            typeof(Window).GetMethod(method, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(window, [EventArgs.Empty]);
+
+        [Test]
+        public void TheEditorBehindItStaysUsable()
+        {
+            var owner = ShowOwner();
+            bool? isModal = null;
+            owner.Dispatcher.BeginInvoke(() =>
+            {
+                isModal = System.Windows.Interop.ComponentDispatcher.IsThreadModal;
+                if (isModal == true)
+                    owner.OwnedWindows[0].Close();
+            }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            try
+            {
+                OpenFrom(owner, _engine);
+                Pump(owner);
+                Assert.That((isModal, owner.OwnedWindows.Count), Is.EqualTo(((bool?)false, 1)));
+            }
+            finally
+            {
+                owner.Close();
+            }
+        }
+
+        [Test]
+        public void EachSceneHasOneWindow()
+        {
+            var owner = ShowOwner();
+            try
+            {
+                OpenFrom(owner, _engine);
+                var window = owner.OwnedWindows[0];
+                window.WindowState = WindowState.Minimized;
+                OpenFrom(owner, _engine);
+                Assert.That((owner.OwnedWindows.Count, window.WindowState), Is.EqualTo((1, WindowState.Normal)));
+
+                using var other = _runner.ServiceProvider.CreateScope();
+                OpenFrom(owner, other.ServiceProvider.GetRequiredService<RenderEngineComponent>());
+                Assert.That(owner.OwnedWindows.Count, Is.EqualTo(2));
+                other.Dispose();
+                Assert.That(owner.OwnedWindows.OfType<Window>(), Is.EqualTo(new[] { window }), "it closes with its editor");
+            }
+            finally
+            {
+                owner.Close();
+            }
+        }
+
+        [Test]
+        public void ComingBackToItShowsWhatChangedInTheScene()
+        {
+            var (window, model) = Open();
+            var services = _scope.ServiceProvider;
+            var (store, grid) = (services.GetRequiredService<SceneRenderParametersStore>(), services.GetRequiredService<GridComponent>());
+            (store.LightIntensityMult, store.EnvLightRotationDegrees_Y, store.LightColour, grid.ShowGrid) = (3, 45, new(1, 0, 0), false);
+            _engine.SetSky(SkySource.OnDisk(Hdr("studio.hdr")));
+
+            Raise(window, "OnActivated");
+            Assert.That((model.LightIntensity, model.EnvLightRotationY, model.LightColour.SelectedColour, model.ShowGrid, model.Environment!.Name),
+                Is.EqualTo((3f, 45f, new Microsoft.Xna.Framework.Vector3(1, 0, 0), false, "studio.hdr")));
+
+            model.ShowSky = false;
+            Assert.That((store.ShowSky, store.LightIntensityMult, store.EnvLightRotationDegrees_Y, grid.ShowGrid, _engine.Sky!.Name), Is.EqualTo((false, 3f, 45f, false, "studio.hdr")));
+        }
+
+        [Test]
+        public void ATypedNumberCountsOnceYouClickTheScene()
+        {
+            var (window, _) = Open();
+            window.Show();
+            try
+            {
+                var box = Find<System.Windows.Controls.TextBox>(window);
+                System.Windows.Input.FocusManager.SetFocusedElement(window, box);
+                box.Text = "2.5";
+                Raise(window, "OnDeactivated");
+                Assert.That(_scope.ServiceProvider.GetRequiredService<SceneRenderParametersStore>().LightIntensityMult, Is.EqualTo(2.5f));
+            }
+            finally
+            {
+                window.Close();
+            }
         }
 
         static IEnumerable<string> Names(RenderSettingsModel model) => model.Environments.Skip(1).Select(x => x.Name);
