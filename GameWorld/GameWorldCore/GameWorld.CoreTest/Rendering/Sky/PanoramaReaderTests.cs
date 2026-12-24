@@ -106,6 +106,15 @@ namespace GameWorld.Core.Test.Rendering.Sky
                 Throws.InstanceOf<InvalidDataException>().With.Message.Contains("square.dds is 16 x 16"));
         }
 
+        // Only the header is read: the picture itself isn't there.
+        [TestCase(16386, 8193)]
+        [TestCase(8193, 16386)]
+        public void APictureThatWouldFillTheMemoryIsNotDecoded(int width, int height)
+        {
+            Assert.That(() => PanoramaReader.Read("bomb.hdr", [.. Encoding.ASCII.GetBytes($"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {height} +X {width}\n"), 1, 2, 3, 4]),
+                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("too large"));
+        }
+
         [Test]
         public void TheListHasEachSkyOnceAndNoCloudsOrMoons()
         {

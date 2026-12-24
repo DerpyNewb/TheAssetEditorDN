@@ -11,6 +11,7 @@ namespace GameWorld.Core.Rendering.Sky
 
         // 256 MB on the graphics card
         const int MaxWidth = 8192;
+        const long MaxPixelsRead = 16384L * 8192;
         const int CubePanoramaWidth = 2048;
 
         static readonly float[] s_linear = [.. Enumerable.Range(0, 256).Select(x => x / 255f).Select(x => x <= 0.04045f ? x / 12.92f : MathF.Pow((x + 0.055f) / 1.055f, 2.4f))];
@@ -20,8 +21,14 @@ namespace GameWorld.Core.Rendering.Sky
             var handle = GCHandle.Alloc(content, GCHandleType.Pinned);
             try
             {
-                var (source, helper) = (handle.AddrOfPinnedObject(), TexHelper.Instance);
-                using var file = Path.GetExtension(fileName).ToLowerInvariant() switch
+                var (source, helper, type) = (handle.AddrOfPinnedObject(), TexHelper.Instance, Path.GetExtension(fileName).ToLowerInvariant());
+                CheckSize(fileName, type switch
+                {
+                    ".hdr" => helper.GetMetadataFromHDRMemory(source, content.Length),
+                    ".dds" => helper.GetMetadataFromDDSMemory(source, content.Length, DDS_FLAGS.NONE),
+                    _ => helper.GetMetadataFromWICMemory(source, content.Length, WIC_FLAGS.NONE),
+                });
+                using var file = type switch
                 {
                     ".hdr" => helper.LoadFromHDRMemory(source, content.Length),
                     ".dds" => helper.LoadFromDDSMemory(source, content.Length, DDS_FLAGS.NONE),
@@ -30,16 +37,24 @@ namespace GameWorld.Core.Rendering.Sky
                 var about = file.GetMetadata();
                 if (about.IsCubemap())
                     return FromCube([.. Enumerable.Range(0, 6).Select(face => ReadPixels(file, about, face))], about.Width);
-
-                var shape = (float)about.Width / about.Height;
-                if (MathF.Abs(shape - 2) > 0.2f && MathF.Abs(shape - 4) > 0.2f)
-                    throw new InvalidDataException($"{Path.GetFileName(fileName)} is {about.Width} x {about.Height}, so it isn't a panorama. One is twice as wide as it is tall, or four times when it stops at the horizon.");
                 return new Panorama(about.Width, about.Height, ReadPixels(file, about, 0)).Shrink(MaxWidth);
             }
             finally
             {
                 handle.Free();
             }
+        }
+
+        // Before the file is decoded: a few kilobytes can claim to be gigabytes of picture
+        static void CheckSize(string fileName, TexMetadata about)
+        {
+            var size = $"{Path.GetFileName(fileName)} is {about.Width} x {about.Height}";
+            if ((long)about.Width * about.Height * about.ArraySize > MaxPixelsRead)
+                throw new InvalidDataException($"{size}, which is too large. The most is 16384 x 8192.");
+
+            var shape = (float)about.Width / about.Height;
+            if (!about.IsCubemap() && MathF.Abs(shape - 2) > 0.2f && MathF.Abs(shape - 4) > 0.2f)
+                throw new InvalidDataException($"{size}, so it isn't a panorama. One is twice as wide as it is tall, or four times when it stops at the horizon.");
         }
 
         // The game's BC7 skies are sRGB, though their headers say linear
