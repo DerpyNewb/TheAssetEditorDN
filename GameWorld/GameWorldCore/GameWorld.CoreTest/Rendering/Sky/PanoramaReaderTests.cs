@@ -116,6 +116,18 @@ namespace GameWorld.Core.Test.Rendering.Sky
         }
 
         [Test]
+        public void AVolumeTexturesDepthCountsToo()
+        {
+            using var volume = TexHelper.Instance.Initialize3D(DXGI_FORMAT.R8_UNORM, 4, 2, 2, 1, CP_FLAGS.NONE);
+            using var stream = volume.SaveToDDSMemory(DDS_FLAGS.NONE);
+            var dds = new byte[stream.Length];
+            stream.ReadExactly(dds);
+            foreach (var (at, value) in new[] { (12, 1024), (16, 2048), (24, 2048) })
+                BitConverter.TryWriteBytes(dds.AsSpan(at), value);
+            Assert.That(() => PanoramaReader.Read("volume.dds", dds), Throws.InstanceOf<InvalidDataException>().With.Message.Contains("too large"));
+        }
+
+        [Test]
         public void TheListHasEachSkyOnceAndNoCloudsOrMoons()
         {
             using var runner = new AssetEditorTestRunner([]);

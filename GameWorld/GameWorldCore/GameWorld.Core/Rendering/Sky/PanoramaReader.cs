@@ -11,7 +11,7 @@ namespace GameWorld.Core.Rendering.Sky
 
         // 256 MB on the graphics card
         const int MaxWidth = 8192;
-        const long MaxPixelsRead = 16384L * 8192;
+        const double MaxPixelsRead = 16384.0 * 8192;
         const int CubePanoramaWidth = 2048;
 
         static readonly float[] s_linear = [.. Enumerable.Range(0, 256).Select(x => x / 255f).Select(x => x <= 0.04045f ? x / 12.92f : MathF.Pow((x + 0.055f) / 1.055f, 2.4f))];
@@ -49,7 +49,7 @@ namespace GameWorld.Core.Rendering.Sky
         static void CheckSize(string fileName, TexMetadata about)
         {
             var size = $"{Path.GetFileName(fileName)} is {about.Width} x {about.Height}";
-            if ((long)about.Width * about.Height * about.ArraySize > MaxPixelsRead)
+            if ((double)about.Width * about.Height * about.ArraySize * about.Depth > MaxPixelsRead)
                 throw new InvalidDataException($"{size}, which is too large. The most is 16384 x 8192.");
 
             var shape = (float)about.Width / about.Height;
