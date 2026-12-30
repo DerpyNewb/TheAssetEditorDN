@@ -1,4 +1,5 @@
-﻿using GameWorld.Core.Rendering.Materials.Capabilities.Utility;
+﻿using GameWorld.Core.Rendering.Materials.Capabilities.Metadata;
+using GameWorld.Core.Rendering.Materials.Capabilities.Utility;
 using GameWorld.Core.Rendering.Materials.Serialization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -8,21 +9,43 @@ using Shared.GameFormats.WsModel;
 
 namespace GameWorld.Core.Rendering.Materials.Capabilities
 {
+    [MaterialSection("KitbashTool.TintView", order: 4)]
     public class TintCapability : ICapability
     {
+        [MaterialField("PreviewCapability")]
         public bool ApplyCapability { get; set; } = true;
 
+        [MaterialField("TintMask")]
         public Vector4 DiffuseTintMask { get; set; } = Vector4.Zero;
+
+        [MaterialField("TintColour")]
+        [MaterialRow("Tint")]
         public Vector3 DiffuseTintColour { get; set; } = Vector3.Zero;
+
+        [MaterialRow("Tint", inlineLabel: "Variation")]
         public float DiffuseTintVariation { get; set; }
+
+        [MaterialRow("Faction")]
         public bool UseFactionColours { get; set; } = true;
+
+        [HideInEditor]
         public bool UseTinting { get; set; } = false;
+
+        [MaterialField("FactionColour3Mask")]
         public Vector4 Faction3Mask { get; set; } = Vector4.Zero;
+
+        [HideInEditor]
         public float Faction1_TintVariation { get; set; } = 0;  //Replace as vector3?
+        [HideInEditor]
         public float Faction2_TintVariation { get; set; } = 0;
+        [HideInEditor]
         public float Faction3_TintVariation { get; set; } = 0;
+
+        [MaterialRow("Faction")]
         public Vector3[] FactionColours { get; set; } = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
+
         /// <summary>False while the mesh shows the scene's faction colours (Render Settings); true once one is picked on the mesh.</summary>
+        [HideInEditor]
         public bool HasOwnFactionColours { get; set; }
 
         /// <summary>A faction colour picked on this mesh. From here on the mesh keeps its own colours, whatever Render Settings says.</summary>
@@ -31,6 +54,8 @@ namespace GameWorld.Core.Rendering.Materials.Capabilities
             FactionColours[index] = colour;
             HasOwnFactionColours = true;
         }
+
+        [HideInEditor]
         public Vector3[] TintColours { get; set; } = [new Vector3(0.7f, 0.7f, 0.6f), new Vector3(0.6f, 0.6f, 0.7f), new Vector3(0.7f, 0.6f, 0.6f)];
 
         public void Apply(Effect effect, IScopedResourceLibrary resourceLibrary)
@@ -53,14 +78,6 @@ namespace GameWorld.Core.Rendering.Materials.Capabilities
             clone.FactionColours = [.. FactionColours];
             clone.TintColours = [.. TintColours];
             return clone;
-        }
-
-        public (bool Result, string Message) AreEqual(ICapability otherCap)
-        {
-            var typedCap = otherCap as TintCapability;
-            if (typedCap == null)
-                throw new System.Exception($"Comparing {GetType} against {otherCap?.GetType()}");
-            return (true, "");
         }
 
         public void Initialize(WsModelMaterialFile? wsModelMaterial, RmvModel model)

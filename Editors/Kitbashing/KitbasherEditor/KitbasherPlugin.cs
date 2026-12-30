@@ -23,6 +23,7 @@ using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Animation;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Geometry;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material.Sections;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Weighted;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Skeleton;
 using Editors.KitbasherEditor.Events.Handlers;
@@ -38,6 +39,7 @@ using Editors.KitbasherEditor.Services.SceneSaving.Material.Strategies;
 using Editors.KitbasherEditor.UiCommands;
 using KitbasherEditor.ViewModels.BmiEditor;
 using KitbasherEditor.Views.EditorViews;
+using Editors.KitbasherEditor.UvEditor;
 using Microsoft.Extensions.DependencyInjection;
 using GameWorld.Core.Rendering.Geometry;
 using Shared.Core.DependencyInjection;
@@ -59,6 +61,11 @@ namespace Editors.KitbasherEditor
 
         public override void ConfigureServices(IServiceCollection serviceCollection)
         {
+            serviceCollection.AddUvEditor();
+            serviceCollection.AddScoped<KitbashMeshEditService>();
+            serviceCollection.AddScoped<KitbashToolLock>();
+            serviceCollection.AddScoped<IKitbashToolLock>(x => x.GetRequiredService<KitbashToolLock>());
+
             // Node views
             serviceCollection.AddTransient<MainEditableNodeViewModel>();
             serviceCollection.AddTransient<MeshEditorViewModel>();
@@ -83,6 +90,7 @@ namespace Editors.KitbasherEditor
             serviceCollection.AddTransient<AnimationViewModel>();
             serviceCollection.AddTransient<WeightedMaterialViewModel>();
             serviceCollection.AddTransient<WsMaterialViewModel>();
+            serviceCollection.AddTransient<CapabilitySectionFactory>();
 
             // Commands
             serviceCollection.AddTransient<AssignMaterialFromOtherMeshCommand>();
@@ -192,7 +200,7 @@ namespace Editors.KitbasherEditor
             // Commands
             RegisterAllAsOriginalType<ITransientKitbasherUiCommand>(serviceCollection, ServiceLifetime.Transient);
             RegisterAllAsOriginalType<IScopedKitbasherUiCommand>(serviceCollection, ServiceLifetime.Scoped);
-            foreach (var command in typeof(IKitbasherUiCommand).Assembly.GetTypes().Where(x => typeof(IKitbasherUiCommand).IsAssignableFrom(x) && x.IsAbstract == false && x.ContainsGenericParameters == false))
+            foreach (var command in typeof(KitbasherPlugin).Assembly.GetTypes().Where(x => typeof(IKitbasherUiCommand).IsAssignableFrom(x) && x.IsAbstract == false && x.ContainsGenericParameters == false))
             {
                 if (((IKitbasherUiCommand)RuntimeHelpers.GetUninitializedObject(command)).HotKey is { } hotkey)
                     serviceCollection.AddSingleton(new HotkeyDefinition(MenuBarViewModel.HotkeyId(command), "Hotkeys.Group.Kitbash", "Hotkeys." + MenuBarViewModel.HotkeyId(command), hotkey));

@@ -17,10 +17,10 @@ namespace Shared.Core.PackFiles.Models.FileSources
 
         public void EnsureGame(Game game)
         {
-            var selectedGame = GameInformationDatabase.GetGameById(game);
+            var expectedGame = GameInformationDatabase.GetGameById(game);
             var sourceGame = GameInformationDatabase.GetGameById(Game);
             if (Game != game)
-                throw new InvalidOperationException($"The source uses {sourceGame.DisplayName}, but the selected game is {selectedGame.DisplayName}.");
+                throw new InvalidOperationException($"The source uses {sourceGame.DisplayName}, but {expectedGame.DisplayName} was expected.");
         }
 
         public void EnsureUnchanged()
@@ -107,37 +107,27 @@ namespace Shared.Core.PackFiles.Models.FileSources
 
         public byte[] PeekData(int size)
         {
-            byte[] data;
-
             GameInformationDatabase.GetGameById(Parent.Game);
             Parent.EnsureUnchanged();
-            using (var stream = File.Open(Parent.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-            {
-                stream.Seek(Offset, SeekOrigin.Begin);
+            using var stream = File.Open(Parent.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            return PeekData(size, stream);
+        }
 
-                if (!IsEncrypted && !IsCompressed)
-                {
-                    data = new byte[Math.Min(size, Size)];
-                    stream.ReadExactly(data);
-                }
-                else
-                {
-                    data = new byte[Size];
-                    stream.ReadExactly(data);
+        // Gives at most the file's own bytes, and only decompresses as much as it gives
+        public byte[] PeekData(int size, Stream knownStream)
+        {
+            GameInformationDatabase.GetGameById(Parent.Game);
+            var data = new byte[IsEncrypted || IsCompressed ? Size : Math.Min(size, Size)];
+            knownStream.Seek(Offset, SeekOrigin.Begin);
+            knownStream.ReadExactly(data);
 
-                    if (IsEncrypted)
-                        data = FileEncryption.Decrypt(data, Parent.Game);
+            if (IsEncrypted)
+                data = FileEncryption.Decrypt(data, Parent.Game);
 
-                    if (IsCompressed)
-                    {
-                        data = FileCompression.Decompress(data, size, CompressionFormat, HasUncompressedSizePrefix);
-                        if (data.Length != size)
-                            throw new InvalidDataException($"Decompressed bytes {data.Length:N0} does not match the expected uncompressed bytes {size:N0}.");
-                    }
-                }
-            }           
+            if (IsCompressed)
+                return FileCompression.Decompress(data, (int)Math.Min(size, UncompressedSize), CompressionFormat, HasUncompressedSizePrefix);
 
-            return data;
+            return data.Length > size ? data[..size] : data;
         }
 
         public byte[] ReadDataWithoutDecompressing()

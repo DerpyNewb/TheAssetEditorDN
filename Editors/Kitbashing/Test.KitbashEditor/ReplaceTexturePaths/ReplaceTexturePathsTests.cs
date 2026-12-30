@@ -66,7 +66,7 @@ namespace Test.KitbashEditor.ReplaceTexturePaths
 
         static Rmv2MeshNode CreateMesh(string name)
         {
-            var shader = new EmissiveMaterial(new Mock<IScopedResourceLibrary>().Object);
+            var shader = new MetalRough_EmissiveMaterial(new Mock<IScopedResourceLibrary>().Object);
             var metalRough = shader.GetCapability<MetalRoughCapability>();
             metalRough.BaseColour.TexturePath = Base;
             metalRough.Mask.TexturePath = Mask;

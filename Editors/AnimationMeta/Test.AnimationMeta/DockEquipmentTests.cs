@@ -73,7 +73,7 @@ namespace Test.AnimationMeta
                 new() { SlotName = "DOCK_EQUIPMENT_RIGHT_HAND_2", AnimationFile = "animations/test/dock_right_2.anim" },
             ]);
             // The dock path uses only the pack file service.
-            _builder = new MetaDataBuilder(null!, null!, null!, runner.PackFileService, null!);
+            _builder = new MetaDataBuilder(null!, null!, null!, null!, null!, runner.PackFileService, null!);
         }
 
         Vector3 PropAt(float time, params ParsedMetadataAttribute[] tags) => PropWorld(time, tags).Translation;

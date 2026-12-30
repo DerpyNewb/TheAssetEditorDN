@@ -39,7 +39,7 @@ namespace Test.E2EVerification
             Assert.That(output.GetFileCount(), Is.Zero);
             Assert.That(main.OnKeyPressed(Key.S, ModifierKeys.Control, () => committed++), Is.True);
             Assert.That(committed, Is.EqualTo(1), "typed text is passed on first");
-            Assert.That(runner.PackFileService.FindFile(MetaPath, output), Is.Not.Null, "saved into the editable pack");
+            Assert.That(runner.PackFileService.FindFile(MetaPath, output), Is.Not.Null, "saved into the active pack");
             Assert.That(editor.HasUnsavedChanges, Is.False);
 
             runner.ServiceProvider.GetRequiredService<HotkeyService>().Set(new Dictionary<string, Hotkey?> { [MainViewModel.SaveHotkey] = new Hotkey(Key.S, ModifierKeys.Control | ModifierKeys.Shift) });

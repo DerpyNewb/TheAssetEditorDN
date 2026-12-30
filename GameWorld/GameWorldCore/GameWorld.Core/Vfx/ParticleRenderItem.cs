@@ -324,7 +324,8 @@ namespace GameWorld.Core.Vfx
                 p = p with { Position = Vector3.Transform(VfxConventions.Decal(Vector3.Transform(p.Position, toWorld)), Matrix.Invert(toWorld)) };
             var (across, up, height) = Axes(s, camera, p, frame, toWorld);
             var width = p.Size.X;
-            var grow = VfxConventions.MinPixelGrowth(Math.Min(width, height), Vector3.Distance(camera.Position, p.Position), camera.PixelScale, s.MinPixels);
+            // vs_rendersize_limiter measures the projected width, then scales both axes by the same factor.
+            var grow = VfxConventions.MinPixelGrowth(width, Vector3.Distance(camera.Position, p.Position), camera.PixelScale, s.MinPixels);
             (width, height) = (width * grow, height * grow);
             var alpha = Faded(s, camera, p, fade);
             var colour = VertexColour(s, p.Colour, alpha);
@@ -462,7 +463,9 @@ namespace GameWorld.Core.Vfx
         {
             var (alphaWeight, brightness) = VfxConventions.Blend(s.AdditiveMul);
             alpha = Math.Clamp(alpha, 0, 1);
-            return s.Premultiplied && !s.Lit && !s.Overlay
+            // A sharp crush needs the particle's unweighted alpha, even for a fully additive particle.
+            var sharp = s.CrushSharp && !s.Distortion;
+            return s.Premultiplied && !s.Lit && !s.Overlay && !sharp
                 ? new Color(new Vector4(rgb * alpha * brightness, alpha * alphaWeight))
                 : new Color(new Vector4(s.Overlay ? rgb : rgb * brightness, alpha));
         }

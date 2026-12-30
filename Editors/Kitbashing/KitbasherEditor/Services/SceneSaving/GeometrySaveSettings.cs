@@ -37,10 +37,10 @@ namespace Editors.KitbasherEditor.Services.SceneSaving
                 Game.Warhammer3, Game.ThreeKingdoms,    // Actually rmv8, but not supported by AE for now
                 Game.Pharaoh, Game.PharaohDynasties, Game.Troy, Game.Warhammer2, Game.Warhammer];
 
-            if (rmv7Games.Contains(_applicationSettingsService.CurrentSettings.CurrentGame) == false)
+            if (rmv7Games.Contains(_applicationSettingsService.CurrentSettings.ActiveGame) == false)
                 GeometryOutputType = GeometryStrategy.Rmv6;
 
-            MaterialOutputType = _applicationSettingsService.CurrentSettings.CurrentGame switch
+            MaterialOutputType = _applicationSettingsService.CurrentSettings.ActiveGame switch
             {
                 Game.Warhammer3 => MaterialStrategy.WsModel_Warhammer3,
                 Game.Warhammer2 => MaterialStrategy.WsModel_Warhammer2,
@@ -56,7 +56,7 @@ namespace Editors.KitbasherEditor.Services.SceneSaving
         {
             var settings = _applicationSettingsService.CurrentSettings;
             var last = settings.KitbashSaveChoices;
-            if (last == null || last.Game != settings.CurrentGame)
+            if (last == null || last.Game != settings.ActiveGame)
                 return;
 
             if (Enum.TryParse<GeometryStrategy>(last.GeometryStrategy, out var geometry))
@@ -74,7 +74,7 @@ namespace Editors.KitbasherEditor.Services.SceneSaving
         public void RememberChoices()
         {
             var settings = _applicationSettingsService.CurrentSettings;
-            settings.KitbashSaveChoices = new KitbashSaveChoices(settings.CurrentGame, GeometryOutputType.ToString(), MaterialOutputType.ToString(),
+            settings.KitbashSaveChoices = new KitbashSaveChoices(settings.ActiveGame, GeometryOutputType.ToString(), MaterialOutputType.ToString(),
                 LodGenerationMethod.ToString(), OnlySaveVisible, DisplayDialogOnNextSave);
             _applicationSettingsService.Save();
         }

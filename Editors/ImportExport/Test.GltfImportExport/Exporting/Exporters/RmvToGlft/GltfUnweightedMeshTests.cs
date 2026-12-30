@@ -48,7 +48,7 @@ namespace Test.GltfImportExport.Exporting.Exporters.RmvToGlft
             var sceneSaver = new TestGltfSceneSaver();
             var exporter = new RmvToGltfExporter(sceneSaver, new GltfMeshBuilder(),
                 new GltfTextureHandler(new Mock<IDdsToNormalPngExporter>().Object, new Mock<IDdsToMaterialPngExporter>().Object),
-                new GltfSkeletonBuilder(pfs), new GltfAnimationBuilder(pfs), new SkeletonAnimationLookUpHelper(pfs, eventHub.Object), new ModelAssetResolver(pfs));
+                new GltfSkeletonBuilder(pfs), new GltfAnimationBuilder(pfs), new SkeletonAnimationLookUpHelper(pfs, eventHub.Object), new ComplexMeshLoader(pfs));
 
             exporter.Export(new RmvToGltfExporterSettings(edited, [], @"C:\test\unweighted.glb", false, false, false, ExportAnimations: true, false));
 

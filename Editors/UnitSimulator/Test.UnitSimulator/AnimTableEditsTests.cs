@@ -193,7 +193,7 @@ namespace Test.UnitSimulator
         public void Save_WithNoEditablePack_SaysSo()
         {
             var pfs = VanillaGame.Load().PackFileService;
-            Assert.That(AnimTableEdits.Save(pfs, new Mock<IFileSaveService>().Object, VanillaGame.Tables(pfs)[VanillaGame.KnightTable]), Is.EqualTo("No editable pack is selected."));
+            Assert.That(AnimTableEdits.Save(pfs, new Mock<IFileSaveService>().Object, VanillaGame.Tables(pfs)[VanillaGame.KnightTable]), Is.EqualTo("No active pack is selected."));
         }
 
         // Two tables of one animpack saved one after the other, with a pack that also holds the animpack loaded after the editable one

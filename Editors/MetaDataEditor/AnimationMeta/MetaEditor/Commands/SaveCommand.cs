@@ -60,7 +60,7 @@ namespace Editors.AnimationMeta.MetaEditor.Commands
 
             // A path the editable pack does not have yet is someone else's file: saved there, the copy overrides it for every bin
             // that names it. Without an editable pack the save fails below, as it always has, so there is nothing to ask.
-            var editable = _packFileService.GetEditablePack();
+            var editable = _packFileService.GetActiveContainer();
             if (path != null && editable != null && _packFileService.FindFile(path, editable) == null)
             {
                 var source = CustomMeta.Source(_packFileService, path);

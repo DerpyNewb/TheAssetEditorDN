@@ -40,7 +40,7 @@ internal class CreatePack_Tests
 
             if (action == "create")
             {
-                Assert.That(runner.PackFileService.GetEditablePack()!.SystemFilePath, Is.EqualTo(path));
+                Assert.That(runner.PackFileService.GetActiveContainer()!.SystemFilePath, Is.EqualTo(path));
                 var loaded = runner.ServiceProvider.GetRequiredService<IPackFileContainerLoader>()
                     .CreateFromPackFile(PackFileContainerType.Normal, path, true);
                 Assert.That(loaded.GetAllFiles(), Is.Empty);
@@ -48,7 +48,7 @@ internal class CreatePack_Tests
             }
             else
             {
-                Assert.That(runner.PackFileService.GetEditablePack(), Is.SameAs(previous));
+                Assert.That(runner.PackFileService.GetActiveContainer(), Is.SameAs(previous));
                 Assert.That(runner.PackFileService.GetAllPackfileContainers(), Has.Count.EqualTo(2));
                 if (action == "existing")
                     Assert.That(File.ReadAllBytes(path), Is.EqualTo(new byte[] { 1, 2, 3 }));

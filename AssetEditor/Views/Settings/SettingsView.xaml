@@ -99,9 +99,9 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="{loc:Loc SettingsWindow.SelectedGame}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.SelectedGameTooltip}"/>
-                    <ComboBox Grid.Row="0" Grid.Column="1" Width="150" Margin="0, 0, 0, 5" SelectedItem="{Binding CurrentGame, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
-                              ItemsSource="{Binding Games}" ItemTemplate="{StaticResource SettingsEnumConverterTemplate}" ToolTip="{loc:Loc SettingsWindow.SelectedGameTooltip}"/>
+                    <TextBlock Grid.Row="0" Text="{loc:Loc SettingsWindow.ActiveGame}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.ActiveGameTooltip}"/>
+                    <ComboBox Grid.Row="0" Grid.Column="1" Width="150" Margin="0, 0, 0, 5" SelectedItem="{Binding ActiveGame, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
+                              ItemsSource="{Binding Games}" ItemTemplate="{StaticResource SettingsEnumConverterTemplate}" ToolTip="{loc:Loc SettingsWindow.ActiveGameTooltip}"/>
 
                     <TextBlock Grid.Row="1" Text="{loc:Loc SettingsWindow.LoadGameFileOnStartup}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.LoadGameFileOnStartupTooltip}"/>
                     <CheckBox Grid.Row="1" Grid.Column="1" Margin="-1, 0, 0, 5" IsChecked="{Binding LoadCaPacksByDefault, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" ToolTip="{loc:Loc SettingsWindow.LoadGameFileOnStartupTooltip}"/>

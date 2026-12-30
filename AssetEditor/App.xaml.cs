@@ -192,7 +192,7 @@ namespace AssetEditor
         // Once the main window has drawn. The pick runs after the panel has closed, so its own dialog has the main window behind it.
         void ShowStartPanel(ApplicationSettingsService settingsService, IUiCommandFactory uiCommandFactory)
         {
-            var panel = new StartPanelViewModel(settingsService, uiCommandFactory);
+            var panel = new StartPanelViewModel(settingsService, uiCommandFactory, _serviceProvider.GetRequiredService<LocalizationManager>());
             new StartPanelWindow(panel) { Owner = MainWindow }.ShowDialog();
             panel.Closed();
         }
@@ -253,7 +253,7 @@ namespace AssetEditor
 
         private void LoadCAPackFiles(ApplicationSettingsService settingsService)
         {
-            var gamePath = settingsService.GetGamePathForCurrentGame();
+            var gamePath = settingsService.GetGamePathForActiveGame();
             if (gamePath != null)
             {
                 var packfileService = _serviceProvider.GetRequiredService<IPackFileService>();

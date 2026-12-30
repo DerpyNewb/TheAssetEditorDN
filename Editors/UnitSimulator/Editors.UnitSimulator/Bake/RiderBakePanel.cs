@@ -250,9 +250,9 @@ namespace Editors.UnitSimulator.Bake
                 Status = "Pick the rider's table, the mount's table and a seat first.";
                 return;
             }
-            if (_pfs.GetEditablePack() == null)
+            if (_pfs.GetActiveContainer() == null)
             {
-                Status = "No editable pack is selected.";
+                Status = "No active pack is selected.";
                 return;
             }
             if (string.IsNullOrWhiteSpace(TableName))
@@ -271,7 +271,7 @@ namespace Editors.UnitSimulator.Bake
             }
             foreach (var (path, bytes) in output.Anims)
                 _saver.Save(path, bytes, false);
-            Status = $"{output.Anims.Count} clips and {output.Table.FileName} saved into {AnimTableEdits.OwnAnimPackPath(_pfs.GetEditablePack()!)}.";
+            Status = $"{output.Anims.Count} clips and {output.Table.FileName} saved into {AnimTableEdits.OwnAnimPackPath(_pfs.GetActiveContainer()!)}.";
         }
 
         AnimationClip? Clip(string? path, GameSkeleton skeleton) =>

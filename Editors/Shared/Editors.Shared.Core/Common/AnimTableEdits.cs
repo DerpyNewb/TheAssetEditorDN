@@ -26,7 +26,7 @@ namespace Editors.Shared.Core.Common
         // Copies in two packs' animpacks of one name are taken last loaded first; the game's rule for those is not measured.
         public static List<IAnimationBinGenericFormat> OneCopyEach(IPackFileService pfs, IEnumerable<IAnimationBinGenericFormat> tables)
         {
-            var editable = pfs.GetEditablePack();
+            var editable = pfs.GetActiveContainer();
             var editableAnimPacks = new Dictionary<string, List<IAnimationBinGenericFormat>?>();
             List<IAnimationBinGenericFormat>? InEditable(string? animPack)
             {
@@ -167,7 +167,7 @@ namespace Editors.Shared.Core.Common
         /// of its name, which is where a save of a CA table put it.</summary>
         static (string Path, PackFile File)? InEditable(IPackFileService pfs, AnimationBinWh3 table)
         {
-            var editable = pfs.GetEditablePack();
+            var editable = pfs.GetActiveContainer();
             if (editable == null)
                 return null;
             if (table.Parent?.FileName is { } path && pfs.FindFile(path, editable) is { } same)
@@ -208,9 +208,9 @@ namespace Editors.Shared.Core.Common
         /// place of a table of its name already there. Null when saved, else why not.</summary>
         public static string? SaveNew(IPackFileService pfs, IFileSaveService saver, AnimationBinWh3 table)
         {
-            var editable = pfs.GetEditablePack();
+            var editable = pfs.GetActiveContainer();
             if (editable == null)
-                return "No editable pack is selected.";
+                return "No active pack is selected.";
             try
             {
                 var path = OwnAnimPackPath(editable);
@@ -235,13 +235,13 @@ namespace Editors.Shared.Core.Common
         public static string? Save(IPackFileService pfs, IFileSaveService saver, AnimationBinWh3 table)
         {
             var animPackPath = table.Parent?.FileName;
-            var editable = pfs.GetEditablePack();
+            var editable = pfs.GetActiveContainer();
             var own = InEditable(pfs, table);
             var animPack = own?.File ?? (animPackPath == null ? null : pfs.FindFile(animPackPath));
             if (animPackPath == null || animPack == null)
                 return $"{table.Name}: the animpack it came from is not loaded.";
             if (editable == null)
-                return "No editable pack is selected.";
+                return "No active pack is selected.";
             try
             {
                 var fromCa = own == null && pfs.GetPackFileContainer(animPack)?.IsCaPackFile == true;

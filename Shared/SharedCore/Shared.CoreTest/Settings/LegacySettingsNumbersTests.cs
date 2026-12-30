@@ -22,12 +22,12 @@ namespace Shared.CoreTest.Settings
                     "\"KitbashSaveChoices\":{\"Game\":11,\"GeometryStrategy\":\"\",\"MaterialStrategy\":\"\",\"LodStrategy\":\"\",\"OnlySaveVisible\":true,\"DisplayDialogOnNextSave\":false}}";
 
                 var service = new ApplicationSettingsService();
-                service.LoadFromJson(json);
+                service.LoadFromJsonOrReset(json);
                 var settings = service.CurrentSettings;
 
                 Assert.Multiple(() =>
                 {
-                    Assert.That(settings.CurrentGame, Is.EqualTo(Game.Warhammer3));
+                    Assert.That(settings.ActiveGame, Is.EqualTo(Game.Warhammer3));
                     Assert.That(settings.Theme, Is.EqualTo(ThemeType.AmoledTheme));
                     Assert.That(settings.RenderEngineBackgroundColour, Is.EqualTo(BackgroundColour.Charcoal));
                     Assert.That(settings.TextEditorBackgroundColour, Is.EqualTo(BackgroundColour.Black));
@@ -40,7 +40,7 @@ namespace Shared.CoreTest.Settings
                 });
 
                 using var saved = JsonDocument.Parse(service.ToJson());
-                Assert.That(saved.RootElement.GetProperty("CurrentGame").GetString(), Is.EqualTo("Warhammer3"), "saved back by name");
+                Assert.That(saved.RootElement.GetProperty("ActiveGame").GetString(), Is.EqualTo("Warhammer3"), "saved back by name");
             }
             finally
             {
@@ -51,7 +51,7 @@ namespace Shared.CoreTest.Settings
         [Test]
         public void SettingsSavedByName_AreLeftAlone()
         {
-            const string json = "{\"CurrentGame\":\"Pharaoh\",\"Theme\":\"LightTheme\"}";
+            const string json = "{\"ActiveGame\":\"Pharaoh\",\"Theme\":\"LightTheme\"}";
             Assert.That(LegacySettingsNumbers.ToNames(json), Is.SameAs(json));
         }
 

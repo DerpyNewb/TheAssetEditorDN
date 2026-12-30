@@ -96,10 +96,10 @@ namespace Editors.Audio.Shared.Storage
             _cacheHelper = cacheHelper;
             _bnkLoader = bnkLoader;
             _eventHub = eventHub;
-            _eventHub.Register<PackFileContainerSetAsMainEditableEvent>(this, OnPackFileContainerSetAsMainEditable);
+            _eventHub.Register<ActiveContainerChangedEvent>(this, OnActiveContainerChanged);
         }
 
-        private void OnPackFileContainerSetAsMainEditable(PackFileContainerSetAsMainEditableEvent e)
+        private void OnActiveContainerChanged(ActiveContainerChangedEvent e)
         {
             if (e.Container == null || e.Container.IsCaPackFile || _loadedLayers.Count == 0)
                 return;
@@ -110,7 +110,7 @@ namespace Editors.Audio.Shared.Storage
         public void EnsureGameFilesCache()
         {
             // Load never reads a cache for these games, so building one would only cost minutes of disk and CPU
-            var gameInformation = GameInformationDatabase.GetGameById(_applicationSettingsService.CurrentSettings.CurrentGame);
+            var gameInformation = GameInformationDatabase.GetGameById(_applicationSettingsService.CurrentSettings.ActiveGame);
             if (gameInformation.BankGeneratorVersion == BankGeneratorVersion.Unsupported)
                 return;
 
@@ -134,7 +134,7 @@ namespace Editors.Audio.Shared.Storage
                         .ToList();
                 }
 
-                var gameInformation = GameInformationDatabase.GetGameById(_applicationSettingsService.CurrentSettings.CurrentGame);
+                var gameInformation = GameInformationDatabase.GetGameById(_applicationSettingsService.CurrentSettings.ActiveGame);
                 if (gameInformation.BankGeneratorVersion == BankGeneratorVersion.Unsupported)
                     return;
 
@@ -207,8 +207,8 @@ namespace Editors.Audio.Shared.Storage
                 return sources;
 
             var projectFilesFingerprint = _cacheHelper.ComputeFingerprint(projectFileContainers, "project files");
-            var editableContainer = _packFileService.GetEditablePack();
-            var cacheOwner = editableContainer ?? projectFileContainers[^1];
+            var activeContainer = _packFileService.GetActiveContainer();
+            var cacheOwner = activeContainer ?? projectFileContainers[^1];
             var projectFilesLabel = cacheOwner.Name;
 
             sources.Add(new AudioCacheSource(

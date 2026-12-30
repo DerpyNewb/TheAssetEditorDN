@@ -893,7 +893,7 @@ namespace Test.E2EVerification
         // Picking an animation fills an empty Meta cell with the animation's own meta when exactly one exists, in the same undo step.
         // CA's tables use <anim>.meta for 98% of the animations that have only that, and <anim>.anm.meta for 69% of those with only
         // that; with both, CA picks either, so the cell stays empty. A set Meta is never changed.
-        static void AddFiles(Opened opened, params string[] paths) => opened.Runner.PackFileService.AddFilesToPack(opened.Runner.PackFileService.GetEditablePack()!,
+        static void AddFiles(Opened opened, params string[] paths) => opened.Runner.PackFileService.AddFilesToPack(opened.Runner.PackFileService.GetActiveContainer()!,
             paths.Select(x => new NewPackFileEntry(Path.GetDirectoryName(x)!, PackFile.CreateFromBytes(Path.GetFileName(x), [0]))).ToList());
 
         [TestCase("animations/derpy/anm_only.anim", "animations/derpy/anm_only.anm.meta")]

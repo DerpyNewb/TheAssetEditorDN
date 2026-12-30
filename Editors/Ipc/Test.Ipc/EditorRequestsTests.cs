@@ -2,6 +2,7 @@ using Editors.AnimationMeta;
 using Shared.Core.Games;
 using System.Text.Json;
 using Editors.Ipc;
+using Editors.KitbasherEditor.Interactions;
 using Editors.KitbasherEditor.UiCommands;
 using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
@@ -188,12 +189,35 @@ namespace Test.Ipc
         public void Command_WithNoName_ListsTheToolbar_AndByName_RunsIt()
         {
             var names = (List<string>)Send(new IpcRequest { Action = "command" }).Data!;
-            Assert.That(names, Is.SupersetOf(new[] { "DeleteObjectCommand", "SaveCommand", "UndoCommand" }));
+            Assert.That(names, Is.SupersetOf(new[] { "DeleteObjectCommand", "OpenUvEditorCommand", "SaveCommand", "UndoCommand" }));
 
             Send(new IpcRequest { Action = "select", Nodes = [_mesh.Id] });
             Assert.That(Send(new IpcRequest { Action = "command", Name = "deleteobjectcommand" }).Ok, Is.True);
 
             Assert.That(Service<SceneManager>().GetEnumeratorConditional(x => x == _mesh), Is.Empty, "the mesh is still in the scene");
+        }
+
+        [Test]
+        public void EditsWhileTheUvEditorOwnsAMesh_AreRefusedRatherThanDropped()
+        {
+            MoveTheMesh();
+            var moved = _mesh.Geometry.GetVertexById(0);
+
+            using (Service<KitbashToolLock>().TryAcquire(_mesh))
+            {
+                foreach (var request in new[]
+                {
+                    new IpcRequest { Action = "select", Nodes = [_mesh.Id] },
+                    new IpcRequest { Action = "visible", Nodes = [_mesh.Id], Visible = false },
+                    new IpcRequest { Action = "transform", Translate = [1, 0, 0] },
+                    new IpcRequest { Action = "command", Name = "DeleteObjectCommand" },
+                })
+                    Assert.That(Send(request).Error, Does.Contain("UV editor"), request.Action);
+                Assert.That(Send(new IpcRequest { Action = "command", Name = "FocusCameraCommand" }).Ok, Is.True);
+            }
+
+            Assert.That(_mesh.Geometry.GetVertexById(0), Is.EqualTo(moved));
+            Assert.That(Send(new IpcRequest { Action = "command", Name = "UndoCommand" }).Ok, Is.True);
         }
 
         List<EditorRequests.EditorInfo> Editors() => (List<EditorRequests.EditorInfo>)Send(new IpcRequest { Action = "editors" }).Data!;
@@ -222,7 +246,7 @@ namespace Test.Ipc
         public void Save_WithNoProjectOrPackOpen_IsRefused()
         {
             MoveTheMesh();
-            _runner.PackFileService.SetEditablePack(null);
+            _runner.PackFileService.SetActiveContainer(null);
 
             var refused = Send(new IpcRequest { Action = "save" });
 
@@ -250,7 +274,7 @@ namespace Test.Ipc
         public void SaveThenSavePack_PutsTheMovedModelOnDisk_AndTheTabClosesWithoutDiscard()
         {
             var path = Path.Combine(Path.GetTempPath(), $"ipc_savepack_{Guid.NewGuid():N}.pack");
-            var pack = _runner.PackFileService.GetEditablePack()!;
+            var pack = _runner.PackFileService.GetActiveContainer()!;
             _runner.PackFileService.SavePackContainer(pack, path);    // gives it its file
             var settings = Service<GeometrySaveSettings>();
             settings.IsUserInitialized = true;     // no dialog, which a test cannot click
@@ -261,7 +285,7 @@ namespace Test.Ipc
                 var saved = Send(new IpcRequest { Action = "save" });
                 Assert.That(saved.Ok, Is.True, saved.Error);
                 var inMemory = pack.GetAllFiles().ToDictionary(x => x.Key, x => x.Value.DataSource.ReadData());
-                Assert.That(inMemory, Is.Not.Empty, "the save wrote nothing into the editable pack");
+                Assert.That(inMemory, Is.Not.Empty, "the save wrote nothing into the active pack");
 
                 var written = Send(new IpcRequest { Action = "savepack" });
                 Assert.That(written.Ok, Is.True, written.Error);
@@ -283,7 +307,7 @@ namespace Test.Ipc
         [Test]
         public void SavePack_WithNoEditablePack_IsRefused()
         {
-            _runner.PackFileService.SetEditablePack(null);
+            _runner.PackFileService.SetActiveContainer(null);
 
             var reply = Send(new IpcRequest { Action = "savepack" });
 

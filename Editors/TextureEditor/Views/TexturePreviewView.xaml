@@ -45,7 +45,7 @@
 
                     <Button Content="{loc:Loc TextureEditor.Buttons.ImageDetails}" DockPanel.Dock="Top" HorizontalAlignment="Stretch" Click="{s:MethodBinding ShowTextureDetailsInfo}"/>
 
-                    <Expander Header="Replace from image" Margin="0,10,0,0" ToolTip="Writes a picked PNG, JPEG, BMP or TIFF over this texture, at its path in the editable pack.">
+                    <Expander Header="Replace from image" Margin="0,10,0,0" ToolTip="Writes a picked PNG, JPEG, BMP or TIFF over this texture, at its path in the active pack.">
                         <StackPanel Margin="4">
                             <StackPanel Orientation="Horizontal">
                                 <Label Width="{StaticResource labelWidth}" Content="Texture type"/>

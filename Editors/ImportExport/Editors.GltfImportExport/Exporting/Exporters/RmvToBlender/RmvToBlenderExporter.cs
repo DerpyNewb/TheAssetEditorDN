@@ -72,10 +72,10 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToBlender
 
         void WriteTextures(PackFile rmv2, string textureRoot, List<string> warnings)
         {
-            ResolvedModelAsset asset;
+            ComplexMesh asset;
             try
             {
-                asset = new ModelAssetResolver(_packFileService).Resolve(rmv2);
+                asset = new ComplexMeshLoader(_packFileService).LoadModel(rmv2);
             }
             catch (Exception e)
             {
@@ -83,7 +83,7 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToBlender
                 return;
             }
 
-            var paths = asset.MaterialsByLod.SelectMany(lod => lod).SelectMany(m => m.Textures.Values)
+            var paths = asset.Lods.SelectMany(lod => lod).SelectMany(part => part.Material.Textures.Values)
                 .Where(p => !string.IsNullOrWhiteSpace(p))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             foreach (var path in paths)

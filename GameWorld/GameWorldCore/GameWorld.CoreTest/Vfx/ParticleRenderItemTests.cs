@@ -1,5 +1,4 @@
 ﻿using GameWorld.Core.Rendering;
-using GameWorld.Core.SceneNodes;
 using GameWorld.Core.Vfx;
 using System.IO;
 using Microsoft.Xna.Framework;
@@ -483,12 +482,13 @@ namespace GameWorld.Core.Test.Vfx
             Assert.That((pixel.X, pixel.Z), Is.EqualTo((red, blue)).Using<(float, float)>((a, b) => Math.Abs(a.Item1 - b.Item1) < 0.02f && Math.Abs(a.Item2 - b.Item2) < 0.02f));
         }
 
-        // ps_alpha_crush on a texel of alpha 0.75 (225, read as sRGB) over mid grey: a soft crush of 0.5 leaves half of it, a
-        // sharp one of 0.8 cuts it away and one of 0.5 leaves it whole.
+        // A texel of alpha 0.753 (225, read as sRGB) over mid grey. A sharp crush tests the remapped alpha:
+        // 0.505 passes at 0.5, but 0.381 fails at 0.6 even though the original alpha was above the threshold.
         [TestCase(false, 0f, 0.875f)]
         [TestCase(false, 0.5f, 0.751f)]
         [TestCase(true, 0.8f, 0.502f)]
-        [TestCase(true, 0.5f, 0.875f)]
+        [TestCase(true, 0.6f, 0.502f)]
+        [TestCase(true, 0.5f, 0.753f)]
         public void AlphaCrush_ThinsTheTexture(bool sharp, float crush, float grey)
         {
             using var faint = new Texture2D(_device, 1, 1);
@@ -497,6 +497,20 @@ namespace GameWorld.Core.Test.Vfx
             var particle = RedHalfAlpha with { Colour = Vector3.One, Alpha = 1, Crush = crush };
             var pixel = Render(() => ParticleRenderItem.DrawEmitter(_device, Shader, View, Matrix.Identity, camera, new EmitterSettings { CrushSharp = sharp }, faint, [particle]));
             Assert.That(pixel.X, Is.EqualTo(grey).Within(0.02));
+        }
+
+        // At a crush of 0.5 the particle's opacity of 0.8 becomes 0.6. Additive light still covers none of the background.
+        [TestCase(false, 0f, 0.8f, 0.6f, 0.6f)]
+        [TestCase(true, 0f, 0.8f, 0.6f, 0.6f)]
+        [TestCase(true, 1f, 0.8f, 0.6f, 0f)]
+        [TestCase(true, 0f, 0.6f, 0f, 0f)]
+        public void AlphaCrush_SharpUsesParticleAlphaBeforeBlending(bool premultiplied, float additive, float opacity, float red, float alpha)
+        {
+            var camera = ParticleRenderItem.CameraAxes.From(View, Matrix.Identity);
+            var particle = RedHalfAlpha with { Alpha = opacity, Crush = 0.5f };
+            var settings = new EmitterSettings { CrushSharp = true, Premultiplied = premultiplied, AdditiveMul = additive };
+            var pixel = Render(() => ParticleRenderItem.DrawEmitter(_device, Shader, View, Matrix.Identity, camera, settings, _white, [particle]), Color.Transparent);
+            Assert.That(new[] { pixel.X, pixel.W }, Is.EqualTo(new[] { red, alpha }).Within(0.01));
         }
 
         // ps_gradient: a half-grey texel picks the colour half way along the strip, here red rising 0 to 1, no green, full blue.
@@ -511,6 +525,25 @@ namespace GameWorld.Core.Test.Vfx
             var particle = RedHalfAlpha with { Colour = Vector3.One, Alpha = 1 };
             var pixel = Render(() => ParticleRenderItem.DrawEmitter(_device, Shader, View, Matrix.Identity, camera, settings, grey, [particle]));
             Assert.That(new[] { pixel.X, pixel.Y, pixel.Z }, Is.EqualTo(new[] { 0.5f, 0f, 1f }).Within(0.03));
+        }
+
+        // Alpha 128 decodes to 0.216. Only alpha_mapping sends it through the descending alpha curve.
+        [TestCase(false, 0.216f)]
+        [TestCase(true, 0.784f)]
+        public void Gradient_OnlyRemapsAlphaWhenEnabled(bool mapAlpha, float expected)
+        {
+            using var texture = new Texture2D(_device, 1, 1);
+            texture.SetData(new[] { new Color(128, 128, 128, 128) });
+            var camera = ParticleRenderItem.CameraAxes.From(View, Matrix.Identity);
+            var settings = new EmitterSettings
+            {
+                Gradient = VfxCurve.Constant(1, 1, 1),
+                GradientAlpha = VfxCurve.Parse("a,0,0;0,1,linear,linear,0,0,0,0,0;1,0,linear,linear,0,0,0,0,0:a,0;0,0"),
+                GradientMapsAlpha = mapAlpha
+            };
+            var particle = RedHalfAlpha with { Alpha = 1 };
+            var pixel = Render(() => ParticleRenderItem.DrawEmitter(_device, Shader, View, Matrix.Identity, camera, settings, texture, [particle]), Color.Transparent);
+            Assert.That(pixel.W, Is.EqualTo(expected).Within(0.01));
         }
 
         // CA's vs_translation_velocity_v2 (fx/particle_vfx_library.hlsl). The camera at the origin looks down -Z at a particle 10 m
@@ -675,6 +708,30 @@ namespace GameWorld.Core.Test.Vfx
             Assert.That(Shift(HazeOver(item, At(5), Ramp)), Is.EqualTo(0.02f * 512 * share).Within(0.5));
         }
 
+        // One second per loop, from +X to a flat normal and back. Halfway between them the unit normal tilts
+        // by 45 degrees, so the shift is sin(45)^3 of the full shift. Blending the encoded texels gives only 1/8.
+        [TestCase(0.25f, true, 0.35355f)]
+        [TestCase(0.75f, true, 0.35355f)]
+        [TestCase(0.25f, false, 1f)]
+        public void Distortion_BlendsDecodedNormalsAcrossCells(float age, bool blend, float share)
+        {
+            using var cache = new VfxTextureCache((device, _) =>
+            {
+                var sheet = new Texture2D(device, 2, 1);
+                sheet.SetData(new[] { new Color(255, 127, 0, 255), new Color(255, 127, 0, 127) });
+                return sheet;
+            });
+            var settings = Filling("normal", distortion: true);
+            settings.Animated = true;
+            settings.FixedSpeed = true;
+            settings.CellsX = 2;
+            settings.CellBlend = blend;
+            var simulator = new ParticleSimulator([settings], 1, _ => Matrix.Identity);
+            simulator.AdvanceTo(ParticleSimulator.Step + age);
+            using var item = new ParticleRenderItem(simulator, cache, () => Shader);
+            Assert.That(Shift(HazeOver(item, At(5), Ramp)), Is.EqualTo(0.02f * HazeWidth * share).Within(0.5));
+        }
+
         // The screen pass moves each pixel; it does not lay a moved copy over the scene. At half alpha the haze moves the centre 2.6
         // pixels, onto blue: a copy laid over at half alpha left it half red.
         [Test]
@@ -792,7 +849,7 @@ namespace GameWorld.Core.Test.Vfx
         public void MeshCache_LoadsEachModelOnce()
         {
             var loads = 0;
-            using var cache = new VfxMeshCache(path => { loads++; return path == "missing" ? null : new GroupNode("empty"); });
+            using var cache = new VfxMeshCache(path => { loads++; return path == "missing" ? null : []; });
             cache.Get("vfx/a.wsmodel");
             cache.Get(@"VFX\A.wsmodel");
             cache.Get("missing");
@@ -810,7 +867,7 @@ namespace GameWorld.Core.Test.Vfx
         public void MeshCache_ForgetsEveryModelWhenAModelFileChanges(string changed, int loads)
         {
             var count = 0;
-            using var cache = new VfxMeshCache(path => { count++; return new GroupNode("empty"); });
+            using var cache = new VfxMeshCache(path => { count++; return []; });
             cache.Get("vfx/models/a.wsmodel");
             cache.Forget(changed);
             cache.Get("vfx/models/a.wsmodel");
@@ -960,6 +1017,19 @@ namespace GameWorld.Core.Test.Vfx
             Assert.That(xs.Max() - xs.Min(), Is.EqualTo(across).Within(1e-3));
         }
 
+        // One pixel per metre. A wide flare already spanning the limit keeps its size even when its height falls below it.
+        [TestCase(4f, 1f, 4f, 1f)]
+        [TestCase(1f, 0.5f, 2f, 1f)]
+        [TestCase(1f, 4f, 2f, 8f)]
+        public void RenderSizeLimiter_UsesTheWidthAndPreservesAspectRatio(float width, float height, float expectedWidth, float expectedHeight)
+        {
+            var camera = DownMinusZ with { Position = new Vector3(0, 0, 100), PixelScale = 100 };
+            var flare = RedHalfAlpha with { Size = new Vector2(width, height) };
+            var vertices = ParticleRenderItem.Quads(new EmitterSettings { MinPixels = 2 }, camera, [flare]);
+            var span = vertices[2].Position - vertices[0].Position;
+            Assert.That(new[] { span.X, span.Y }, Is.EqualTo(new[] { expectedWidth, expectedHeight }).Within(1e-4));
+        }
+
         [Test]
         public void UvRect_AtlasCellThenFlipbookCell()
         {
@@ -1035,7 +1105,7 @@ namespace GameWorld.Core.Test.Vfx
         public void DepthPass_DrawsTheRigidModels()
         {
             var asked = new List<string>();
-            using var meshes = new VfxMeshCache(path => { asked.Add(path); return new GroupNode("empty"); });
+            using var meshes = new VfxMeshCache(path => { asked.Add(path); return []; });
             var rigid = Filling(null);
             rigid.Rigid = [new VfxRigidEntry("vfx/models/rock.wsmodel", new Vector3(0.5f), null)];
             using var item = new ParticleRenderItem(Particles(rigid), NoTextures(), () => Shader, meshes);

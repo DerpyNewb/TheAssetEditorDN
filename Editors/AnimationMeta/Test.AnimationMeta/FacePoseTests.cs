@@ -58,7 +58,7 @@ namespace Test.AnimationMeta
             _skeleton = Skeleton(_player);
             _main = Clip(Quaternion.Identity, Quaternion.Identity);
             _player.SetAnimation(_main, _skeleton);
-            _builder = new MetaDataBuilder(null!, null!, null!, _runner.PackFileService, null!);
+            _builder = new MetaDataBuilder(null!, null!, null!, null!, null!, _runner.PackFileService, null!);
 
             // Both poses hold the ear and the body tilted alike, as CA's face poses hold a whole skeleton; only the jaw differs.
             var pack = _runner.CreateOutputPack();

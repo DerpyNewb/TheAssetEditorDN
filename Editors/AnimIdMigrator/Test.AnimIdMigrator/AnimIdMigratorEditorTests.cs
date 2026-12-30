@@ -40,7 +40,7 @@ namespace Test.AnimIdMigrator
             return pack;
         }
 
-        byte[] Read(string path) => _runner.PackFileService.FindFile(path, _runner.PackFileService.GetEditablePack())!.DataSource.ReadData();
+        byte[] Read(string path) => _runner.PackFileService.FindFile(path, _runner.PackFileService.GetActiveContainer())!.DataSource.ReadData();
 
         static AnimIdMigratorViewModel Scanned(AnimIdMigratorViewModel vm)
         {
@@ -172,7 +172,7 @@ namespace Test.AnimIdMigrator
 
             Assert.That(vm.Summary, Does.Contain("Scan again"));
             Assert.That(Ids(Read(LoosePath)), Is.EqualTo(new uint[] { 1603 }));
-            Assert.That(_runner.PackFileService.GetEditablePack(), Is.SameAs(other));
+            Assert.That(_runner.PackFileService.GetActiveContainer(), Is.SameAs(other));
         }
 
         [Test]
@@ -195,7 +195,7 @@ namespace Test.AnimIdMigrator
         {
             var vm = Scanned(Open());
 
-            Assert.That(vm.Summary, Is.EqualTo("There is no editable pack. Create or open one, then scan again."));
+            Assert.That(vm.Summary, Is.EqualTo("There is no active pack. Create or open one, then scan again."));
             Assert.That(vm.CanApply, Is.False);
         }
 
@@ -210,7 +210,7 @@ namespace Test.AnimIdMigrator
 
             var vm = Scanned(Open());
 
-            Assert.That(vm.Summary, Is.EqualTo("No battle animation tables in the editable pack."));
+            Assert.That(vm.Summary, Is.EqualTo("No battle animation tables in the active pack."));
             Assert.That(vm.CanApply, Is.False);
         }
 

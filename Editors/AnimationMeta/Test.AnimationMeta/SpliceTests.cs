@@ -59,7 +59,7 @@ namespace Test.AnimationMeta
             runner.PackFileService.AddFilesToPack(pack,
                 [new NewPackFileEntry("animations/test", PackFile.CreateFromBytes("bend.anim", AnimationFile.ConvertToBytes(Clip(Bent).ConvertToFileFormat(_skeleton)))),
                  new NewPackFileEntry("animations/test", PackFile.CreateFromBytes("lift.anim", AnimationFile.ConvertToBytes(Clip(Quaternion.Identity, 1).ConvertToFileFormat(_skeleton))))]);
-            _builder = new MetaDataBuilder(null!, null!, null!, runner.PackFileService, null!) { SkeletonRow = _ => s_row };
+            _builder = new MetaDataBuilder(null!, null!, null!, null!, null!, runner.PackFileService, null!) { SkeletonRow = _ => s_row };
         }
 
         void Play(Quaternion rotation, float height = 0.5f)
@@ -221,7 +221,7 @@ namespace Test.AnimationMeta
             runner.CreateCaContainer();
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
             runner.PackFileService.AddContainer(loader.CreateFromPackFile(PackFileContainerType.Normal, Path.Combine(data!, "db.pack"), true));
-            using var builder = new MetaDataBuilder(null!, null!, null!, runner.PackFileService, null!);
+            using var builder = new MetaDataBuilder(null!, null!, null!, null!, null!, runner.PackFileService, null!);
 
             Assert.Multiple(() =>
             {

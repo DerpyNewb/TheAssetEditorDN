@@ -28,7 +28,7 @@ namespace Shared.CoreTest.PackFiles.Utility
 
         PackSaveService Create(IPackFileContainer? active)
         {
-            _packFileService.Setup(x => x.GetEditablePack()).Returns(active);
+            _packFileService.Setup(x => x.GetActiveContainer()).Returns(active);
             return new PackSaveService(_packFileService.Object, _dialogs.Object, new ApplicationSettingsService { CurrentSettings = { BackupBeforeSave = false } }, MockScopedLogger.Create());
         }
 

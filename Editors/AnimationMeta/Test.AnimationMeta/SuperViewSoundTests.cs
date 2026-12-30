@@ -174,7 +174,7 @@ namespace Test.AnimationMeta
         {
             var file = new ParsedMetadataFile { Version = 2, Attributes = [Trigger(soundEvent, at)] };
             var pfs = _runner.PackFileService;
-            pfs.AddFilesToPack(pfs.GetEditablePack()!, [new NewPackFileEntry(Path.GetDirectoryName(path)!, PackFile.CreateFromBytes(Path.GetFileName(path), Parser.GenerateBytes(2, file)))]);
+            pfs.AddFilesToPack(pfs.GetActiveContainer()!, [new NewPackFileEntry(Path.GetDirectoryName(path)!, PackFile.CreateFromBytes(Path.GetFileName(path), Parser.GenerateBytes(2, file)))]);
             return path;
         }
 
@@ -669,7 +669,7 @@ namespace Test.AnimationMeta
                     new() { Name = "status_battle", Action = [new() { Animation = attack.AnimationFile, Type = "global", Meta = attack.MetaFile, SoundMeta = sound, ActionType = "battle_fatality", ActionId = 1 }] },
                 ],
             };
-            _runner.PackFileService.AddFilesToPack(_runner.PackFileService.GetEditablePack()!,
+            _runner.PackFileService.AddFilesToPack(_runner.PackFileService.GetActiveContainer()!,
                 [new NewPackFileEntry(@"animations\campaign\database\bin", PackFile.CreateFromBytes("cam_throt.bin", CampaignAnimationBinLoader.Write(bin, "cam_throt")))]);
             _superView = Open();
             _superView.Load(new AnimationToolInput { Mesh = _runner.PackFileService.FindFile(ThrotVmd)! });

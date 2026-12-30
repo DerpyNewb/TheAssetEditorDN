@@ -57,7 +57,7 @@ namespace Test.AnimationMeta
                 : new RHandPose { HandPoseId = 3, Weight = 1, StartTime = 0.4f };
             (tag.Name, tag.Version) = ("RHAND_POSE", version);
 
-            using var builder = new MetaDataBuilder(null!, null!, null!, runner.PackFileService, null!);
+            using var builder = new MetaDataBuilder(null!, null!, null!, null!, null!, runner.PackFileService, null!);
             builder.Create(null, new ParsedMetadataFile { Version = 2, Attributes = [tag] }, null, new GroupNode("root"), new Provider(skeleton), player, set);
 
             Quaternion Turn(int bone, float time)

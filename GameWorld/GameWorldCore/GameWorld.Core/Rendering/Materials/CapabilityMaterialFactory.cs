@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using GameWorld.Core.Rendering.Materials.Capabilities;
+﻿using GameWorld.Core.Rendering.Materials.Capabilities;
 using GameWorld.Core.Rendering.Materials.Capabilities.Utility;
 using GameWorld.Core.Rendering.Materials.Shaders;
 using Shared.Core.Games;
@@ -26,13 +24,13 @@ namespace GameWorld.Core.Rendering.Materials
 
         public CapabilityMaterial Create(IRmvMaterial rmvMaterial, WsModelMaterialFile? wsModelMaterial = null)
         {
-            var currentGame = _applicationSettingsService.CurrentSettings.CurrentGame;
+            var activeGame = _applicationSettingsService.CurrentSettings.ActiveGame;
 
-            var preferredMaterial = GetDefaultMaterial(currentGame);
+            var preferredMaterial = GetDefaultMaterial(activeGame);
             if (wsModelMaterial != null)
-                UpdatedPreferedMaterialBasedOnWsMaterial(currentGame, wsModelMaterial, ref preferredMaterial);
+                UpdatedPreferedMaterialBasedOnWsMaterial(activeGame, wsModelMaterial, ref preferredMaterial);
             else
-                UpdatedPreferedMaterialBasedOnRmv(currentGame, rmvMaterial, ref preferredMaterial);
+                UpdatedPreferedMaterialBasedOnRmv(activeGame, rmvMaterial, ref preferredMaterial);
 
             try
             {
@@ -43,7 +41,7 @@ namespace GameWorld.Core.Rendering.Materials
             }
             catch (Exception ex)
             {
-                throw new Exception($"Failed to initialize material '{preferredMaterial}' for game {currentGame}. RmrMaterial={rmvMaterial.MaterialId} wsModelMaterial={wsModelMaterial?.Name} ", ex);
+                throw new Exception($"Failed to initialize material '{preferredMaterial}' for game {activeGame}. RmrMaterial={rmvMaterial.MaterialId} wsModelMaterial={wsModelMaterial?.Name} ", ex);
             }
         }
 
@@ -70,9 +68,9 @@ namespace GameWorld.Core.Rendering.Materials
             }
         }
 
-        void UpdatedPreferedMaterialBasedOnWsMaterial(Game currentGame, WsModelMaterialFile wsModelMaterial, ref CapabilityMaterialsEnum preferredMaterial)
+        void UpdatedPreferedMaterialBasedOnWsMaterial(Game activeGame, WsModelMaterialFile wsModelMaterial, ref CapabilityMaterialsEnum preferredMaterial)
         {
-            if (UsesMetalRough(currentGame) == false)
+            if (UsesMetalRough(activeGame) == false)
                 return;
 
             var isEmissive = wsModelMaterial.ShaderPath.Contains("emissive", StringComparison.InvariantCultureIgnoreCase);
@@ -81,7 +79,7 @@ namespace GameWorld.Core.Rendering.Materials
                 preferredMaterial = CapabilityMaterialsEnum.MetalRoughPbr_Emissive;
         }
 
-        void UpdatedPreferedMaterialBasedOnRmv(Game currentGame, IRmvMaterial material, ref CapabilityMaterialsEnum preferredMaterial)
+        void UpdatedPreferedMaterialBasedOnRmv(Game activeGame, IRmvMaterial material, ref CapabilityMaterialsEnum preferredMaterial)
         {
             if (material is WeightedMaterial weighterMaterial)
             {
@@ -94,11 +92,11 @@ namespace GameWorld.Core.Rendering.Materials
             }
         }
 
-        static bool UsesMetalRough(Game currentGame) => currentGame == Game.Warhammer3 || currentGame == Game.ThreeKingdoms || currentGame == Game.FruitOfTheDragon;
+        static bool UsesMetalRough(Game activeGame) => activeGame == Game.Warhammer3 || activeGame == Game.ThreeKingdoms || activeGame == Game.FruitOfTheDragon;
 
-        CapabilityMaterialsEnum GetDefaultMaterial(Game currentGame)
+        CapabilityMaterialsEnum GetDefaultMaterial(Game activeGame)
         {
-            if (UsesMetalRough(currentGame))
+            if (UsesMetalRough(activeGame))
                 return CapabilityMaterialsEnum.MetalRoughPbr_Default;
             return CapabilityMaterialsEnum.SpecGlossPbr_Default;
         }
@@ -107,10 +105,10 @@ namespace GameWorld.Core.Rendering.Materials
         {
             CapabilityMaterial material = type switch
             {
-                CapabilityMaterialsEnum.MetalRoughPbr_Default => new Shaders.MetalRough.DefaultMaterial(_resourceLibrary),
-                CapabilityMaterialsEnum.MetalRoughPbr_Emissive => new Shaders.MetalRough.EmissiveMaterial(_resourceLibrary),
-                CapabilityMaterialsEnum.SpecGlossPbr_Default => new Shaders.SpecGloss.DefaultMaterial(_resourceLibrary),
-                CapabilityMaterialsEnum.SpecGlossPbr_Advanced => new Shaders.SpecGloss.AdvancedRmvMaterial(_resourceLibrary),
+                CapabilityMaterialsEnum.MetalRoughPbr_Default => new Shaders.MetalRough.MetalRough_DefaultMaterial(_resourceLibrary),
+                CapabilityMaterialsEnum.MetalRoughPbr_Emissive => new Shaders.MetalRough.MetalRough_EmissiveMaterial(_resourceLibrary),
+                CapabilityMaterialsEnum.SpecGlossPbr_Default => new Shaders.SpecGloss.SpecGloss_DefaultMaterial(_resourceLibrary),
+                CapabilityMaterialsEnum.SpecGlossPbr_Advanced => new Shaders.SpecGloss.SpecGloss_AdvancedRmvMaterial(_resourceLibrary),
 
                 _ => throw new Exception($"Material of type {type} is not supported by {nameof(CapabilityMaterialFactory)}"),
             };
@@ -124,8 +122,8 @@ namespace GameWorld.Core.Rendering.Materials
 
         public List<CapabilityMaterialsEnum> GetPossibleMaterials()
         {
-            var currentGame = _applicationSettingsService.CurrentSettings.CurrentGame;
-            switch (currentGame)
+            var activeGame = _applicationSettingsService.CurrentSettings.ActiveGame;
+            switch (activeGame)
             {
                 case Game.Unknown:
                 case Game.Attila:
@@ -147,7 +145,7 @@ namespace GameWorld.Core.Rendering.Materials
                 case Game.FruitOfTheDragon:
                     return [CapabilityMaterialsEnum.MetalRoughPbr_Default, CapabilityMaterialsEnum.MetalRoughPbr_Emissive];
                 default:
-                    throw new Exception($"Unkown game {currentGame} in {nameof(GetPossibleMaterials)}");
+                    throw new Exception($"Unkown game {activeGame} in {nameof(GetPossibleMaterials)}");
             }
 
         }

@@ -153,7 +153,7 @@ namespace Editors.KitbasherEditor.ChildEditors.SaveDialog
             _saveSettings.NumberOfLodsToGenerate = NumberOfLodsToGenerate;
             // With the model's LODs kept, the grid is that model's own and no setup for the next one
             if (_lodSetupIsDefaults == false && _saveSettings.LodGenerationMethod != LodStrategy.NoLodGeneration)
-                _kitbashSettings.RememberLodSetup(_saveSettings, _applicationSettingsService.CurrentSettings.CurrentGame);
+                _kitbashSettings.RememberLodSetup(_saveSettings, _applicationSettingsService.CurrentSettings.ActiveGame);
             _saveSettings.RememberChoices();
         }
 
@@ -162,7 +162,7 @@ namespace Editors.KitbasherEditor.ChildEditors.SaveDialog
         void RevertLodSettingsToDefaults()
         {
             Guard.IsNotNull(_saveSettings);
-            _kitbashSettings.ForgetLodSetup(_applicationSettingsService.CurrentSettings.CurrentGame);
+            _kitbashSettings.ForgetLodSetup(_applicationSettingsService.CurrentSettings.ActiveGame);
             _applicationSettingsService.Save();
 
             _saveSettings.ResetLodSettingsToDefaults();

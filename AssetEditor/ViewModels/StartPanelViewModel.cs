@@ -3,13 +3,14 @@ using AssetEditor.UiCommands;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Shared.Core.Events;
+using Shared.Core.Services;
 using Shared.Core.Settings;
 
 namespace AssetEditor.ViewModels
 {
     /// <summary>The opening panel: a project (recommended), a .pack edited in place, or a recent one, as the File menu offers them.
     /// A pick's command runs only after the panel closes, so its own dialog is not left behind it.</summary>
-    public partial class StartPanelViewModel(ApplicationSettingsService settings, IUiCommandFactory commands) : ObservableObject
+    public partial class StartPanelViewModel(ApplicationSettingsService settings, IUiCommandFactory commands, LocalizationManager localizationManager) : ObservableObject
     {
         Action? _picked;
 
@@ -19,7 +20,7 @@ namespace AssetEditor.ViewModels
 
         /// <summary>File > Open Recent's packs and folders, the latest first.</summary>
         public List<RecentPackFileItem> Recent => settings.CurrentSettings.RecentPackFiles.Reverse()
-            .Select(info => new RecentPackFileItem(info.Path, info.ContainerType, info.IsReadOnly,
+            .Select(info => new RecentPackFileItem(info, localizationManager,
                 () => Pick(() => commands.Create<OpenRecentPackCommand>(x => x.Configure(info)).Execute())))
             .ToList();
 

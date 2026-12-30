@@ -108,7 +108,7 @@ namespace Shared.UiTest.BaseDialogs.PackFileTree.ContextMenu.Commands
         public void Execute_RenamingAModel_TakesItsWsModelAlong()
         {
             var container = AddPackFiles(false, "modfile", "c:\\mymod.pack", ["props\\gun.rigid_model_v2"]);
-            _packFileService.SetEditablePack(container);
+            _packFileService.SetActiveContainer(container);
             _packFileService.AddFilesToPack(container, [new NewPackFileEntry("props", PackFile.CreateFromASCII("gun.wsmodel", WsModel("Props/gun.rigid_model_v2")))]);
 
             Rename(container, "props\\gun.rigid_model_v2", "pistol.rigid_model_v2");
@@ -122,7 +122,7 @@ namespace Shared.UiTest.BaseDialogs.PackFileTree.ContextMenu.Commands
         public void Execute_RenamingAModel_LeavesAWsModelThatNamesAnother()
         {
             var container = AddPackFiles(false, "modfile", "c:\\mymod.pack", ["props\\gun.rigid_model_v2"]);
-            _packFileService.SetEditablePack(container);
+            _packFileService.SetActiveContainer(container);
             _packFileService.AddFilesToPack(container, [new NewPackFileEntry("props", PackFile.CreateFromASCII("gun.wsmodel", WsModel("props/cannon.rigid_model_v2")))]);
 
             Rename(container, "props\\gun.rigid_model_v2", "pistol.rigid_model_v2");

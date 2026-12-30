@@ -73,17 +73,17 @@ namespace Editors.AnimIdMigrator
                 Summary = "Choose the old slot table first.";
                 return;
             }
-            var pack = _packFileService.GetEditablePack();
+            var pack = _packFileService.GetActiveContainer();
             if (pack == null)
             {
-                Summary = "There is no editable pack. Create or open one, then scan again.";
+                Summary = "There is no active pack. Create or open one, then scan again.";
                 return;
             }
 
             var results = Migrate(pack, OldTable);
             if (results.Count == 0)
             {
-                Summary = "No battle animation tables in the editable pack.";
+                Summary = "No battle animation tables in the active pack.";
                 return;
             }
             foreach (var result in results)
@@ -109,10 +109,10 @@ namespace Editors.AnimIdMigrator
         {
             if (!CanApply || OldTable == null)
                 return false;
-            var pack = _packFileService.GetEditablePack();
+            var pack = _packFileService.GetActiveContainer();
             if (pack == null || !ReferenceEquals(pack, _scannedPack))
             {
-                Summary = "The editable pack is not the one that was scanned, so nothing was written. Scan again.";
+                Summary = "The active pack is not the one that was scanned, so nothing was written. Scan again.";
                 return false;
             }
             var results = Migrate(pack, OldTable);

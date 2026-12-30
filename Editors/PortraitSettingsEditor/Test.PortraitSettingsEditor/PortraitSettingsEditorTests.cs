@@ -91,7 +91,7 @@ namespace Test.PortraitSettingsEditor
         }
 
         static void AddPicture(AssetEditorTestRunner runner, string name, byte[] bytes) =>
-            runner.PackFileService.AddFilesToPack(runner.PackFileService.GetEditablePack()!, [new NewPackFileEntry(@"ui\portraits\portholes", PackFile.CreateFromBytes(name, bytes))]);
+            runner.PackFileService.AddFilesToPack(runner.PackFileService.GetActiveContainer()!, [new NewPackFileEntry(@"ui\portraits\portholes", PackFile.CreateFromBytes(name, bytes))]);
 
         static string Describe(PortraitCamera? camera) => camera == null ? "none" : $"{camera.Value1},{camera.Value2},{camera.Value3},{camera.Value4},{camera.Value5},{camera.Bone}";
 

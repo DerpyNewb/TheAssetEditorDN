@@ -184,7 +184,7 @@ namespace Test.AnimationMeta
             superView.SaveMetaAsCommand.Execute(null);
             Assert.That(said, Is.Empty);
 
-            var output = pfs.GetEditablePack()!;
+            var output = pfs.GetActiveContainer()!;
             var animPackFile = pfs.FindFile(animPackPath, output)!;
             var table = AnimationPackSerializer.Load(animPackFile.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animPackFile)).GetGenericAnimationSets().First(x => x.FullPath == ThrotTable);
             var expected = rows.Select((x, i) => i == assigned ? (x.Item1, x.Item2, Saved, x.Item4) : x).ToList();
@@ -259,7 +259,7 @@ namespace Test.AnimationMeta
             Pick(stale, 0);
             superView.SaveMetaAsCommand.Execute(null);
 
-            var animPackFile = pfs.FindFile(stale.PackFileReference!.FileName, pfs.GetEditablePack())!;
+            var animPackFile = pfs.FindFile(stale.PackFileReference!.FileName, pfs.GetActiveContainer())!;
 
             var table = AnimationPackSerializer.Load(animPackFile.DataSource.ReadDataAsChunk(), pfs.GetFullPath(animPackFile)).GetGenericAnimationSets().First(x => x.FullPath == ThrotTable);
             Assert.That(table.Entries.Where(x => x.SlotName is "ATTACK_5" or "PERSISTENT_METADATA_ALIVE").Select(x => (x.SlotName, x.MetaFile)),
@@ -289,7 +289,7 @@ namespace Test.AnimationMeta
                 superView.SaveMetaAsCommand.Execute(null);
             }
 
-            var output = pfs.GetEditablePack()!;
+            var output = pfs.GetActiveContainer()!;
             var own = pfs.FindFile("animations/database/battle/bin/!!testoutput_animation_tables.animpack", output);
             Assert.That((said, own != null, pfs.FindFile(caAnimPack, output)), Is.EqualTo((new List<string>(), true, (PackFile?)null)));
             Assert.That(AnimTableEdits.ReadEntries(own!.DataSource.ReadData()).Select(x => x.Name), Is.EqualTo(new[] { ThrotTable }));
@@ -314,7 +314,7 @@ namespace Test.AnimationMeta
             var selection = superView.SceneObjects[0].FragAndSlotSelection;
             selection.FragmentList.SelectedItem = selection.FragmentList.PossibleValues.First(x => x.FullPath == ThrotTable);
             selection.FragmentSlotList.SelectedItem = selection.FragmentSlotList.PossibleValues.First(x => x.SlotName == "ATTACK_5");
-            return (superView, pfs.GetEditablePack()!);
+            return (superView, pfs.GetActiveContainer()!);
         }
 
         static void Edit(Editors.AnimationMeta.Presentation.MetaDataEditorViewModel editor)
@@ -510,7 +510,7 @@ namespace Test.AnimationMeta
             Assert.That(said, Is.Empty);
 
             const string NewMeta = "animations/derpy/cam_fatality.anm.meta";
-            var saved = CampaignAnimationBinLoader.Load(pfs.FindFile(CamThrot, pfs.GetEditablePack())!.DataSource.ReadDataAsChunk());
+            var saved = CampaignAnimationBinLoader.Load(pfs.FindFile(CamThrot, pfs.GetActiveContainer())!.DataSource.ReadDataAsChunk());
             var row = saved.Status.Single(x => x.Name == "status_battle").Action.Single();
             Assert.That((row.Animation, row.Meta, saved.Status.Single(x => x.Name == "global").PersitantMetaData.Single().AnimationMeta),
                 Is.EqualTo((other, NewMeta, persist.MetaFile)));
@@ -563,7 +563,7 @@ namespace Test.AnimationMeta
             var stranger = set.SkeletonName[..^1] + (set.SkeletonName[^1] == 'x' ? 'y' : 'x');
             var at = bytes.AsSpan().IndexOf(System.Text.Encoding.ASCII.GetBytes(set.SkeletonName));
             System.Text.Encoding.ASCII.GetBytes(stranger).CopyTo(bytes, at);
-            pfs.AddFilesToPack(pfs.GetEditablePack()!, [new NewPackFileEntry("animations/derpy", PackFile.CreateFromBytes("not_throt.anim", bytes))]);
+            pfs.AddFilesToPack(pfs.GetActiveContainer()!, [new NewPackFileEntry("animations/derpy", PackFile.CreateFromBytes("not_throt.anim", bytes))]);
             // The lookup re-reads a pack on a background task, so it is asked until the stand-in is listed under its own skeleton.
             var lookup = _runner.GetRequiredServiceInCurrentEditorScope<GameWorld.Core.Services.ISkeletonAnimationLookUpHelper>();
             Assert.That(() => lookup.GetAnimationsForSkeleton(stranger).Select(x => Key(x.AnimationFile)).ToList(), Does.Contain(Elsewhere).After(10000, 50));
@@ -607,7 +607,7 @@ namespace Test.AnimationMeta
             var pfs = _runner.PackFileService;
             var (_, attack, _) = AddThrotCampaignSet();
             // Capitals in the path the fatality, the hand pose and the dock all name, as a set written by hand might have them.
-            var file = pfs.FindFile(CamThrot, pfs.GetEditablePack())!;
+            var file = pfs.FindFile(CamThrot, pfs.GetActiveContainer())!;
             var bytes = file.DataSource.ReadData();
             var at = bytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(attack.AnimationFile));
             System.Text.Encoding.UTF8.GetBytes(attack.AnimationFile.ToUpperInvariant()).CopyTo(bytes, at);
@@ -625,7 +625,7 @@ namespace Test.AnimationMeta
                 superView.Save();
             }
 
-            var saved = CampaignAnimationBinLoader.Load(pfs.FindFile(CamThrot, pfs.GetEditablePack())!.DataSource.ReadDataAsChunk());
+            var saved = CampaignAnimationBinLoader.Load(pfs.FindFile(CamThrot, pfs.GetActiveContainer())!.DataSource.ReadDataAsChunk());
             Assert.That((at >= 0, said, saved.Status.Single(x => x.Name == "status_battle").Action.Single().Meta, saved.Status.Single(x => x.Name == "global").Docks.Single().AnimationMeta),
                 Is.EqualTo((true, new List<string>(), "animations/derpy/status_battle_battle_fatality.anm.meta", "animations/derpy/dock_equipment_right_hand_2.anm.meta")));
         }

@@ -167,13 +167,13 @@ namespace AssetEditor.ViewModels
         [RelayCommand]
         private void ImportModel()
         {
-            var pack = _packfileService.GetEditablePack();
+            var pack = _packfileService.GetActiveContainer();
             if (pack == null)
             {
-                if (_standardDialogs.ShowYesNoBox("There is no editable pack to import into. Create a new pack now?", "Import 3D model") != ShowMessageBoxResult.OK)
+                if (_standardDialogs.ShowYesNoBox("There is no active pack to import into. Create a new pack now?", "Import 3D model") != ShowMessageBoxResult.OK)
                     return;
                 CreateNewPack();
-                pack = _packfileService.GetEditablePack();
+                pack = _packfileService.GetActiveContainer();
                 if (pack == null)
                     return;
             }
@@ -188,7 +188,7 @@ namespace AssetEditor.ViewModels
                 return;
 
             IPackFileContainer? pack = null;
-            var previous = _packfileService.GetEditablePack();
+            var previous = _packfileService.GetActiveContainer();
             try
             {
                 var path = Path.ChangeExtension(dialog.FilePath, ".pack");
@@ -200,7 +200,7 @@ namespace AssetEditor.ViewModels
 
                 pack = _packfileService.CreateNewPackFileContainer(Path.GetFileName(path), PackFileType.MOD);
                 _packfileService.SavePackContainer(pack, path);
-                _packfileService.SetEditablePack(pack);
+                _packfileService.SetActiveContainer(pack);
                 _settingsService.AddRecentlyOpenedPackFile(path, pack.ContainerType, false);
                 _settingsService.Save();
             }
@@ -208,7 +208,7 @@ namespace AssetEditor.ViewModels
             {
                 if (pack != null)
                     _packfileService.UnloadPackContainer(pack);
-                _packfileService.SetEditablePack(previous);
+                _packfileService.SetActiveContainer(previous);
                 _standardDialogs.ShowDialogBox("Unable to create packfile:\n\n" + e.Message, "Error");
             }
         }
@@ -412,9 +412,7 @@ namespace AssetEditor.ViewModels
 
             RecentPackFiles.Clear();
             var menuItemViewModels = settings.RecentPackFiles.Select(info => new RecentPackFileItem(
-                info.Path,
-                info.ContainerType,
-                info.IsReadOnly,
+                info, _localizationManager,
                 () => _uiCommandFactory.Create<OpenRecentPackCommand>(x => x.Configure(info)).Execute()));
             foreach (var menuItem in menuItemViewModels.Reverse())
             {

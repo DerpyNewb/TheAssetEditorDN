@@ -498,7 +498,7 @@ namespace Editors.VfxEditor.VariantMesh
             catch (Exception e)
             {
                 _logger.Error(e, "Saving {Path} failed", path);
-                _dialogs.ShowExceptionWindow(e, "The file was not saved. Is an editable pack selected?");
+                _dialogs.ShowExceptionWindow(e, "The file was not saved. Is an active pack selected?");
                 return false;
             }
         }

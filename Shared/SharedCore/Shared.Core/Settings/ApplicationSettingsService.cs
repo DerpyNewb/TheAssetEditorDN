@@ -46,7 +46,7 @@ namespace Shared.Core.Settings
         public int KeepLogsForDays { get; set; } = 30;
         public List<GamePathPair> GameDirectories { get; set; } = [];
         // The game specified determines pack file read and write and how editors handle some files.
-        public Game CurrentGame { get; set; } = Game.Warhammer3;
+        public Game ActiveGame { get; set; } = Game.Warhammer3;
         public bool LoadCaPacksByDefault { get; set; } = true;
         public bool ShowCAWemFiles { get; set; } = false;
         public bool IsFirstTimeStartingApplication { get; set; } = true;
@@ -147,13 +147,13 @@ namespace Shared.Core.Settings
         private readonly Dictionary<string, object> _pluginSettings = [];
         private readonly HashSet<string> _unreadablePluginSections = [];
 
-        public GameInformation GameInformation => GameInformationDatabase.GetGameById(CurrentSettings.CurrentGame);
+        public GameInformation GameInformation => GameInformationDatabase.GetGameById(CurrentSettings.ActiveGame);
 
-        public ApplicationSettingsService(Game? currentGame = null)
+        public ApplicationSettingsService(Game? activeGame = null)
         {
             CurrentSettings = new ApplicationSettings();
-            if (currentGame.HasValue)
-                CurrentSettings.CurrentGame = currentGame.Value;
+            if (activeGame.HasValue)
+                CurrentSettings.ActiveGame = activeGame.Value;
         }
 
         /// <summary>The plugin's section of the settings, read the first time it's asked for and the same object
@@ -228,9 +228,9 @@ namespace Shared.Core.Settings
             return true;
         }
 
-        public string? GetGamePathForCurrentGame()
+        public string? GetGamePathForActiveGame()
         {
-            var game = CurrentSettings.CurrentGame;
+            var game = CurrentSettings.ActiveGame;
             return GetGamePathForGame(game);
         }
 
@@ -408,8 +408,8 @@ namespace Shared.Core.Settings
         {
             List<string> settingsErrors = [];
 
-            if (GameInformationDatabase.Games.ContainsKey(settings.CurrentGame) == false)
-                settingsErrors.Add($"Unsupported CurrentGame setting - {settings.CurrentGame}");
+            if (GameInformationDatabase.Games.ContainsKey(settings.ActiveGame) == false)
+                settingsErrors.Add($"Unsupported ActiveGame setting - {settings.ActiveGame}");
 
             if (Enum.IsDefined(settings.Theme) == false)
                 settingsErrors.Add($"Unknown theme setting - {settings.Theme}");

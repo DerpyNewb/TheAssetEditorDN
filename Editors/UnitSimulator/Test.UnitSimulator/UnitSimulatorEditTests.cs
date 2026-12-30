@@ -69,11 +69,11 @@ namespace Test.UnitSimulator
             var (runner, sim, _) = Open();
             sim.SlotAnim = "animations/derpy/edited.anim";
             sim.ApplySlotEditCommand.Execute(null);
-            runner.PackFileService.SetEditablePack(null);
+            runner.PackFileService.SetActiveContainer(null);
 
             sim.SaveTablesCommand.Execute(null);
 
-            Assert.That(sim.TableStatus, Does.Contain("No editable pack"));
+            Assert.That(sim.TableStatus, Does.Contain("No active pack"));
             Assert.That(sim.HasUnsavedChanges, Is.True);
         }
 

@@ -59,7 +59,7 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
                 return;
 
             var open = packFileService.GetAllPackfileContainers().FirstOrDefault(x => string.Equals(x.SystemFilePath, packPath, StringComparison.OrdinalIgnoreCase));
-            var wasEditable = open != null && packFileService.GetEditablePack() == open;
+            var wasEditable = open != null && packFileService.GetActiveContainer() == open;
             _logger.Here().Information($"Restoring '{packPath}' from '{backup}'");
             if (open != null)
                 packFileService.UnloadPackContainer(open);
@@ -78,7 +78,7 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
             var reopened = packFileContainerLoader.CreateFromPackFile(PackFileContainerType.Normal, packPath, false);
             packFileService.AddContainer(reopened, true);
             if (wasEditable)
-                packFileService.SetEditablePack(reopened);
+                packFileService.SetActiveContainer(reopened);
         }
     }
 }

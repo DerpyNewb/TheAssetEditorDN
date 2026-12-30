@@ -19,7 +19,7 @@ namespace Editors.AnimationMeta.MetaEditor
         public static string Source(IPackFileService pfs, string path)
         {
             var container = string.IsNullOrWhiteSpace(path) ? null : pfs.GetAllPackfileContainers().LastOrDefault(x => x.FindFile(path) != null);
-            return container == null ? "" : container == pfs.GetEditablePack() ? "your pack" : container.IsCaPackFile ? "vanilla" : container.Name;
+            return container == null ? "" : container == pfs.GetActiveContainer() ? "your pack" : container.IsCaPackFile ? "vanilla" : container.Name;
         }
 
         /// <summary>The prefix offered for a custom meta's file name: the last one used, else "custom".</summary>

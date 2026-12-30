@@ -123,7 +123,7 @@ namespace Test.AnimationMeta
         {
             Open(vanilla: true);
             Answer(2);
-            _runner.PackFileService.SetEditablePack(null);
+            _runner.PackFileService.SetActiveContainer(null);
             try
             {
                 _editor.Save();

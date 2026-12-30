@@ -22,7 +22,7 @@
   "SkeletonEditor.SelectedBone.LengthScale": "长度缩放",
 
   "SkeletonEditor.Buttons.SaveAs": "另存为...",
-  "SkeletonEditor.Tooltips.SkeletonPath": "保存时写入的文件。输入可编辑包中的路径即可将骨骼保存到该处。",
+  "SkeletonEditor.Tooltips.SkeletonPath": "保存时写入的文件。输入当前 pack 中的路径即可将骨骼保存到该处。",
   "SkeletonEditor.SelectedBone.Parent": "父骨骼",
   "SkeletonEditor.SelectedBone.ParentTooltip": "将骨骼移到另一骨骼下，位置不变。只有排在它之前的骨骼可以做父骨骼，这样不会重新编号，该骨架的动画仍然可用。",
   "SkeletonEditor.SelectedBone.Handle": "视图中的控制柄",

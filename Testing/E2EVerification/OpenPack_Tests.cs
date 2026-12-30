@@ -74,7 +74,7 @@ namespace Test.E2EVerification
             var before = ContentsOnDisk();
             var runner = OpenFromTheMenu();
 
-            var pack = runner.PackFileService.GetEditablePack()!;
+            var pack = runner.PackFileService.GetActiveContainer()!;
             Assert.That(pack.SystemFilePath, Is.EqualTo(_path));
             var edited = before.Keys.Order().First();
             runner.PackFileService.SaveFile(pack.GetAllFiles()[edited], [1, 2, 3]);
@@ -93,7 +93,7 @@ namespace Test.E2EVerification
 
             var runner = OpenFromTheMenu();
 
-            Assert.That(runner.PackFileService.GetEditablePack(), Is.Null);
+            Assert.That(runner.PackFileService.GetActiveContainer(), Is.Null);
             Assert.That(runner.PackFileService.GetAllPackfileContainers().Single(x => x.SystemFilePath == _path).IsReadOnly, Is.True);
         }
 
@@ -104,7 +104,7 @@ namespace Test.E2EVerification
         {
             var before = ContentsOnDisk();
             var runner = OpenFromTheMenu();
-            var pack = runner.PackFileService.GetEditablePack()!;
+            var pack = runner.PackFileService.GetActiveContainer()!;
             runner.PackFileService.SaveFile(pack.GetAllFiles()[before.Keys.Order().First()], [1, 2, 3]);
             runner.CommandFactory.Create<SavePackFileContainerCommand>().ExecuteForEditablePack();
             var saved = ContentsOnDisk();
@@ -121,7 +121,7 @@ namespace Test.E2EVerification
 
             Assert.That(shown, Is.Empty, "the restore reported an error");
             Assert.That(ContentsOnDisk(), Is.EqualTo(before));
-            var reopened = runner.PackFileService.GetEditablePack()!;
+            var reopened = runner.PackFileService.GetActiveContainer()!;
             Assert.That((reopened.SystemFilePath, reopened == pack), Is.EqualTo((_path, false)));
             var settings = runner.ServiceProvider.GetRequiredService<ApplicationSettingsService>().CurrentSettings;
             var loader = (IPackFileContainerLoader)runner.ServiceProvider.GetService(typeof(IPackFileContainerLoader))!;
@@ -138,7 +138,7 @@ namespace Test.E2EVerification
         {
             var before = ContentsOnDisk();
             var runner = OpenFromTheMenu();
-            var pack = runner.PackFileService.GetEditablePack()!;
+            var pack = runner.PackFileService.GetActiveContainer()!;
             runner.PackFileService.SaveFile(pack.GetAllFiles()[before.Keys.Order().First()], [1, 2, 3]);
             runner.CommandFactory.Create<SavePackFileContainerCommand>().ExecuteForEditablePack();
             runner.PackFileService.UnloadPackContainer(pack);

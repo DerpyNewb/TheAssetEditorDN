@@ -29,7 +29,7 @@ namespace Shared.Core.Settings
             static string? OldGame(int number) => number == -1 ? nameof(Game.Unknown) : number >= 0 && number < s_oldGames.Length ? s_oldGames[number] : null;
             static Func<int, string?> Of<T>() where T : struct, Enum => number => Enum.IsDefined(typeof(T), number) ? Enum.GetName(typeof(T), number) : null;
 
-            Name(root, nameof(ApplicationSettings.CurrentGame), OldGame);
+            Name(root, nameof(ApplicationSettings.ActiveGame), OldGame);
             Name(root, nameof(ApplicationSettings.Theme), Of<ThemeType>());
             Name(root, nameof(ApplicationSettings.RenderEngineBackgroundColour), Of<BackgroundColour>());
             Name(root, nameof(ApplicationSettings.TextEditorBackgroundColour), Of<BackgroundColour>());

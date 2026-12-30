@@ -30,7 +30,7 @@ namespace Test.AnimationMeta
             _runner = new AssetEditorTestRunner([new MetaEditorPlugin(), new SuperViewPlugin(), new AnimationFragmentEditorPlugin()], forceValidateServiceScopes: false);
             _runner.CreateCaContainer();
             _runner.CreateOutputPack();
-            _builder = new MetaDataBuilder(null!, null!, null!, _runner.PackFileService, null!);
+            _builder = new MetaDataBuilder(null!, null!, null!, null!, null!, _runner.PackFileService, null!);
 
             var player = new AnimationPlayer();
             var skeleton = new GameSkeleton(SkeletonFile(), player);

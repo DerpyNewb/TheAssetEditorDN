@@ -250,19 +250,24 @@ float4 MainPS(VertexShaderOutput input) : COLOR
 	// its alpha linearised. The colour stays as stored: this shader works in the screen's gamma.
 	a = Linear(a);
 
-	// ps_gradient, read as a gradient map: the texel's red picks a colour off the strip. Its alpha is multiplied by the
-	// strip's there, or with alpha_mapping is put through the strip's alpha itself.
+	// ps_gradient: red selects the colour. Only alpha_mapping looks up the opacity, using the texel's own alpha.
 	if (UseGradient > 0)
 	{
-		float4 picked = Ramp(rgb.r);
-		rgb = picked.rgb;
-		a = GradientMapsAlpha > 0 ? Ramp(a).a : a * picked.a;
+		rgb = Ramp(rgb.r).rgb;
+		if (GradientMapsAlpha > 0)
+			a = saturate(Ramp(a).a);
 	}
 
-	// ps_alpha_crush: alpha under the particle's crush level goes. A sharp crush cuts there and keeps what is over; a soft
-	// one stretches what is left back over 0..1, so the texture thins from its faint edges in.
+	// ps_alpha_crush: sharp_transition tests the remapped opacity, including the particle's own fade.
 	float crush = input.Extra.w;
-	a = CrushSharp > 0 ? (a > crush ? a : 0) : saturate((a - crush) / max(1 - crush, 0.0001));
+	if (CrushSharp > 0)
+	{
+		float remapped = saturate(a * input.Colour.a - crush) / (saturate(1 - crush) + 0.001);
+		a = remapped >= crush ? remapped : 0;
+		input.Colour.a = 1;
+	}
+	else
+		a = saturate((a - crush) / max(1 - crush, 0.0001));
 
 	// ps_soft_edge, as CA's ps_main reads it: fades in, linearly, over soft_factor metres of view depth in front of the solid
 	// scene, shrunk for a particle under a metre across by scale_strength, as VfxConventions.SoftDistance has it in front of the
@@ -299,6 +304,9 @@ float4 MainPS(VertexShaderOutput input) : COLOR
 		return Bright(float4(Premultiplied > 0 ? rgb * a : rgb, a));
 	}
 
+	// Sharp particles arrive straight, so apply the blend weight here just as for overlay.
+	if (CrushSharp > 0 && Premultiplied > 0)
+		input.Colour.a = OverlayAlphaWeight;
 	return Bright(float4(Premultiplied > 0 ? rgb * a : rgb, a) * input.Colour);
 }
 
@@ -307,6 +315,7 @@ struct DistortionOutput
 	float4 Position : SV_POSITION;
 	float4 Colour : COLOR0;
 	float2 Uv : TEXCOORD0;
+	float3 NextUvBlend : TEXCOORD1;
 };
 
 DistortionOutput DistortionVS(in VertexShaderInput input)
@@ -315,7 +324,14 @@ DistortionOutput DistortionVS(in VertexShaderInput input)
 	output.Position = mul(input.Position, WorldViewProjection);
 	output.Colour = input.Colour;
 	output.Uv = input.Uv;
+	output.NextUvBlend = input.Extra.xyz;
 	return output;
+}
+
+float3 DistortionNormal(float2 uv)
+{
+	float2 xy = tex2D(TextureSampler, uv).ag * 2 - 1;
+	return float3(xy, sqrt(max(1 - dot(xy, xy), 0)));
 }
 
 // CA's ps_distortion_alphablend and fx_hdr_to_screen: the map is DXT5nm, x in alpha and y in green (red is unused, and 255 in
@@ -324,8 +340,11 @@ DistortionOutput DistortionVS(in VertexShaderInput input)
 // y is added down the screen as CA adds it. ponytail: one particle's shift; CA sums overlapping ones in its buffer first.
 float4 DistortionPS(DistortionOutput input) : COLOR
 {
-	float2 xy = tex2D(TextureSampler, input.Uv).ag * 2 - 1;
-	float3 n = normalize(float3(xy, sqrt(max(1 - dot(xy, xy), 0))));
+	// Decode both cells before blending. Opposing normals can cancel at the midpoint.
+	float3 n = DistortionNormal(input.Uv);
+	if (input.NextUvBlend.z > 0)
+		n = lerp(n, DistortionNormal(input.NextUvBlend.xy), input.NextUvBlend.z);
+	n *= rsqrt(max(dot(n, n), 1e-8));
 	float cover = saturate(input.Colour.a) * length(n.xy);
 	float2 offset = n.xy * cover * cover * Reach;
 	return tex2D(SceneSampler, input.Position.xy * InverseSceneSize + offset);

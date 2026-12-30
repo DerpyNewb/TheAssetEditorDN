@@ -111,8 +111,8 @@ namespace Editors.TextureEditor.ViewModels
 
         public string? CanReplace()
         {
-            if (_pfs.GetEditablePack() == null)
-                return "No editable pack is selected - pick one in the Pack File Explorer first.";
+            if (_pfs.GetActiveContainer() == null)
+                return "No active pack is selected - pick one in the Pack File Explorer first.";
             if (_packFile.Name.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) == false)
                 return "Only a .dds texture can be replaced from an image.";
             return null;
@@ -122,7 +122,7 @@ namespace Editors.TextureEditor.ViewModels
         public void Replace(byte[] image)
         {
             var path = _pfs.GetFullPath(_packFile);
-            var dds = PngToDdsImporter.Import(image, ReplaceTextureType.Value, _settings.CurrentSettings.CurrentGame, _packFile.Name,
+            var dds = PngToDdsImporter.Import(image, ReplaceTextureType.Value, _settings.CurrentSettings.ActiveGame, _packFile.Name,
                 ReplaceConvert.Value, ReplaceFormat.Value?.Format, ReplaceMipmaps.Value);
             var saved = _fileSaveService.Save(path, dds.DataSource.ReadData(), false);
             if (saved != null)

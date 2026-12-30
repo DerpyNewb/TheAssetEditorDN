@@ -45,7 +45,7 @@
             <TextBlock Text="New table name"/>
             <TextBox Text="{Binding TableName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
             <Button Content="Bake all rider slots and save" Command="{Binding BakeAllCommand}" HorizontalAlignment="Left" Padding="8,2"
-                    ToolTip="Writes a clip per baked slot and a copy of the rider's table naming them into your editable pack. Copy-only slots and slots the mount lacks keep their clips."/>
+                    ToolTip="Writes a clip per baked slot and a copy of the rider's table naming them into your active pack. Copy-only slots and slots the mount lacks keep their clips."/>
             <TextBlock Foreground="OrangeRed" TextWrapping="Wrap" Margin="0,6,0,4" Text="{Binding Status}"/>
             <ItemsControl ItemsSource="{Binding Report}"/>
         </StackPanel>

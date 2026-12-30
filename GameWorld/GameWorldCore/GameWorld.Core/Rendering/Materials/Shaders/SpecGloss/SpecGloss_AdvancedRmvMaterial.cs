@@ -1,0 +1,24 @@
+﻿using GameWorld.Core.Rendering.Materials.Capabilities;
+
+namespace GameWorld.Core.Rendering.Materials.Shaders.SpecGloss
+{
+    public class SpecGloss_AdvancedRmvMaterial : CapabilityMaterial
+    {
+        public SpecGloss_AdvancedRmvMaterial(IScopedResourceLibrary resourceLibrary)
+            : base(CapabilityMaterialsEnum.SpecGlossPbr_Advanced, ShaderTypes.Pbr_SpecGloss, resourceLibrary)
+        {
+            Capabilities =
+            [
+                new CommonShaderParametersCapability(),
+                new SpecGlossCapability(),
+                new AnimationCapability(),
+                new AdvancedMaterialCapability(),
+            ];
+
+            _renderingTechniqueMap[RenderingTechnique.Normal] = "BasicColorDrawing";
+            _renderingTechniqueMap[RenderingTechnique.Depth] = "DepthDrawing";
+        }
+
+        protected override CapabilityMaterial CreateCloneInstance() => new SpecGloss_AdvancedRmvMaterial(_resourceLibrary);
+    }
+}

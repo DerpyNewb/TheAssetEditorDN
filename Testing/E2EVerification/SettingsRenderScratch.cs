@@ -91,7 +91,7 @@ namespace Test.E2EVerification
             };
             for (var i = 0; i < recentCount; i++)
                 settings.CurrentSettings.RecentPackFiles.Add(new RecentPackFileInfo(samples[i % samples.Length].Item1 + (i < samples.Length ? "" : $"_{i}"), samples[i % samples.Length].Item2, samples[i % samples.Length].Item3));
-            var window = new AssetEditor.Views.StartPanel.StartPanelWindow(new AssetEditor.ViewModels.StartPanelViewModel(settings, runner.CommandFactory))
+            var window = new AssetEditor.Views.StartPanel.StartPanelWindow(new AssetEditor.ViewModels.StartPanelViewModel(settings, runner.CommandFactory, new Shared.Core.Services.LocalizationManager()))
                 { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false };
             window.Show();
             window.UpdateLayout();

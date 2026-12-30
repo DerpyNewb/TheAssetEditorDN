@@ -124,7 +124,7 @@ namespace Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands
         {
             static bool IsModel(string path) => path.EndsWith(".rigid_model_v2", StringComparison.OrdinalIgnoreCase);
             static string Normal(string path) => path.Trim().Replace('/', '\\').ToLowerInvariant();
-            if (!IsModel(oldModelPath) || !IsModel(newFileName) || container != packFileService.GetEditablePack())
+            if (!IsModel(oldModelPath) || !IsModel(newFileName) || container != packFileService.GetActiveContainer())
                 return;
             var wsModel = packFileService.FindFile(Path.ChangeExtension(oldModelPath, ".wsmodel"), container);
             if (wsModel == null)

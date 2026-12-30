@@ -26,7 +26,7 @@ namespace Test.SkeletonEditor
             return (runner, runner.GetRequiredServiceInCurrentEditorScope<SkeletonEditorViewModel>());
         }
 
-        static PackFile? InEditablePack(AssetEditorTestRunner runner, string path) => runner.PackFileService.FindFile(path, runner.PackFileService.GetEditablePack());
+        static PackFile? InEditablePack(AssetEditorTestRunner runner, string path) => runner.PackFileService.FindFile(path, runner.PackFileService.GetActiveContainer());
 
         [Test]
         public void SaveAs_WritesTheSkeletonAndItsMatricesToThePickedPath_AndCarriesOnThere()
@@ -49,12 +49,12 @@ namespace Test.SkeletonEditor
         public void SaveAs_Cancelled_WritesNothing()
         {
             var (runner, editor) = Open();
-            var editableFiles = runner.PackFileService.GetEditablePack()!.GetFileCount();
+            var editableFiles = runner.PackFileService.GetActiveContainer()!.GetFileCount();
             runner.PackFileDialogs.Setup(x => x.DisplaySaveDialog(It.IsAny<IPackFileService>(), It.IsAny<List<string>>())).Returns(new SaveDialogResult(false, null, null));
 
             editor.SaveAs();
 
-            Assert.That(runner.PackFileService.GetEditablePack()!.GetFileCount(), Is.EqualTo(editableFiles));
+            Assert.That(runner.PackFileService.GetActiveContainer()!.GetFileCount(), Is.EqualTo(editableFiles));
             Assert.That(editor.SkeletonName, Is.EqualTo(Karl));
         }
     }

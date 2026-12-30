@@ -79,7 +79,7 @@
     <h2 id="opening">Opening an effect</h2>
 
     <p>
-        Load the game's packs first (CA's effect files are in <code>vfx_desc.pack</code>, their textures in <code>vfx.pack</code>) and have an editable pack:
+        Load the game's packs first (CA's effect files are in <code>vfx_desc.pack</code>, their textures in <code>vfx.pack</code>) and have an active pack:
         File &gt; Create a new packfile makes one, or right-click a pack and pick Set as Editable Pack. <a href="PackFileHandling.html">PackFile Handling</a> covers the rest.
     </p>
 
@@ -193,7 +193,7 @@
     <h2 id="saving">Saving</h2>
 
     <p>
-        File &gt; Save (Ctrl+S) writes the file to its own path in your editable pack. File &gt; Save As asks for a new path, and a new effect asks the first time you save it.
+        File &gt; Save (Ctrl+S) writes the file to its own path in your active pack. File &gt; Save As asks for a new path, and a new effect asks the first time you save it.
     </p>
 
     <div class="warning">
@@ -231,7 +231,7 @@
     </p>
 
     <p>
-        You need the DN build, the game's packs loaded, and an editable pack. Pick a short lowercase prefix for your files so they don't collide with anyone else's.
+        You need the DN build, the game's packs loaded, and an active pack. Pick a short lowercase prefix for your files so they don't collide with anyone else's.
         This tutorial uses <code>mymod_</code>.
     </p>
 
@@ -361,7 +361,7 @@
     <h3>Step 7: ship it</h3>
 
     <p>
-        Your pack needs <code>vfx/mymod_dark_steam.xml</code> at that path, and if you saved into your editable pack, it's already there. An ordinary mod pack is fine.
+        Your pack needs <code>vfx/mymod_dark_steam.xml</code> at that path, and if you saved into your active pack, it's already there. An ordinary mod pack is fine.
         The meta editor's tooltip on Vfx Name says effects need a movie-type pack, but effects in mod-type packs load and draw in WH3.
     </p>
 
@@ -440,7 +440,7 @@
         <tr><td>a click or an edit did nothing</td><td>the status line says why, for example a taken id or a tier with no block</td></tr>
         <tr><td>a number box has a red border</td><td>it isn't a number, and the file kept its old value</td></tr>
         <tr><td>dropdowns are plain text boxes</td><td>the editor is still reading CA's effects, or the game's packs weren't loaded when it opened. Open a new VFX editor tab once they are</td></tr>
-        <tr><td>saving fails with "Is an editable pack selected?"</td><td>no editable pack is set (see <a href="#opening">opening an effect</a>)</td></tr>
+        <tr><td>saving fails with "Is an active pack selected?"</td><td>no active pack is set (see <a href="#opening">opening an effect</a>)</td></tr>
         <tr><td>SuperView shows "(not found)" after the effect name</td><td>no loaded pack has <code>vfx/&lt;Vfx Name&gt;.xml</code>: check the spelling, and that your pack is loaded</td></tr>
         <tr><td>the effect shows on Ultra and not below</td><td>a behaviour chain is missing a tier (<a href="#trap-quality">the quality trap</a>)</td></tr>
         <tr><td>particles all over the campaign map turn into flat squares</td><td>a campaign effect's texture isn't BC7_UNORM_SRGB (<a href="#trap-campaign-textures">campaign textures</a>)</td></tr>

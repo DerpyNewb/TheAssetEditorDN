@@ -27,9 +27,9 @@ namespace GameWorld.Core.Test.Services
                 new NewPackFileEntry(@"variantmeshes\variantmeshdefinitions", PackFile.CreateFromBytes("test_axe_set.variantmeshdefinition", Encoding.UTF8.GetBytes(inner))),
             ]);
 
-            var loader = runner.ServiceProvider.CreateScope().ServiceProvider.GetRequiredService<ComplexMeshLoader>();
+            var services = runner.ServiceProvider.CreateScope().ServiceProvider;
             var file = runner.PackFileService.FindFile(@"variantmeshes\variantmeshdefinitions\test_outer.variantmeshdefinition");
-            return loader.Load(file!, new AnimationPlayer(), true, false);
+            return services.GetRequiredService<SceneNodeBuilder>().CreateFromComplexMesh(services.GetRequiredService<ComplexMeshLoader>().Load(file!), new AnimationPlayer(), true);
         }
 
         static string Weapon(string attachPoint, string reference) =>
@@ -47,6 +47,17 @@ namespace GameWorld.Core.Test.Services
             var root = Load(Weapon(" attach_point=\"be_prop_1\"", @"variantmeshes\variantmeshdefinitions\test_axe_set.variantmeshdefinition"), AxeSet(""));
 
             Assert.That(AttachPoints(root), Is.EqualTo(new[] { "be_prop_1" }));
+        }
+
+        // The save helper warns when a physics mesh's vertex count changed since loading, and reads the model's own path.
+        [Test]
+        public void ALoadedModel_KnowsItsFileAndVertexCount()
+        {
+            var root = Load(Weapon("", @"variantmeshes\variantmeshdefinitions\test_axe_set.variantmeshdefinition"), AxeSet(""));
+
+            Assert.That(SceneNodeHelper.GetChildrenOfType<Rmv2ModelNode>(root).Single().FilePath, Does.EndWith(".rigid_model_v2").And.Contain("\\"));
+            foreach (var mesh in SceneNodeHelper.GetChildrenOfType<Rmv2MeshNode>(root))
+                Assert.That(mesh.LoadedVertexCount, Is.EqualTo(mesh.Geometry.VertexCount()).And.GreaterThan(0));
         }
 
         [Test]

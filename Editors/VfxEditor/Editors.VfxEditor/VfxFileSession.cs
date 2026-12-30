@@ -8,8 +8,8 @@ using Shared.Core.PackFiles.Utility;
 
 namespace Editors.VfxEditor
 {
-    /// <summary>The open file (spec section 8): its document, where it lives, and saving through the AssetEditor's save
-    /// service. Save writes to this path in the editable pack, so a file opened from CA's packs is created there.</summary>
+    /// <summary>The open file: its document, where it lives, and saving through the AssetEditor's save
+    /// service. Save writes to this path in the active pack or project, so a file opened from CA's packs is created there.</summary>
     public sealed class VfxFileSession(IPackFileService packFileService, IFileSaveService fileSaveService)
     {
         const string TextEditorHint = "Open in text editor shows its text, where it can be fixed.";
@@ -117,7 +117,7 @@ namespace Editors.VfxEditor
 
             var ownPath = packFileService.GetFullPath(File!);
             var self = Key(EffectName);
-            var editable = packFileService.GetEditablePack();
+            var editable = packFileService.GetActiveContainer();
             var containers = packFileService.GetAllPackfileContainers();
             var vanilla = containers.Any(c => c.IsCaPackFile && packFileService.FindFile(ownPath, c) != null);
             var paths = containers.Where(c => vanilla || !c.IsCaPackFile)

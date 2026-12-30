@@ -24,8 +24,7 @@ namespace Editors.KitbasherEditor.Services
         private readonly KitbasherRootScene _kitbasherRootScene;
         private readonly ComplexMeshLoader _complexMeshLoader;
         private readonly SceneManager _sceneManager;
-        private readonly Rmv2ModelNodeLoader _rmv2ModelNodeLoader;
-        private readonly IModelAssetResolver _modelAssetResolver;
+        private readonly SceneNodeBuilder _sceneNodeBuilder;
         private readonly GeometrySaveSettings _saveSettings;
         private readonly IStandardDialogs _standardDialogs;
         private readonly KitbashSettings _kitbashSettings;
@@ -36,12 +35,11 @@ namespace Editors.KitbasherEditor.Services
             ComplexMeshLoader complexMeshLoader,
             SceneManager sceneManager,
             IPackFileService packFileService,
-            Rmv2ModelNodeLoader rmv2ModelNodeLoader,
+            SceneNodeBuilder sceneNodeBuilder,
             GeometrySaveSettings saveSettings,
             IScopedLogger scopedLogger,
             IStandardDialogs standardDialogs,
-            KitbashSettings kitbashSettings,
-            IModelAssetResolver? modelAssetResolver = null)
+            KitbashSettings kitbashSettings)
         {
             _logger = scopedLogger.ForContext<KitbashSceneCreator>();
             _standardDialogs = standardDialogs;
@@ -50,12 +48,11 @@ namespace Editors.KitbasherEditor.Services
             _kitbasherRootScene = kitbasherRootScene;
             _complexMeshLoader = complexMeshLoader;
             _sceneManager = sceneManager;
-            _rmv2ModelNodeLoader = rmv2ModelNodeLoader;
+            _sceneNodeBuilder = sceneNodeBuilder;
             _saveSettings = saveSettings;
             _kitbashSettings = kitbashSettings;
             // A new model starts from the LOD setup last saved with for this game; GeometrySaveSettings applies the other save choices
-            kitbashSettings.GetLodSetup(settingsService.CurrentSettings.CurrentGame)?.ApplyTo(saveSettings);
-            _modelAssetResolver = modelAssetResolver ?? new ModelAssetResolver(packFileService);
+            kitbashSettings.GetLodSetup(settingsService.CurrentSettings.ActiveGame)?.ApplyTo(saveSettings);
         }
 
         // The skeleton, editable model and reference group every Kitbash scene has. A tab opened from the Editors menu
@@ -88,16 +85,10 @@ namespace Editors.KitbasherEditor.Services
                 return;
             }
 
-            var resolvedAsset = _modelAssetResolver.Resolve(file);
-            var rmv = resolvedAsset.Model;
-            var geometryFullPath = _packFileService.GetFullPath(resolvedAsset.GeometryFile);
-            var lodNodes = _rmv2ModelNodeLoader.CreateModelNodesFromAsset(resolvedAsset, geometryFullPath, false);
-            foreach (var lodNode in lodNodes)
-            {
-                SceneNodeHelper
-                    .GetChildrenOfType<Rmv2MeshNode>(lodNode)
-                    .ForEach(x=>x.AnimationPlayer = _kitbasherRootScene.Player);
-            }
+            var mesh = _complexMeshLoader.LoadModel(file);
+            var rmv = mesh.Metadata.Model!;
+            var geometryFullPath = _packFileService.GetFullPath(mesh.Metadata.GeometryFile!);
+            var lodNodes = _sceneNodeBuilder.CreateLods(mesh, _kitbasherRootScene.Player);
             
             mainNode.Children.Clear();
             foreach(var lodNode in lodNodes)
@@ -115,7 +106,7 @@ namespace Editors.KitbasherEditor.Services
 
             // A save that keeps the model's LODs needs the model's own LOD settings
             var keepsModelLods = _saveSettings.LodGenerationMethod == LodStrategy.NoLodGeneration;
-            var rememberedLodSetup = keepsModelLods ? null : _kitbashSettings.GetLodSetup(_settingsService.CurrentSettings.CurrentGame);
+            var rememberedLodSetup = keepsModelLods ? null : _kitbashSettings.GetLodSetup(_settingsService.CurrentSettings.ActiveGame);
             _saveSettings.InitializeLodSettings(rmv.LodHeaders, rememberedLodSetup);
         }
 
@@ -148,12 +139,12 @@ namespace Editors.KitbasherEditor.Services
             var loadedMeshes = lodNodes.SelectMany(lodNode => SceneNodeHelper.GetChildrenOfType<Rmv2MeshNode>(lodNode)).ToList();
             var skippedModels = rmv.ModelList
                 .SelectMany((lod, lodIndex) => lod.Select((model, meshIndex) => (lodIndex, meshIndex, model)))
-                .Where(entry => Rmv2ModelNodeLoader.CanShowInScene(entry.model) == false)
+                .Where(entry => ComplexMeshLoader.CanShowInScene(entry.model) == false)
                 .ToList();
             var physicsCount = loadedMeshes.Count(x => ModelMaterialEnumHelper.HasPhysicsBlock(x.RmvMaterial.MaterialId));
             var layoutMeshes = rmv.ModelList
                 .SelectMany((lod, lodIndex) => lod.Select((model, meshIndex) => (lodIndex, meshIndex, model)))
-                .Where(entry => Rmv2ModelNodeLoader.CanShowInScene(entry.model) && entry.model.Mesh.VertexLayout != null)
+                .Where(entry => ComplexMeshLoader.CanShowInScene(entry.model) && entry.model.Mesh.VertexLayout != null)
                 .ToList();
             if (skippedModels.Count == 0 && physicsCount == 0 && layoutMeshes.Count == 0)
                 return null;
@@ -204,22 +195,15 @@ namespace Editors.KitbasherEditor.Services
         {
             _logger.Here().Information($"Loading reference model - {_packFileService.GetFullPath(file)}");
             var result = LoadModel(file, _settingsService.CurrentSettings.OnlyLoadLod0ForReferenceMeshes);
-            if (result == null)
-                return;
-
             EnsureSceneNodes();
             var referenceMeshNode = _sceneManager.GetNodeByName<GroupNode>(SpecialNodes.ReferenceMeshs);
             referenceMeshNode.AddObject(result);
         }
 
-        SceneNode? LoadModel(PackFile file, bool onlyLoadRootNode)
+        SceneNode LoadModel(PackFile file, bool onlyLoadRootNode)
         {
-            var loadedNode = _complexMeshLoader.Load(file, _kitbasherRootScene.Player, onlyLoadRootNode, false);
-            if (loadedNode == null)
-            {
-                _logger.Here().Error("Unable to load model");
-                return null;
-            }
+            var metadata = _complexMeshLoader.Load(file);
+            var loadedNode = _sceneNodeBuilder.CreateFromComplexMesh(metadata, _kitbasherRootScene.Player, onlyLoadRootNode: onlyLoadRootNode);
 
             loadedNode.ForeachNodeRecursive((node) =>
             {
@@ -229,7 +213,6 @@ namespace Editors.KitbasherEditor.Services
 
                 if (node is Rmv2MeshNode mesh && string.IsNullOrWhiteSpace(mesh.AttachmentPointName) == false)
                 {
-                    mesh.AnimationPlayer = _kitbasherRootScene.Player;
                     if (_kitbasherRootScene.Skeleton != null)
                     {
                         var boneIndex = _kitbasherRootScene.Skeleton.GetBoneIndexByName(mesh.AttachmentPointName);

@@ -62,7 +62,7 @@ namespace AssetEditor.Services
             if (settings.AutosaveMinutes <= 0)
                 return;
 
-            var game = GameInformationDatabase.GetGameById(settings.CurrentGame);
+            var game = GameInformationDatabase.GetGameById(settings.ActiveGame);
             foreach (var pack in _changed.ToList())
             {
                 try

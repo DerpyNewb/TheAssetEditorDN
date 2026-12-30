@@ -92,7 +92,7 @@ namespace Test.UnitSimulator
             var (runner, sim) = KnightOnHisHorse();
             sim.Bake.TableName = "derpy_test_baked_knight";
             sim.Bake.BakeAll();
-            Assert.That(sim.Bake.Status, Is.EqualTo("No editable pack is selected."));
+            Assert.That(sim.Bake.Status, Is.EqualTo("No active pack is selected."));
 
             var editable = runner.CreateOutputPack();
             sim.Bake.BakeAll();

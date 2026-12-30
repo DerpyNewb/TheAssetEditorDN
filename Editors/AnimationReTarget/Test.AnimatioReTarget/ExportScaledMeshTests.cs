@@ -156,7 +156,7 @@ namespace Test.AnimatioReTarget
         {
             var (runner, editor, messages) = Open();
             var pfs = runner.PackFileService;
-            var pack = pfs.GetEditablePack()!;
+            var pack = pfs.GetActiveContainer()!;
             editor.Settings.SkeletonScale = 1.5f;
             pfs.DeleteFile(pfs.GetAllPackfileContainers().Single(x => x.Name.Contains("Karl")), pfs.FindFile(Model)!);
             var before = pack.GetFileCount();
@@ -199,8 +199,8 @@ namespace Test.AnimatioReTarget
         {
             var (runner, editor, messages) = Open(withTarget);
             editor.Settings.SkeletonScale = scale;
-            var before = runner.PackFileService.GetEditablePack()!.GetFileCount();
-            Assert.That((editor.SaveManager.ExportScaledMesh(), messages, runner.PackFileService.GetEditablePack()!.GetFileCount()), Is.EqualTo(((List<string>?)null, new[] { message }, before)));
+            var before = runner.PackFileService.GetActiveContainer()!.GetFileCount();
+            Assert.That((editor.SaveManager.ExportScaledMesh(), messages, runner.PackFileService.GetActiveContainer()!.GetFileCount()), Is.EqualTo(((List<string>?)null, new[] { message }, before)));
         }
     }
 }

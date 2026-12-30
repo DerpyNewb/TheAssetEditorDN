@@ -73,7 +73,7 @@ namespace Test.AnimationMeta
         string WriteFile(string path, byte[] bytes)
         {
             var pfs = _runner.PackFileService;
-            pfs.AddFilesToPack(pfs.GetEditablePack()!, [new NewPackFileEntry(Path.GetDirectoryName(path)!, PackFile.CreateFromBytes(Path.GetFileName(path), bytes))]);
+            pfs.AddFilesToPack(pfs.GetActiveContainer()!, [new NewPackFileEntry(Path.GetDirectoryName(path)!, PackFile.CreateFromBytes(Path.GetFileName(path), bytes))]);
             return path;
         }
 
@@ -271,7 +271,7 @@ namespace Test.AnimationMeta
             Assert.That(_superView.Save(), Is.True);
 
             Assert.That(_superView.SlotGrid.SelectedRow!.Sound, Is.EqualTo("animations/derpy/custom_theirs.snd.meta"));
-            Assert.That(pfs.FindFile(Theirs, pfs.GetEditablePack()!), Is.Null, "their file is not overridden");
+            Assert.That(pfs.FindFile(Theirs, pfs.GetActiveContainer()!), Is.Null, "their file is not overridden");
         }
 
         [Test]
@@ -336,11 +336,11 @@ namespace Test.AnimationMeta
             _superView.SelectedTabControllerIndex = (int)MetaTab.Sound;
             AnswerSave("animations/derpy/custom_x.snd.meta");
             var said = Said();
-            _runner.PackFileService.SetEditablePack(null);
+            _runner.PackFileService.SetActiveContainer(null);
 
             _superView.SaveMetaAsCommand.Execute(null);
 
-            Assert.That(said, Is.EqualTo(new[] { "No editable pack is selected." }));
+            Assert.That(said, Is.EqualTo(new[] { "No active pack is selected." }));
             Assert.That((StartOf(0), _superView.SoundMetaEditor.HasUnsavedChanges, _superView.SlotGrid.SelectedRow!.Sound), Is.EqualTo((0.35f, true, SndMeta)));
         }
 
@@ -539,10 +539,10 @@ namespace Test.AnimationMeta
         public void SaveMetaAs_RefusesAPathAnotherPackHas(MetaTab tab, string theirs)
         {
             var pfs = _runner.PackFileService;
-            var editable = pfs.GetEditablePack()!;
+            var editable = pfs.GetActiveContainer()!;
             _superView.SlotSound = WriteSndMeta(SndMeta);
             pfs.AddFilesToPack(_runner.CreateEmptyPackFile("OtherMod", false), [new NewPackFileEntry(@"animations\derpy", PackFile.CreateFromBytes(Path.GetFileName(theirs), SndMetaBytes(0.5f)))]);
-            Assert.That(pfs.GetEditablePack(), Is.SameAs(editable));
+            Assert.That(pfs.GetActiveContainer(), Is.SameAs(editable));
             var row = _superView.SlotGrid.SelectedRow!;
             var before = (row.Meta, row.Sound);
             _superView.SelectedTabControllerIndex = (int)tab;

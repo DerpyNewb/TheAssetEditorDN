@@ -350,7 +350,7 @@ namespace Editors.SuperView
 
         private void OnFileSaved(ScopedFileSavedEvent evnt)
         {
-            // The file that was written, in the editable pack. Looking its path up in all the packs could find another
+            // The file that was written, in the active pack or project. Looking its path up in all the packs could find another
             // pack's copy that overrides it.
             if (evnt.FileOwner == PersistentMetaEditor)
             {
@@ -627,7 +627,7 @@ namespace Editors.SuperView
                 _sceneObjectBuilder.SetMetaFile(_asset.Data, _asset.Data.MetaData, file);
         }
 
-        // An empty version 2 META, the version WH3's files use, at the path the slot names, in the editable pack.
+        // An empty version 2 META, the version WH3's files use, at the path the slot names, in the active pack or project.
         PackFile? CreateEmptyMetaFile(string path)
         {
             var bytes = _metaDataFileParser.GenerateBytes(2, new ParsedMetadataFile { Version = 2 });
@@ -1082,7 +1082,7 @@ namespace Editors.SuperView
                     return false;
                 // A path another pack has is refused, as the copy would override that pack's file for every set that names it. One the
                 // editable pack has is the user's own, and is written over.
-                problem = _packFileService.FindFile(path) != null && _packFileService.FindFile(path, _packFileService.GetEditablePack()) == null
+                problem = _packFileService.FindFile(path) != null && _packFileService.FindFile(path, _packFileService.GetActiveContainer()) == null
                     ? $"{path} is already in another pack. To use it, type it into the slot's {(sound ? "Sound" : "Meta")} field."
                     : SaveRowMeta(SlotGrid.RowOf(slot)!, sound ? (row, x) => row.Sound = x : (row, x) => row.Meta = x, path,
                         _metaDataFileParser.GenerateBytes(editor.MetaDataFileVersion, editor.ParsedFile!));
@@ -1183,7 +1183,7 @@ namespace Editors.SuperView
         {
             var set = SlotGrid.Set;
             var path = set is AnimationBinWh3 table ? AnimTableEdits.Latest(_packFileService, table).Parent?.FileName : set?.FullPath;
-            var editable = _packFileService.GetEditablePack();
+            var editable = _packFileService.GetActiveContainer();
             var file = path == null ? null : (editable == null ? null : _packFileService.FindFile(path, editable)) ?? _packFileService.FindFile(path);
             if (file == null)
                 SlotGrid.Status = set == null ? "Pick an animation set first." : $"{set.Name}'s file is in no loaded pack.";
@@ -1217,9 +1217,9 @@ namespace Editors.SuperView
         // have them. Returns the set as saved, or why not, and nothing is written then.
         (string? Problem, IAnimationBinGenericFormat? Saved) WriteSlots(IAnimationBinGenericFormat? set, List<SlotGridRow> edits)
         {
-            var editable = _packFileService.GetEditablePack();
+            var editable = _packFileService.GetActiveContainer();
             if (editable == null)
-                return ("No editable pack is selected.", null);
+                return ("No active pack is selected.", null);
             try
             {
                 if (set is AnimationBinWh3 table)

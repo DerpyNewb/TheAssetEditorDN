@@ -62,7 +62,7 @@ namespace Shared.CoreTest.PackFiles.Utility
         [TestCase(Game.RomeRemastered)]
         public void LoadPack_InvalidActiveGame_ThrowsBeforeReading(Game game)
         {
-            _settingsService.CurrentSettings.CurrentGame = game;
+            _settingsService.CurrentSettings.ActiveGame = game;
             var loader = CreateLoader();
 
             Assert.Throws<InvalidOperationException>(() => loader.CreateFromPackFile(PackFileContainerType.Normal, "missing.pack", false));
@@ -74,7 +74,7 @@ namespace Shared.CoreTest.PackFiles.Utility
         {
             var loader = CreateLoader();
 
-            _settingsService.CurrentSettings.CurrentGame = Game.Unknown;
+            _settingsService.CurrentSettings.ActiveGame = Game.Unknown;
             Assert.Throws<InvalidOperationException>(() => loader.CreateFromGame(PackFileContainerType.Normal));
         }
 
@@ -175,6 +175,42 @@ namespace Shared.CoreTest.PackFiles.Utility
             var result = loader.CreateFromGame(PackFileContainerType.Database);
 
             Assert.That(result, Is.Null);
+        }
+
+        [TestCase(PackFileContainerType.Database)]
+        [TestCase(PackFileContainerType.Normal)]
+        public void LoadAllCaFiles_NoManifest_OnlyModPacks_ReturnsNull(PackFileContainerType type)
+        {
+            File.Delete(Path.Combine(_tempGameDir, "manifest.txt"));
+            var packPath = Path.Combine(_tempGameDir, "Karl_and_celestialgeneral.pack");
+            var packBytes = File.ReadAllBytes(packPath);
+            packBytes[PackTypeOffset] = (byte)PackFileType.MOD;
+            File.WriteAllBytes(packPath, packBytes);
+
+            var result = CreateLoader().CreateFromGame(type);
+
+            Assert.That(result, Is.Null);
+            _dialogs.Verify(d => d.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _dialogs.Verify(d => d.ShowWaitCursor(), Times.Never);
+        }
+
+        [TestCase(PackFileContainerType.Database, false)]
+        [TestCase(PackFileContainerType.Database, true)]
+        [TestCase(PackFileContainerType.Normal, false)]
+        [TestCase(PackFileContainerType.Normal, true)]
+        public void LoadAllCaFiles_NoPackFiles_ReturnsNull(PackFileContainerType type, bool hasManifest)
+        {
+            File.Delete(Path.Combine(_tempGameDir, "Karl_and_celestialgeneral.pack"));
+            if (hasManifest)
+                File.WriteAllText(Path.Combine(_tempGameDir, "manifest.txt"), "");
+            else
+                File.Delete(Path.Combine(_tempGameDir, "manifest.txt"));
+
+            var result = CreateLoader().CreateFromGame(type);
+
+            Assert.That(result, Is.Null);
+            _dialogs.Verify(d => d.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _dialogs.Verify(d => d.ShowWaitCursor(), Times.Never);
         }
 
         [Test]
@@ -477,7 +513,7 @@ namespace Shared.CoreTest.PackFiles.Utility
         [TestCase(false)]
         public void LoadEncryptedPackWithDifferentKeystream_ShowsGameMismatch(bool loadAsReadOnly)
         {
-            _settingsService.CurrentSettings.CurrentGame = Game.Warhammer;
+            _settingsService.CurrentSettings.ActiveGame = Game.Warhammer;
             var loader = CreateLoader();
             var activeGame = GameInformationDatabase.GetGameById(Game.Warhammer);
 
@@ -496,7 +532,7 @@ namespace Shared.CoreTest.PackFiles.Utility
         [TestCase(false)]
         public void LoadCompatibleEncryptedPack_DoesNotShowGameMismatch(bool loadAsReadOnly)
         {
-            _settingsService.CurrentSettings.CurrentGame = Game.Attila;
+            _settingsService.CurrentSettings.ActiveGame = Game.Attila;
             var loader = CreateLoader();
 
             var pack = loader.CreateFromPackFile(

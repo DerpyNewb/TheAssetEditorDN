@@ -166,7 +166,7 @@ namespace Test.KitbashEditor.SceneSaving
         {
             var gameSettings = new ApplicationSettingsService(Game.Warhammer3);
             new GeometrySaveSettings(gameSettings) { LodGenerationMethod = LodStrategy.Lod0ForAll, OnlySaveVisible = false }.RememberChoices();
-            gameSettings.CurrentSettings.CurrentGame = Game.Rome2;
+            gameSettings.CurrentSettings.ActiveGame = Game.Rome2;
 
             var next = new GeometrySaveSettings(gameSettings);
 

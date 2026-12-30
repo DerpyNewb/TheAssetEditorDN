@@ -22,7 +22,7 @@ namespace Test.E2EVerification
             runner.Dialogs.Setup(x => x.ShowSystemOpenFileDialog(It.IsAny<bool>(), It.IsAny<string>())).Returns(new SystemOpenFileDialogResult(false, []));
             var settings = (ApplicationSettingsService)runner.ServiceProvider.GetService(typeof(ApplicationSettingsService))!;
             settings.CurrentSettings.ShowStartPanel = true;
-            return (new StartPanelViewModel(settings, runner.CommandFactory), runner, settings.CurrentSettings);
+            return (new StartPanelViewModel(settings, runner.CommandFactory, new LocalizationManager()), runner, settings.CurrentSettings);
         }
 
         // Open Packfile's own picker, so the command that ran is the one the button names.

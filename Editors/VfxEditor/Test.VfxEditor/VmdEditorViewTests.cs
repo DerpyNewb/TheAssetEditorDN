@@ -42,7 +42,7 @@ namespace Test.VfxEditor
                 Type(grid, 1, "Tags", "audio_melee_weapon_type:axe");
                 editor.SaveFileCommand.Execute(null);
 
-                var saved = runner.PackFileService.FindFile(VmdEditorAppTests.FilePath, runner.PackFileService.GetEditablePack())!.DataSource.ReadData();
+                var saved = runner.PackFileService.FindFile(VmdEditorAppTests.FilePath, runner.PackFileService.GetActiveContainer())!.DataSource.ReadData();
                 Assert.That(Encoding.UTF8.GetString(saved), Does.Contain("<META_DATA>audio_melee_weapon_type:axe</META_DATA>"));
             }
             finally

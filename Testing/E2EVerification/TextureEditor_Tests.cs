@@ -154,7 +154,7 @@ namespace Test.E2EVerification
             editor.Replace(Encode("derpy.png"));
 
             var written = runner.PackFileService.FindFile(@"variantmeshes\derpy\derpy_test_mask.dds", editable);
-            Assert.That(written, Is.Not.Null, "nothing was written into the editable pack");
+            Assert.That(written, Is.Not.Null, "nothing was written into the active pack");
             Assert.That(editor.CurrentFile, Is.SameAs(written), "the editor does not show the new texture");
             var (metadata, pixel) = Decode(written!.DataSource.ReadData());
             Assert.That(metadata.Format.ToString(), Is.EqualTo(expectedFormat));
@@ -175,7 +175,7 @@ namespace Test.E2EVerification
             var open = runner.CommandFactory.Create<OpenEditorCommand>();
 
             var dds = open.Execute<TextureEditorViewModel>(runner.PackFileService.FindFile(@"variantmeshes\derpy\derpy_test_mask.dds")!, EditorEnums.Texture_Editor);
-            Assert.That(dds.CanReplace(), Does.Contain("No editable pack"));
+            Assert.That(dds.CanReplace(), Does.Contain("No active pack"));
 
             runner.CreateEmptyPackFile("derpy_editable", true);
             var png = open.Execute<TextureEditorViewModel>(runner.PackFileService.FindFile(@"variantmeshes\derpy\derpy_test.png")!, EditorEnums.Texture_Editor);

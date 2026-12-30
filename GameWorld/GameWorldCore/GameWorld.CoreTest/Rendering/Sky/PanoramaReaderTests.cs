@@ -143,7 +143,7 @@ namespace GameWorld.Core.Test.Rendering.Sky
             var settings = runner.ServiceProvider.GetRequiredService<ApplicationSettingsService>().CurrentSettings;
             foreach (var game in new[] { global::Shared.Core.Games.Game.Warhammer2, global::Shared.Core.Games.Game.Warhammer3 })
             {
-                settings.CurrentGame = game;
+                settings.ActiveGame = game;
                 runner.PackFileService.AddFilesToPack(runner.CreateEmptyPackFile($"{game}", true),
                     [new NewPackFileEntry(@"skyboxes\tex", PackFile.CreateFromBytes($"{game}_diffuse.dds", [0]))]);
             }

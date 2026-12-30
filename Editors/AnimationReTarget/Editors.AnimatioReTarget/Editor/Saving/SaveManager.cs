@@ -109,9 +109,9 @@ namespace Editors.AnimatioReTarget.Editor.Saving
                 return false;
             }
 
-            if (_pfs.GetEditablePack() == null)
+            if (_pfs.GetActiveContainer() == null)
             {
-                _standardDialogs.ShowDialogBox(_loc.Get("AnimationReTarget.Batch.Error.EditablePackRequired"));
+                _standardDialogs.ShowDialogBox(_loc.Get("AnimationReTarget.Batch.Error.ActivePackOrProjectRequired"));
                 return false;
             }
 
@@ -174,10 +174,10 @@ namespace Editors.AnimatioReTarget.Editor.Saving
             var root = _generated?.ModelNode;
             var models = root == null ? [] : SceneNodeHelper.GetChildrenOfType<Rmv2ModelNode>(root).Append(root as Rmv2ModelNode)
                 .Select(x => x?.FilePath).Where(x => !string.IsNullOrEmpty(x)).Cast<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var editablePack = _pfs.GetEditablePack();
+            var activeContainer = _pfs.GetActiveContainer();
             var refusal = skeleton == null || models.Count == 0 ? "Pick a target model first."
                 : scale <= 0 || scale == 1 ? "Set a skeleton scale other than 1 first. At 1 the target's own skeleton and models already fit."
-                : editablePack == null ? "Select an editable pack first." : null;
+                : activeContainer == null ? "Select an active pack first." : null;
             if (refusal != null)
             {
                 _standardDialogs.ShowDialogBox(refusal, title);
@@ -191,7 +191,7 @@ namespace Editors.AnimatioReTarget.Editor.Saving
             var outputs = models.Select(x => (Source: x, Output: Path.Combine(Path.GetDirectoryName(x) ?? "", Path.GetFileNameWithoutExtension(x) + suffix + ".rigid_model_v2"))).ToList();
             var paths = outputs.Select(x => x.Output).Prepend(invMatsPath).Prepend(skeletonPath).ToList();
 
-            var existing = paths.Count(x => _pfs.FindFile(x, editablePack) != null);
+            var existing = paths.Count(x => _pfs.FindFile(x, activeContainer) != null);
             if (existing != 0 && _standardDialogs.ShowChoiceBox($"{existing} of the {paths.Count} files are already in your pack.", title, ["Overwrite them", "Cancel"]) != 0)
                 return null;
 
@@ -260,7 +260,7 @@ namespace Editors.AnimatioReTarget.Editor.Saving
         // Batches are started in the same window, and need no generated animation
         [RelayCommand] void BatchRetarget() => ShowSaveSettings();
 
-        // Batch retarget, written to the editable pack
+        // Batch retarget, written to the active pack or project
 
         public bool CanBatchRetarget(out string errorMessage)
         {
@@ -270,8 +270,8 @@ namespace Editors.AnimatioReTarget.Editor.Saving
                 errorMessage = _loc.Get("AnimationReTarget.Batch.Error.InvalidSpeed");
             else if (!_boneManager.FlatBones.Any(x => x.HasMapping && x.MappedIndex >= 0))
                 errorMessage = _loc.Get("AnimationReTarget.Batch.Error.MappingRequired");
-            else if (_pfs.GetEditablePack() == null)
-                errorMessage = _loc.Get("AnimationReTarget.Batch.Error.EditablePackRequired");
+            else if (_pfs.GetActiveContainer() == null)
+                errorMessage = _loc.Get("AnimationReTarget.Batch.Error.ActivePackOrProjectRequired");
             else
                 errorMessage = string.Empty;
 
@@ -343,7 +343,7 @@ namespace Editors.AnimatioReTarget.Editor.Saving
 
         BatchAnimationRetargetResult ExecuteBatch(BatchAnimationRetargetRequest request, IProgress<BatchProgress>? progress, CancellationToken cancellationToken)
         {
-            var outputPack = _pfs.GetEditablePack()!;
+            var outputPack = _pfs.GetActiveContainer()!;
 
             // Plan every output path first. A path that collides with an earlier item, or that already exists when
             // not overwriting, is skipped

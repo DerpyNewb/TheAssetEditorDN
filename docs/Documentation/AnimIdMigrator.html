@@ -19,7 +19,7 @@
     </p>
 
     <p>
-        It works on the editable pack only, and it never touches CA's packs.
+        It works on the active pack only, and it never touches CA's packs.
         Open it from the <b>Editors</b> menu, under <b>Animation</b>.
     </p>
 
@@ -81,11 +81,11 @@
     <h2 id="using">Using it</h2>
 
     <ol>
-        <li>Make sure your pack is the editable pack. The migrator only looks at that one.</li>
+        <li>Make sure your pack is the active pack. The migrator only looks at that one.</li>
         <li>Open <b>Editors &rarr; Anim ID Migrator</b> (the <b>Animation</b> section).</li>
         <li>Pick the old slot table.</li>
         <li>
-            Press <b>Scan</b>. The migrator reads every battle animation table in the editable pack, both loose files under <code>animations/database/battle/bin/</code>
+            Press <b>Scan</b>. The migrator reads every battle animation table in the active pack, both loose files under <code>animations/database/battle/bin/</code>
             and the tables inside any <code>.animpack</code> that holds them, and lists every row that would change.
             Each line shows the table's path, the old id, the new id and the slot name.
         </li>
@@ -96,7 +96,7 @@
     <p>
         The line under the list says what happened. After a scan it reads, for example, <code>49 rows move in 3 files.</code>
         If every id is the same in both tables it says nothing moves, and <b>Apply</b> stays off.
-        If the editable pack has no battle tables, or there is no editable pack, it says that instead of doing nothing.
+        If the active pack has no battle tables, or there is no active pack, it says that instead of doing nothing.
     </p>
 
     <h3 id="problems">Problems</h3>
@@ -123,14 +123,14 @@
         <li>
             <b>All or nothing.</b> Before it writes anything, Apply reads every file again and computes every new table.
             It refuses, and writes nothing, if a table has a problem now, if the rows that would move aren't the ones you saw in the list,
-            or if the editable pack isn't the one you scanned. In each case it tells you to scan again.
+            or if the active pack isn't the one you scanned. In each case it tells you to scan again.
         </li>
         <li>
             <b>Only the moved ids change.</b> A table keeps every other value. An animpack keeps every other file in it byte for byte,
             and a table with no row to move isn't rewritten.
         </li>
         <li>
-            <b>It saves into the open pack, not to disk.</b> Apply puts the new files into the editable pack in memory, like any other edit.
+            <b>It saves into the open pack, not to disk.</b> Apply puts the new files into the active pack in memory, like any other edit.
             They reach the disk when you save the pack. If you close the pack without saving, the Apply is undone.
         </li>
     </ul>
@@ -151,13 +151,13 @@
     <table>
         <tr><th>What you see</th><th>What's probably going on</th></tr>
         <tr><td>"Choose the old slot table first."</td><td>the box is empty. Pick a table, then scan</td></tr>
-        <tr><td>"There is no editable pack. Create or open one, then scan again."</td><td>no pack is set as editable. The migrator never reads CA's packs</td></tr>
-        <tr><td>"No battle animation tables in the editable pack."</td><td>your tables are in another pack. Copy them into the editable pack, or open that pack as the editable one</td></tr>
+        <tr><td>"There is no active pack. Create or open one, then scan again."</td><td>no pack is set as editable. The migrator never reads CA's packs</td></tr>
+        <tr><td>"No battle animation tables in the active pack."</td><td>your tables are in another pack. Copy them into the active pack, or open that pack as the editable one</td></tr>
         <tr><td>"Nothing moves"</td><td>none of your rows uses a slot that moved between the old table and the current one. That's right for a pack that only uses low slot ids. If you expected moves, check that you picked the right old table</td></tr>
         <tr><td>Apply is off and there are problems listed</td><td>see <a href="#problems">Problems</a></td></tr>
         <tr><td>"Apply has already run in this tab, so the files it wrote are already on the current slot ids. Do not run the migrator on them again."</td><td>you pressed Scan after an Apply. Scan lists nothing, because the files Apply wrote are already migrated. Open the tab again only to migrate files that are still on the old table</td></tr>
         <tr><td>"The tables in the pack changed since the scan, so nothing was written."</td><td>something else edited a table after the scan. Scan again</td></tr>
-        <tr><td>"The editable pack is not the one that was scanned, so nothing was written."</td><td>a different pack became the editable one after the scan. Scan again</td></tr>
+        <tr><td>"The active pack is not the one that was scanned, so nothing was written."</td><td>a different pack became the editable one after the scan. Scan again</td></tr>
         <tr><td>"Saving stopped partway, so the pack is only partly migrated."</td><td>a save failed. Close the pack without saving, reopen it and start again</td></tr>
         <tr><td>animations play in the wrong slot after a migration</td><td>the old table you picked wasn't the one the pack was built on. Restore your copy and try another</td></tr>
         <tr><td>a table you loaded from a file "was not loaded"</td><td>the reason follows in the same line: a line that isn't a slot name (slot names are capital letters, digits and underscores), a name or id that appears twice, a file that holds no slots, or a file that couldn't be read</td></tr>

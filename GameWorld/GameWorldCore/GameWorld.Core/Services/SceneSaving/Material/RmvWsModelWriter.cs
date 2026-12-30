@@ -59,8 +59,8 @@ namespace GameWorld.Core.Services.SceneSaving.Material
         static CapabilityMaterial Create(CapabilityMaterialsEnum type) => type switch
         {
             // No resource library: these materials are only serialised, never drawn, and the library is read only to draw.
-            CapabilityMaterialsEnum.MetalRoughPbr_Default => new Rendering.Materials.Shaders.MetalRough.DefaultMaterial(null!),
-            CapabilityMaterialsEnum.SpecGlossPbr_Default => new Rendering.Materials.Shaders.SpecGloss.DefaultMaterial(null!),
+            CapabilityMaterialsEnum.MetalRoughPbr_Default => new Rendering.Materials.Shaders.MetalRough.MetalRough_DefaultMaterial(null!),
+            CapabilityMaterialsEnum.SpecGlossPbr_Default => new Rendering.Materials.Shaders.SpecGloss.SpecGloss_DefaultMaterial(null!),
             _ => throw new Exception($"{type} is not a material an imported mesh gets"),
         };
 

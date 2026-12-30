@@ -42,7 +42,7 @@ namespace Test.VfxEditor
         {
             var (runner, editor) = Open(VmdFixtures.Unit);
             var ownCopy = PackFile.CreateFromBytes("unit.variantmeshdefinition", Encoding.UTF8.GetBytes(VmdFixtures.Unit));
-            runner.PackFileService.AddFilesToPack(runner.PackFileService.GetEditablePack()!, [new NewPackFileEntry(Folder, ownCopy)]);
+            runner.PackFileService.AddFilesToPack(runner.PackFileService.GetActiveContainer()!, [new NewPackFileEntry(Folder, ownCopy)]);
             var before = ownCopy.DataSource.ReadData();
             editor.Rows[2].Probability = "0.5";
             runner.Dialogs.Setup(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>())).Returns(ShowMessageBoxResult.Cancel);
@@ -93,7 +93,7 @@ namespace Test.VfxEditor
             Assert.That(editor.HasUnsavedChanges, Is.True);
             Assert.That(editor.Save(), Is.True);
 
-            var saved = runner.PackFileService.FindFile(FilePath, runner.PackFileService.GetEditablePack())!.DataSource.ReadData();
+            var saved = runner.PackFileService.FindFile(FilePath, runner.PackFileService.GetActiveContainer())!.DataSource.ReadData();
             Assert.That(Encoding.UTF8.GetString(saved), Is.EqualTo(VmdFixtures.Unit.Replace("a\\sword.wsmodel", "b\\axe.wsmodel")));
             Assert.That(editor.HasUnsavedChanges, Is.False);
         }
@@ -439,7 +439,7 @@ namespace Test.VfxEditor
             editor.XmlView.Text = edited;
 
             Assert.That(editor.Save(), Is.True);
-            var saved = runner.PackFileService.FindFile(FilePath, runner.PackFileService.GetEditablePack())!.DataSource.ReadData();
+            var saved = runner.PackFileService.FindFile(FilePath, runner.PackFileService.GetActiveContainer())!.DataSource.ReadData();
             Assert.That(Encoding.UTF8.GetString(saved), Is.EqualTo(edited));
             Assert.That(editor.ShowAsXml, Is.True);
         }

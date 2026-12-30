@@ -1,3 +1,6 @@
+using Editors.KitbasherEditor;
+using Editors.KitbasherEditor.Interactions;
+using Editors.KitbasherEditor.UvEditor;
 using Editors.KitbasherEditor.Core.MenuSystem;
 using Editors.KitbasherEditor.Core;
 using Editors.KitbasherEditor.Core.MenuBarViews;
@@ -73,6 +76,10 @@ namespace Editors.Ipc
 
             try
             {
+                // The lock would drop these without a word
+                if (action is "select" or "visible" or "transform" && editor is KitbasherViewModel && Get<KitbashToolLock>(editor).IsLocked)
+                    return IpcResponse.Failure(ToolOwnsTheMesh);
+
                 return action switch
                 {
                     "scene" => Data(Scene(editor)),
@@ -243,9 +250,11 @@ namespace Editors.Ipc
             return Data(new { undoSteps = steps });
         }
 
-        static readonly Type[] KitbashCommands = typeof(IKitbasherUiCommand).Assembly.GetTypes()
+        static readonly Type[] KitbashCommands = new[] { typeof(KitbasherPlugin).Assembly, typeof(OpenUvEditorCommand).Assembly }.SelectMany(x => x.GetTypes())
             .Where(t => t.IsClass && !t.IsAbstract && typeof(IKitbasherUiCommand).IsAssignableFrom(t))
             .OrderBy(t => t.Name).ToArray();
+
+        const string ToolOwnsTheMesh = "The UV editor is open on a mesh and nothing else can be edited until it is closed";
 
         // A Kitbash toolbar or menu command by its class name, run as its button runs it. No name lists them.
         IpcResponse Command(IEditor editor, string? name)
@@ -258,6 +267,8 @@ namespace Editors.Ipc
             var type = KitbashCommands.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
             if (type == null)
                 return IpcResponse.Failure($"No Kitbash command \"{name}\"; send command with no name for the list");
+            if (Get<KitbashToolLock>(editor).ActionOverride(type) == false)
+                return IpcResponse.Failure(ToolOwnsTheMesh);
 
             var command = (IKitbasherUiCommand)typeof(IScopeRepository).GetMethod(nameof(IScopeRepository.GetRequiredService))!
                 .MakeGenericMethod(type).Invoke(_scopes, [editor])!;
@@ -304,7 +315,7 @@ namespace Editors.Ipc
         // in a dialog, so either answers pending.
         IpcResponse SavePack()
         {
-            var pack = _packFileService.GetEditablePack();
+            var pack = _packFileService.GetActiveContainer();
             if (pack == null)
                 return IpcResponse.Failure("No pack is editable; mark one editable first");
             _commands.Create<SavePackFileContainerCommand>().ExecuteForEditablePack();

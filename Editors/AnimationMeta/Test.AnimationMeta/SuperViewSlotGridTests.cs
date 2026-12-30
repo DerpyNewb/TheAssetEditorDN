@@ -127,7 +127,7 @@ namespace Test.AnimationMeta
             AddThrotCampaignSet();
             var pfs = _runner.PackFileService;
             // Throt's own pack editable, so the save writes a new copy of the set rather than into the listed one.
-            pfs.SetEditablePack(pfs.GetAllPackfileContainers().Single(x => x.Name.Contains("Throt")));
+            pfs.SetActiveContainer(pfs.GetAllPackfileContainers().Single(x => x.Name.Contains("Throt")));
             var (superView, set) = OpenThrotTable();
             var selection = superView.SceneObjects[0].FragAndSlotSelection;
             BindPicker(selection.FragmentList);
@@ -160,7 +160,7 @@ namespace Test.AnimationMeta
             var original = pfs.FindFile(animPack)!.DataSource.ReadData();
             superView.SlotGrid.Rows.First(x => x.Slot.SlotName == "ATTACK_5").Weight += 1f;
             Assert.That(superView.Save(), Is.True);
-            var copy = pfs.FindFile(animPack, pfs.GetEditablePack()!);
+            var copy = pfs.FindFile(animPack, pfs.GetActiveContainer()!);
             // A mod loaded after the editable pack with the same animpack, which a plain lookup by path would find instead.
             var later = _runner.CreateEmptyPackFile("later_mod", false);
             pfs.AddFilesToPack(later, [new NewPackFileEntry(System.IO.Path.GetDirectoryName(animPack)!, PackFile.CreateFromBytes(System.IO.Path.GetFileName(animPack), original))]);
@@ -168,7 +168,7 @@ namespace Test.AnimationMeta
                 .Select(x => x.CurrentFile).ToList();
 
             superView.SlotGrid.OpenFullGridCommand.Execute(null);
-            Assert.That((copy != null, copy != pfs.FindFile(animPack), Opened()), Is.EqualTo((true, true, new[] { copy })), "the editable pack's copy");
+            Assert.That((copy != null, copy != pfs.FindFile(animPack), Opened()), Is.EqualTo((true, true, new[] { copy })), "the active pack's copy");
             selection.FragmentList.SelectedItem = selection.FragmentList.PossibleValues.First(x => x.FullPath == CamThrot);
             superView.SlotGrid.OpenFullGridCommand.Execute(null);
             Assert.That(Opened().Select(x => Key(pfs.GetFullPath(x))), Is.EqualTo(new[] { Key(animPack), CamThrot }));

@@ -69,7 +69,7 @@ namespace Test.E2EVerification
             var editor = Open(runner);
             var open = editor.CurrentFile;
             var broken = PackFile.CreateFromBytes("broken.animpack", [1, 2, 3]);
-            runner.PackFileService.AddFilesToPack(runner.PackFileService.GetEditablePack()!, [new NewPackFileEntry("animations", broken)]);
+            runner.PackFileService.AddFilesToPack(runner.PackFileService.GetActiveContainer()!, [new NewPackFileEntry("animations", broken)]);
 
             Assert.That(() => editor.LoadFile(broken), Throws.Exception);
 

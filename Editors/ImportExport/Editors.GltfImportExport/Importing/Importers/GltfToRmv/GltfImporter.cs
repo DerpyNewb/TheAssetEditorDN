@@ -1,5 +1,4 @@
-﻿using Shared.Core.Services;
-using System.IO;
+﻿using System.IO;
 using Editors.GltfImportExport.Importing.Importers.GltfToRmv.Helper;
 using GameWorld.Core.Services;
 using Shared.Core.Games;
@@ -8,6 +7,7 @@ using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.FileSources;
 using Shared.Core.PackFiles.Utility;
+using Shared.Core.Services;
 using Shared.GameFormats.Animation;
 using Shared.GameFormats.RigidModel;
 using SharpGLTF.Schema2;
@@ -231,13 +231,13 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
         // a round trip back to CA's path keeps CA's materials.
         private IEnumerable<NewPackFileEntry> CreateWsModelEntries(GltfImporterSettings settings, RmvFile rmv2File)
         {
-            if (!RmvWsModelWriter.Supports(settings.SelectedGame))
+            if (!RmvWsModelWriter.Supports(settings.ActiveGame))
                 return [];
             var modelPath = Path.Combine(PathNormalization.NormalizeDirectoryPath(settings.DestinationPackPath), GetImportedPackFileName(settings));
             if (_packFileService.FindFile(Path.ChangeExtension(modelPath, ".wsmodel")) != null)
                 return [];
 
-            return RmvWsModelWriter.Create(rmv2File, modelPath, settings.SelectedGame)
+            return RmvWsModelWriter.Create(rmv2File, modelPath, settings.ActiveGame)
                 .Select(x => new NewPackFileEntry(Path.GetDirectoryName(x.PackPath) ?? "", PackFile.CreateFromBytes(Path.GetFileName(x.PackPath), x.Bytes)))
                 .ToList();
         }
@@ -261,7 +261,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
                 return new HumanoidScaleImportSummary(false, null, null, 1, "Not applied: static models and assets with a game skeleton marker keep their size.");
 
             // The reference is only read for a humanoid, so a non-humanoid keeps its size in any game
-            return HumanoidScaleCalculator.Calculate(skeletonData.SkeletonAnimFile, () => settings.SelectedGame == Game.Warhammer3
+            return HumanoidScaleCalculator.Calculate(skeletonData.SkeletonAnimFile, () => settings.ActiveGame == Game.Warhammer3
                 ? GetCaHumanoidSkeleton()
                 : throw new InvalidDataException("Automatic humanoid scaling only supports Warhammer 3. Select Warhammer 3, or turn off automatic humanoid scaling."));
         }
