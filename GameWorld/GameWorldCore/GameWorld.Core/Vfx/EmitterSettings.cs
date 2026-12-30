@@ -168,6 +168,7 @@ namespace GameWorld.Core.Vfx
         public bool Distortion { get; set; }
         public bool Light { get; set; }
         public VfxVectorField? Field { get; set; }
+        internal bool TiledField { get; private set; } = true;
         public VfxCurve? FieldSize { get; set; }
         public VfxCurve? FieldStrength { get; set; }
         public VfxCurve? FieldTightness { get; set; }
@@ -310,6 +311,7 @@ namespace GameWorld.Core.Vfx
             if (P("VectorFieldStrId")?.Value is { Length: > 0 } field)
             {
                 s.Field = resolved.VectorField;
+                s.TiledField = !string.Equals(P("TiledVectorField")?.Value, "false", StringComparison.OrdinalIgnoreCase);
                 if (s.Field == null)
                     s.Skipped.Add($"vector field {field} is not in the loaded packs or is not a half-float volume, so it is not simulated");
                 s.FieldSize = ParseCurve(s, P("VectorFieldSize"));
