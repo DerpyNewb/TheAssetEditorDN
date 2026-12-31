@@ -90,7 +90,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
                 var localSpaceMatrix = world * Matrix.Invert(parentTransform);
                 localSpaceMatrix.Decompose(out _, out var quaternionValue, out var translationValue);
 
-                target.Translation[newBoneIndex] = Vector3.Zero;
+                target.Translation[newBoneIndex] = translationValue;
                 target.Rotation[newBoneIndex] = quaternionValue;
             }
 

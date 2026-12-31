@@ -160,7 +160,17 @@ namespace Test.SkeletonEditor
 
             Assert.That(Count(editor.Bones), Is.EqualTo(boneCount + copiedCount));
             var target = SkeletonToolHelpers.GetSkeletonNodeFromName("upperleg_right", editor.Bones);
-            Assert.That(SkeletonToolHelpers.CountWithDescendants(SkeletonToolHelpers.GetSkeletonNodeFromName("upperleg_left", target.Children)), Is.EqualTo(copiedCount));
+            var pasted = SkeletonToolHelpers.GetSkeletonNodeFromName("upperleg_left", target.Children);
+            Assert.That(SkeletonToolHelpers.CountWithDescendants(pasted), Is.EqualTo(copiedCount));
+
+            // The two legs are 0.2 m apart: the pasted one stays where the copied one is, in place of landing on its new parent
+            var skeleton = editor.SceneObjects.First().Data.Skeleton;
+            foreach (var (from, to) in new[] { (copied, pasted), (copied.Children[0], pasted.Children[0]) })
+            {
+                var (was, now) = (skeleton.GetWorldTransform(from.BoneIndex), skeleton.GetWorldTransform(to.BoneIndex));
+                Assert.That(Microsoft.Xna.Framework.Vector3.Distance(was.Translation, now.Translation), Is.LessThan(1e-4), from.BoneName);
+                Assert.That(Microsoft.Xna.Framework.Vector3.Distance(was.Up, now.Up), Is.LessThan(1e-4), from.BoneName);
+            }
 
             editor.Undo();
             Assert.That(Count(editor.Bones), Is.EqualTo(boneCount));
