@@ -55,6 +55,49 @@ namespace GameWorld.Core.Test.Animation.Posing
         }
 
         [Test]
+        public void Fade_InALoop_CarriesOnRoundTheEnd_AndTheLastFrameStaysTheFirst()
+        {
+            var skeleton = Arm();
+            float[] Moved(int[] written, bool loops)
+            {
+                var clip = new AnimationClip();
+                for (var i = 0; i < 12; i++)
+                    clip.DynamicFrames.Add(BindFrame(skeleton));
+                var touched = PoseEdit.FramesWithin(3, written, 12, loops);
+                var before = touched.ToDictionary(x => x, x => clip.DynamicFrames[x].Clone());
+                foreach (var frame in written)
+                    clip.DynamicFrames[frame].Position[Hand] += Vector3.UnitY;
+                PoseEdit.Fade(clip, before, new Dictionary<int, SortedSet<int>> { [Hand] = [.. written] }, 3, loops);
+                return clip.DynamicFrames.Select(x => x.Position[Hand].Y).ToArray();
+            }
+            const float a = 0.84375f, b = 0.5f, c = 0.15625f;
+
+            Assert.That(Moved([1], loops: false), Is.EqualTo(new[] { a, 1, a, b, c, 0, 0, 0, 0, 0, 0, 0 }).Within(1e-5));
+            Assert.That(Moved([1], loops: true), Is.EqualTo(new[] { a, 1, a, b, c, 0, 0, 0, 0, c, b, a }).Within(1e-5));
+            Assert.That(Moved([0], loops: true), Is.EqualTo(new[] { 1, a, b, c, 0, 0, 0, 0, c, b, a, 1 }).Within(1e-5));
+            Assert.That(Moved([11], loops: true), Is.EqualTo(new[] { 1, a, b, c, 0, 0, 0, 0, c, b, a, 1 }).Within(1e-5));
+            Assert.That(Moved([1, 10], loops: true)[0], Is.EqualTo(1).Within(1e-5), "halfway from one change to the same one");
+        }
+
+        [Test]
+        public void AClipLoops_WhenItEndsOnThePoseItStartsWith_WhereverItWalkedTo()
+        {
+            var skeleton = Arm();
+            var clip = new AnimationClip();
+            for (var i = 0; i < 5; i++)
+                clip.DynamicFrames.Add(BindFrame(skeleton));
+            clip.DynamicFrames[2].Rotation[Upper] = Turn(1, 0, 0);
+            clip.DynamicFrames[4].Position[Root] = new Vector3(0, 0, 3);
+            Assert.That(PoseEdit.Loops(clip), Is.True);
+
+            clip.DynamicFrames[4].Rotation[Upper] = Turn(0.05f, 0, 0);
+            Assert.That(PoseEdit.Loops(clip), Is.False);
+            clip.DynamicFrames[4] = BindFrame(skeleton);
+            clip.DynamicFrames[4].Position[Pelvis] += new Vector3(0, 0.01f, 0);
+            Assert.That(PoseEdit.Loops(clip), Is.False);
+        }
+
+        [Test]
         public void Reach_PutsTheBoneOnTheTarget_AndKeepsTheWayItFaced()
         {
             var skeleton = Arm();

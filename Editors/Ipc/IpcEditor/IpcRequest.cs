@@ -37,10 +37,11 @@
         public int[]? Rows { get; set; }
         public int[]? Frames { get; set; }
         // set and pose: Space is "local", the parent bone's (default), or "model". Fade is how many frames either side of the
-        // written ones the change eases out over.
+        // written ones the change eases out over, and with Loop it carries on round the end of a clip that loops.
         public List<IpcPose>? Poses { get; set; }
         public string? Space { get; set; }
         public int? Fade { get; set; }
+        public bool? Loop { get; set; }
         // reach: Bone goes to Target, a point in model space, or stays on the bone Onto, at Grip in that bone's space or as it is
         // on GripFrame. End is the last joint that turns.
         public string? Bone { get; set; }

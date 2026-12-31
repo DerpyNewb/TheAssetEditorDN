@@ -48,7 +48,7 @@ namespace Editors.Ipc
             var written = keys.GroupBy(x => x.Bone).ToDictionary(x => x.Key, x => new SortedSet<int>(x.Select(key => key.Frame)));
             // Parents first: a place in model space depends on them
             var ordered = keys.OrderBy(x => Depth(skeleton, x.Bone)).ToList();
-            return Data(EditFrames(editor, written, request.Fade, "Set poses", clip =>
+            return Data(EditFrames(editor, written, request, "Set poses", clip =>
             {
                 foreach (var (frame, bone, key) in ordered)
                     PoseEdit.Write(clip.DynamicFrames[frame], skeleton, bone, key.Position, key.Rotation, modelSpace);
@@ -65,20 +65,23 @@ namespace Editors.Ipc
             if (chain.Count == 0 || chain.Contains(end) == false && request.End != null)
                 throw new ArgumentException($"{(request.End == null ? "Nothing" : request.End + " is no joint")} above {request.Bone} that can turn");
 
-            var goals = Goals(editor, request, bone, chain, frames);
-            var limits = editor.ActiveJointLimits;
-            var (farthest, farthestFrame) = (-1f, 0);
-            var written = chain.Append(bone).ToDictionary(x => x, _ => new SortedSet<int>(frames));
-            var edit = EditFrames(editor, written, request.Fade, "Reach", x =>
-            {
-                for (var i = 0; i < frames.Count; i++)
-                {
-                    var miss = PoseEdit.Reach(x.DynamicFrames[frames[i]], skeleton, new Pin(bone, end, goals[i].Position), goals[i].Rotation, limits);
-                    if (miss > farthest)
-                        (farthest, farthestFrame) = (miss, frames[i]);
-                }
-            });
-            return Data(new ReachResult(edit.Written, edit.Faded, farthest, farthestFrame, chain.Select(x => skeleton.BoneNames[x]).ToList(), editor.JointLimitStatus.Value));
+            var goals = Goals(editor, request, bone, chain, frames).Zip(frames, (goal, frame) => new ReachGoal(frame, goal.Position, goal.Rotation)).ToList();
+            var turned = Wrist.Of(skeleton, bone) is { Roll: not -1 } wrist ? chain.Append(wrist.Roll).ToList() : chain;
+            var written = turned.Append(bone).ToDictionary(x => x, _ => new SortedSet<int>(frames));
+            Reached reached = null!;
+            var edit = EditFrames(editor, written, request, "Reach",
+                x => reached = PoseEdit.ReachAcross(x, skeleton, bone, end, goals, editor.ActiveJointLimits, easeWrist: editor.UseJointLimits.Value));
+            return Data(new ReachResult(edit.Written, edit.Faded, reached.MissedBy, reached.MissedMostOnFrame, turned.Select(x => skeleton.BoneNames[x]).ToList(),
+                reached.Wrist, editor.JointLimitStatus.Value));
+        }
+
+        static IpcResponse CheckClip(AnimationKeyframeEditorViewModel editor, IpcRequest request)
+        {
+            var most = request.Limit ?? 50;
+            if (most < 1)
+                throw new ArgumentException("limit is 1 or more findings");
+            var report = ClipCheck.Run(editor.Skeleton, editor.Rider.AnimationClip!, editor.LoadedClip, editor.Rider.ModelNode);
+            return Data(new CheckResult(report.Findings.Count, report.Findings.Take(most).ToList(), report.Checked, report.Skipped));
         }
 
         // Where the bone goes on each frame, in model space. No rotation keeps the one it has there.
@@ -130,21 +133,23 @@ namespace Editors.Ipc
                     held.Rotation is { } r ? Quaternion.Concatenate(r, PoseEdit.Read(frame, skeleton, onto, modelSpace: true).Rotation) : null);
         }
 
-        static EditResult EditFrames(AnimationKeyframeEditorViewModel editor, Dictionary<int, SortedSet<int>> written, int? fadeFrames, string hint, Action<AnimationClip> edit)
+        static EditResult EditFrames(AnimationKeyframeEditorViewModel editor, Dictionary<int, SortedSet<int>> written, IpcRequest request, string hint, Action<AnimationClip> edit)
         {
             var clip = editor.Rider.AnimationClip!;
-            var fade = fadeFrames ?? 0;
+            var (fade, loops) = (request.Fade ?? 0, request.Loop == true);
             if (fade < 0 || fade > clip.DynamicFrames.Count)
                 throw new ArgumentException($"fade is 0 to {clip.DynamicFrames.Count} frames");
+            if (loops && PoseEdit.Loops(clip) == false)
+                throw new ArgumentException("loop is for a clip that ends on the pose it starts with, and this one does not");
 
             var frames = written.Values.SelectMany(x => x).ToHashSet();
-            var touched = Enumerable.Range(0, clip.DynamicFrames.Count).Where(x => frames.Any(frame => Math.Abs(frame - x) <= fade)).ToList();
+            var touched = PoseEdit.FramesWithin(fade, frames, clip.DynamicFrames.Count, loops);
             var before = touched.ToDictionary(x => x, x => clip.DynamicFrames[x].Clone());
             editor.Pause();
             editor.ExecuteFrameEdit(clip, touched, x =>
             {
                 edit(x);
-                PoseEdit.Fade(x, before, written, fade);
+                PoseEdit.Fade(x, before, written, fade, loops);
             }, hint);
             return new EditResult(frames.Count, touched.Count - frames.Count);
         }
@@ -199,6 +204,10 @@ namespace Editors.Ipc
         public record EditResult(int Written, int Faded);
 
         /// <param name="MissedBy">How far from its goal the bone ended, in metres, on the worst frame.</param>
-        public record ReachResult(int Written, int Faded, float MissedBy, int MissedMostOnFrame, List<string> Turned, string JointLimits);
+        /// <param name="Wrist">Null for a bone that is no humanoid hand.</param>
+        public record ReachResult(int Written, int Faded, float MissedBy, int MissedMostOnFrame, List<string> Turned, ReachedWrist? Wrist, string JointLimits);
+
+        /// <param name="Found">How many there are; <paramref name="Findings"/> has the first of them, the new and the worst before the rest.</param>
+        public record CheckResult(int Found, List<ClipCheck.Finding> Findings, List<string> Checked, List<string> Skipped);
     }
 }

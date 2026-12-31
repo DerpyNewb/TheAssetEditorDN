@@ -135,7 +135,7 @@ An action that throws answers `ok: false` with the exception's message.
   undo, and so is `command` with `UndoCommand`, which answered `ok` before
 - `close`: closes the tab. One with unsaved changes is refused unless `discard` is `true`
 - `keyframe`: the KeyFrame editor's Keyframes strip. `name` is `open`, `state`, `bones`, `frame`, `select`, `copy`, `paste`,
-  `paste_flipped`, `undo`, `pose`, `set` or `reach`. See Posing
+  `paste_flipped`, `undo`, `pose`, `set`, `reach` or `check`. See Posing
 
 The work runs on the UI thread. A command that opens a modal dialog holds that thread until the dialog closes, so after
 5 seconds the reply is `{"ok":true,"pending":true}` and the work carries on. `open`, `load` and `render` get 30
@@ -151,6 +151,7 @@ request is answered while it is open.
 {"action":"keyframe","name":"set","fade":6,"poses":[{"frames":[40,60],"bones":{"spine_1":[0,0,0.13,0.99]}},{"frame":70,"bones":{"head":[0,0.1,0]}}]}
 {"action":"keyframe","name":"reach","bone":"hand_left","onto":"be_prop_3","frames":[40,60],"fade":6}
 {"action":"keyframe","name":"reach","bone":"foot_left","target":[0.2,0.08,0.1],"frame":12}
+{"action":"keyframe","name":"check"}
 {"action":"render","views":[{"frame":40,"yaw":30},{"frame":50,"yaw":30},{"frame":60,"yaw":30}]}
 {"action":"save","path":"animations/battle/my_unit/reload_01.anim"}
 ```
@@ -170,9 +171,33 @@ request is answered while it is open.
   faded over as well, as the weapon has moved there too. Without a rotation the bone faces
   the way it did. The editor's joint limits hold for the joints that turn, not for the bone itself. The reply's `missedBy`
   is how far off the worst frame ended, in metres, and `jointLimits` says which limits were used
+- A humanoid hand (`hand_left` or `hand_right` on a `lowerarm`, whatever stands before the name) that `reach` moves gets
+  a natural wrist. The forearm's roll bone turns as far as the hand does, as in CA's clips, so the sleeve does not wring. Where
+  the wrist would bend more than 60 degrees, or twist past 35 inward or 120 outward, the elbow swings up to 45 degrees to one
+  side for the whole range, and a hand given no rotation turns back to those angles. A hand that was further already may stay
+  so. A rotation you asked for, or a grip, is always kept. The reply's `wrist` has the `bend` and `twist` of the worst `frame`,
+  `unusual` when CA's clips hardly ever go that far, and `elbowTurned`. With the editor's joint limits off only the roll bone
+  follows. `set` turns nothing but the bones it is given
 - `fade` eases the change out over that many frames on either side, added to the motion that is there. Between two written
-  frames closer together than that, one change hands over to the other. It stops at the ends of the clip, so a looping clip
-  needs its first and last frames set alike
+  frames closer together than that, one change hands over to the other. It stops at the ends of the clip, unless `loop` is
+  `true`: then it carries on round the end, and a change to the first frame is the last one's too. `loop` is refused for a clip
+  that does not end on the pose it starts with, the root's travel aside. Half of CA's attacks end so as well and do not loop
+- `check`: looks through the whole clip and changes nothing. `findings` has at most `limit` (default 50) of the `found`, those the
+  loaded clip did not have first. Each has the `check`, the `bone`, its first and last `frames`, the `worst` value with its `frame`,
+  `limit` and `unit`, and `loaded`, the worst the loaded clip has on the same frames. CA's own clips pass these limits too,
+  attacks most of all, so compare `worst` with `loaded`. `checked` and `skipped` say what was looked at and what could not be.
+  A prop the game hides with its weapon flags or a `WEAPON_ON` tag is still shown here, and so is measured. It does not see
+  arms or weapons passing through bodies
+
+  | `check` | Found when |
+  |---|---|
+  | `wrist bend` | over 80 degrees away from the forearm |
+  | `wrist twist` | over 135 degrees outward or 55 inward about the forearm (inward is negative), read while the bend is under 60 |
+  | `sleeve twist` | the hand and the forearm's roll bone are over 90 degrees apart |
+  | `knee flip` | the thigh turns over 60 degrees about itself in 1/20 s |
+  | `foot slide` | a foot flat on the ground is over 5 cm from where it was set down |
+  | `feet off the ground` | the lower of both feet is over 5 cm up. A jump, a fall or a run has this too |
+  | `below the ground` | the lowest vertex of a bone's part of the shown meshes, weapons included, is over 5 cm under the ground |
 - Each request is one undo step, and may be up to 1 MB long. One that cannot be done says why and changes nothing. Pins set in the editor's panel do
   not hold anything here
 

@@ -3,10 +3,13 @@ using Editors.Ipc;
 using Editors.KeyframeEditor;
 using GameWorld.Core.Animation;
 using GameWorld.Core.Commands.Bone;
+using GameWorld.Core.Components;
+using GameWorld.Core.SceneNodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 using Moq;
 using Shared.Core.PackFiles;
+using Shared.Core.PackFiles.Models;
 using Shared.GameFormats.Animation;
 using Test.TestingUtility.Shared;
 using Test.TestingUtility.TestUtility;
@@ -18,6 +21,7 @@ namespace Test.Ipc
     public class KeyframeRequestsTests
     {
         const string KarlRmv = @"variantmeshes\wh_variantmodels\hu1\emp\emp_karl_franz\emp_karl_franz.rigid_model_v2";
+        const string Hammer = @"variantmeshes\wh_variantmodels\hu1\emp\emp_props\emp_karl_franz_hammer_2h_01.rigid_model_v2";
         const string Idle = @"animations\battle\humanoid01\2handed_hammer\stand\hu1_2hh_stand_idle_01.anim";
 
         AssetEditorTestRunner _runner = null!;
@@ -191,7 +195,8 @@ namespace Test.Ipc
             var reply = (EditorRequests.ReachResult)Ok(new IpcRequest { Action = "keyframe", Name = "reach", Bone = "hand_left", Onto = "hand_right", Frames = [10, 15] }).Data!;
 
             Assert.That(reply.MissedBy, Is.LessThan(1e-3));
-            Assert.That(reply.Turned, Is.EqualTo(new[] { "lowerarm_left", "upperarm_left" }));
+            Assert.That(reply.Turned, Is.EqualTo(new[] { "lowerarm_left", "upperarm_left", "lowerarm_roll_left_0" }));
+            Assert.That(reply.Wrist, Is.Not.Null);
             for (var frame = 10; frame <= 15; frame++)
             {
                 Assert.That(Vector3.Distance(Grip(frame).Translation, Grip(frame, editor.LoadedClip).Translation), Is.LessThan(1e-3), $"frame {frame}");
@@ -217,8 +222,93 @@ namespace Test.Ipc
             Assert.That(missed.MissedBy, Is.EqualTo(Vector3.Distance(World(editor, 3, "hand_left").Translation, new Vector3(0, 10, 0))).Within(1e-4).And.GreaterThan(5));
         }
 
+        [Test]
+        public void AFade_CarriesOnRoundALoop_OnlyWhenAsked_AndOnlyInAClipThatLoops()
+        {
+            var editor = OpenIdle();
+            var clip = editor.Rider.AnimationClip!;
+            var (hand, last) = (editor.Skeleton.GetBoneIndexByName("hand_left"), clip.DynamicFrames.Count - 1);
+            IpcRequest Set(bool? loop) => new() { Action = "keyframe", Name = "set", Fade = 3, Loop = loop, Poses = [new() { Frame = 1, Bones = new() { ["hand_left"] = [1, 2, 3] } }] };
+            float Moved(int frame) => Vector3.Distance(clip.DynamicFrames[frame].Position[hand], editor.LoadedClip.DynamicFrames[frame].Position[hand]);
+
+            Assert.That(Ok(Set(null)).Data, Is.EqualTo(new EditorRequests.EditResult(1, 4)));
+            Assert.That(Moved(last), Is.Zero);
+            Keyframe("undo");
+
+            Assert.That(Ok(Set(true)).Data, Is.EqualTo(new EditorRequests.EditResult(1, 7)));
+            Assert.That(Moved(last), Is.EqualTo(Moved(0)).Within(1e-3).And.GreaterThan(1));
+            Assert.That(new[] { last - 2, last - 3 }.Select(x => Moved(x) > 0), Is.EqualTo(new[] { true, false }));
+            Keyframe("undo");
+
+            Ok(new IpcRequest { Action = "keyframe", Name = "set", Poses = [new() { Frame = last, Bones = new() { ["hand_left"] = [1, 2, 3] } }] });
+            Assert.That(Send(Set(true)).Error, Does.Contain("ends on the pose it starts with"));
+            Assert.That(Moved(1), Is.Zero);
+        }
+
+        [Test]
+        public void Check_FindsWhatAnEditBroke_AndNothingNewInCaClip()
+        {
+            var editor = OpenIdle();
+            EditorRequests.CheckResult Check(int? limit = null) => (EditorRequests.CheckResult)Ok(new IpcRequest { Action = "keyframe", Name = "check", Limit = limit }).Data!;
+            var untouched = Check();
+            Assert.That(untouched.Findings.Select(x => x.Loaded), Is.EqualTo(untouched.Findings.Select(x => (float?)x.Worst)), string.Join("; ", untouched.Findings));
+            Assert.That(untouched.Checked, Has.Count.EqualTo(4), string.Join("; ", untouched.Checked.Concat(untouched.Skipped)));
+            Assert.That(editor.HasUnsavedChanges, Is.False);
+
+            // The whole man 20 cm down for three frames
+            var root = Poses("local", 10, 12, "animroot");
+            root.ForEach(x => x.Bones!["animroot"][1] -= 0.2f);
+            Ok(new IpcRequest { Action = "keyframe", Name = "set", Poses = root });
+            var sunk = Check();
+
+            Assert.That(sunk.Findings[0].Check, Is.EqualTo("below the ground"));
+            Assert.That(sunk.Findings[0].Frames, Is.EqualTo(new[] { 10, 12 }));
+            Assert.That(sunk.Findings[0].Worst, Is.EqualTo(0.2f).Within(0.02f));
+            Assert.That(sunk.Findings[0].Loaded, Is.LessThan(0.02f));
+            var one = Check(1);
+            Assert.That((one.Found, one.Findings.Count), Is.EqualTo((sunk.Found, 1)));
+        }
+
+        // The renderer's own place for every vertex is the judge, a weapon hung on a hand's prop bone included.
+        [Test]
+        public void Check_MeasuresTheGroundOnWhatIsDrawn_AWeaponIncluded()
+        {
+            var pack = _runner.PackFileService.GetActiveContainer() ?? _runner.PackFileService.GetAllPackfileContainers().Last();
+            _runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"variantmeshes\derpy", PackFile.CreateFromASCII("karl.variantmeshdefinition", $"<VARIANT_MESH model=\"{KarlRmv}\"><SLOT name=\"weapon_1\" attach_point=\"be_prop_0\"><VARIANT_MESH model=\"{Hammer}\" /></SLOT></VARIANT_MESH>"))]);
+            Keyframe("open", x => (x.Path, x.Animation) = (@"variantmeshes\derpy\karl.variantmeshdefinition", Idle));
+            var editor = _runner.GetRequiredServiceInCurrentEditorScope<AnimationKeyframeEditorViewModel>();
+            var poses = Poses("local", 10, 10, "animroot", "be_prop_0");
+            // Down by 40 cm and leaning, so that what lies under the ground is not all of one bone
+            (poses[0].Bones!["animroot"][1], poses[0].Bones!["animroot"][5], poses[0].Bones!["animroot"][6]) = (-0.4f, 0.1f, 0.995f);
+            poses[0].Bones!["be_prop_0"][1] -= 0.5f;
+            Ok(new IpcRequest { Action = "keyframe", Name = "set", Poses = poses });
+
+            var found = ((EditorRequests.CheckResult)Ok(new IpcRequest { Action = "keyframe", Name = "check", Limit = 500 }).Data!).Findings
+                .Where(x => x.Check == "below the ground" && x.Frame == 10).ToDictionary(x => x.Bone, x => x.Worst);
+
+            Keyframe("frame", x => x.Frame = 10);
+            editor.Rider.Player.Refresh();
+            var drawn = new List<(bool Weapon, float Depth)>();
+            void Visit(ISceneNode node)
+            {
+                if (node is Rmv2MeshNode mesh && node.IsVisible)
+                {
+                    var pose = new RenderedMeshPose(mesh);
+                    drawn.Add((mesh.AttachmentPointName == "be_prop_0", -Enumerable.Range(0, mesh.Geometry.VertexCount()).Min(x => pose.GetProjectedWorldVertex(x).Y)));
+                }
+                foreach (var child in node.Children.Where(x => x.IsVisible))
+                    Visit(child);
+            }
+            Visit(editor.Rider.ModelNode);
+
+            Assert.That(drawn.Count(x => x.Weapon), Is.GreaterThan(0), "precondition: the hammer hangs on the prop bone");
+            Assert.That(found["be_prop_0"], Is.EqualTo(drawn.Where(x => x.Weapon).Max(x => x.Depth)).Within(1e-3));
+            Assert.That(found.Where(x => x.Key != "be_prop_0").Max(x => x.Value), Is.EqualTo(drawn.Where(x => x.Weapon == false).Max(x => x.Depth)).Within(1e-3));
+        }
+
         static readonly object[] Impossible =
         [
+            new object[] { new IpcRequest { Name = "check", Limit = 0 }, "limit" },
             new object[] { new IpcRequest { Name = "set" }, "poses" },
             new object[] { new IpcRequest { Name = "set", Poses = [new() { Frame = 1, Bones = new() { ["hand_left"] = [1, 2, 3], ["no_such_bone"] = [1, 2, 3] } }] }, "no_such_bone" },
             new object[] { new IpcRequest { Name = "set", Poses = [new() { Frame = 1, Bones = new() { ["hand_left"] = [1, 2, 3] } }, new() { Frame = 9999, Bones = new() { ["hand_left"] = [1, 2, 3] } }] }, "9999" },

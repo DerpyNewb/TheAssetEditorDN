@@ -86,15 +86,19 @@ namespace GameWorld.Core.Components
             return matrix;
         }
 
-        internal static Matrix GetRenderWorldMatrix(ISceneNode node)
+        internal static Matrix GetRenderWorldMatrix(ISceneNode node) =>
+            (node is Rmv2MeshNode mesh ? mesh.GetRenderLocalMatrix() : node.ModelMatrix) * GetParentWorldMatrix(node);
+
+        /// <summary>Where the node's parents place it, up to the scene's root or <paramref name="within"/>, whose own place is left out.</summary>
+        internal static Matrix GetParentWorldMatrix(ISceneNode node, ISceneNode? within = null)
         {
             var parentWorld = Matrix.Identity;
             var ancestors = new Stack<ISceneNode>();
-            for (var parent = node.Parent; parent?.Parent != null; parent = parent.Parent)
+            for (var parent = node.Parent; parent?.Parent != null && parent != within; parent = parent.Parent)
                 ancestors.Push(parent);
             while (ancestors.TryPop(out var ancestor))
                 parentWorld *= ancestor.ModelMatrix;
-            return (node is Rmv2MeshNode mesh ? mesh.GetRenderLocalMatrix() : node.ModelMatrix) * parentWorld;
+            return parentWorld;
         }
 
         public ISelectable SelectObject(Ray ray)

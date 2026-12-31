@@ -7,6 +7,8 @@ namespace GameWorld.Core.SceneNodes
         private readonly ISkeletonProvider _animationProvider;
         private readonly int _boneIndex;
 
+        internal int BoneIndex => _boneIndex;
+
         public SkeletonBoneAnimationResolver(ISkeletonProvider gameSkeleton, int boneIndex)
         {
             _animationProvider = gameSkeleton;

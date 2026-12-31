@@ -135,14 +135,14 @@ namespace GameWorld.Core.SceneNodes
                 renderEngine.AddRenderLines(LineHelper.AddBoundingBox(Geometry.BoundingBox, Color.Red, RenderMatrix));
         }
 
-        internal bool UsesSkinning => AnimationPlayer?.IsEnabled == true && Geometry.VertexFormat != UiVertexFormat.Static &&
-            (AttachmentBoneResolver == null || AnimationMatrixOverride < 0);
+        internal bool UsesSkinning => AnimationPlayer?.IsEnabled == true && CanBeSkinned;
 
-        internal Matrix GetRenderLocalMatrix()
-        {
-            var boneMatrix = AttachmentBoneResolver?.GetWorldTransformIfAnimating() ?? Matrix.Identity;
-            return Matrix.CreateTranslation(PivotPoint) * ModelMatrix * boneMatrix * AttachmentOuterWorld;
-        }
+        internal bool CanBeSkinned => Geometry.VertexFormat != UiVertexFormat.Static && (AttachmentBoneResolver == null || AnimationMatrixOverride < 0);
+
+        internal Matrix GetRenderLocalMatrix() => GetRenderLocalMatrix(AttachmentBoneResolver?.GetWorldTransformIfAnimating() ?? Matrix.Identity);
+
+        internal Matrix GetRenderLocalMatrix(Matrix attachmentBone) =>
+            Matrix.CreateTranslation(PivotPoint) * ModelMatrix * attachmentBone * AttachmentOuterWorld;
 
         internal AnimationFrame? GetRenderedSkinningFrame() =>
             UsesSkinning && Material?.TryGetCapability<AnimationCapability>() != null

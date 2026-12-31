@@ -12,7 +12,7 @@ namespace Editors.Ipc
     // what the strip's clicks and keys call, and answers with the strip as it now is.
     public partial class EditorRequests
     {
-        static readonly string[] KeyframeOperations = ["open", "state", "bones", "frame", "select", "copy", "paste", "paste_flipped", "undo", "pose", "set", "reach"];
+        static readonly string[] KeyframeOperations = ["open", "state", "bones", "frame", "select", "copy", "paste", "paste_flipped", "undo", "pose", "set", "reach", "check"];
 
         IpcResponse KeyframeOpen(IpcRequest request)
         {
@@ -91,7 +91,7 @@ namespace Editors.Ipc
                 case "undo":
                     editor.UndoPose();
                     break;
-                case "pose" or "set" or "reach" when editor.Rider.AnimationClip == null:
+                case "pose" or "set" or "reach" or "check" when editor.Rider.AnimationClip == null:
                     return IpcResponse.Failure("No clip is loaded; keyframe open loads one onto a mesh");
                 case "pose":
                     return ReadPose(editor, request);
@@ -99,6 +99,8 @@ namespace Editors.Ipc
                     return SetPoses(editor, request);
                 case "reach":
                     return ReachFor(editor, request);
+                case "check":
+                    return CheckClip(editor, request);
                 default:
                     return IpcResponse.Failure($"keyframe \"name\" is one of {string.Join(", ", KeyframeOperations)}");
             }
