@@ -258,7 +258,14 @@ namespace GameWorld.Core.Vfx
             s.SpawnAngle = Xy("SpawnAngle");
             s.SpawnArc = P("SpawnArc") == null ? VfxConventions.WholeTurn : Xy("SpawnArc");
             s.Spread = Range("SpawnSpread", (90, 90));
-            s.SpreadArc = Range("SpreadArc", (-180, 180));
+            if (P("SpreadArc") is { } arc)
+            {
+                var (min, max) = (arc.Number("min", float.NaN), arc.Number("max", float.NaN));
+                if (float.IsFinite(max - min))
+                    s.SpreadArc = (min, max);
+                else
+                    s.Skipped.Add("invalid SpreadArc");
+            }
             s.SpreadMethod = P("SpreadMethod")?.IsTrue ?? true;
             s.SkipPositionUpdate = Flag("SkipParticlePositionUpdate");
             s.SpawnSpacing = Math.Max(0, Number("SpawnSpacing", 0));

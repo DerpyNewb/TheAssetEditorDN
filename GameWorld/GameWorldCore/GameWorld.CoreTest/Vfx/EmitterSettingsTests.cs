@@ -435,6 +435,62 @@ namespace GameWorld.Core.Test.Vfx
             Assert.That(set.Skipped, Has.None.Contains("SpreadArc"));
         }
 
+        static Vector3[] Spray(string properties)
+        {
+            var s = Read(Emitter("smoke", properties), SmokeChain).Single();
+            s.Rate = VfxCurve.Constant(120);
+            s.InitialSpeed = VfxCurve.Constant(1);
+            var simulator = new ParticleSimulator([s], 1, _ => Matrix.Identity);
+            simulator.AdvanceTo(0.5f);
+            var particles = simulator.Emitters.Single().Particles;
+            Assert.That(particles.Count, Is.GreaterThan(40));
+            return particles.Select(p => p.Velocity).ToArray();
+        }
+
+        [TestCase(0, 1, 0)]
+        [TestCase(-90, 0, 1)]
+        [TestCase(90, 0, -1)]
+        public void SpreadArc_FixedAzimuth_IsIndependentOfSpawnAngle(int degrees, int x, int z)
+        {
+            var velocities = Spray($"""
+                <property name="SpawnAngle" quality="0" x="45" y="45"/>
+                <ranged_property name="SpawnSpread" quality="0" min="0" max="0"/>
+                <ranged_property name="SpreadArc" quality="0" min="{degrees}" max="{degrees}"/>
+                """);
+            Assert.That(velocities.All(v => Vector3.Distance(v, new Vector3(x, 0, z)) < 1e-5f), Is.True);
+        }
+
+        // Jade dragon breath, smoke_local. The two angles vary independently around +Z.
+        [Test]
+        public void SpreadArc_AndSpawnSpread_LimitAzimuthAndElevationPerParticle()
+        {
+            const string properties = """
+                <ranged_property name="SpreadArc" quality="0" min="-100" max="-80"/>
+                <ranged_property name="SpawnSpread" quality="0" min="-10" max="10"/>
+                """;
+            var velocities = Spray(properties);
+            var azimuth = velocities.Select(v => MathHelper.ToDegrees(MathF.Atan2(-v.Z, v.X))).ToArray();
+            var elevation = velocities.Select(v => MathHelper.ToDegrees(MathF.Asin(v.Y))).ToArray();
+            Assert.Multiple(() =>
+            {
+                Assert.That(azimuth.Min(), Is.InRange(-100.001f, -95f));
+                Assert.That(azimuth.Max(), Is.InRange(-85f, -79.999f));
+                Assert.That(elevation.Min(), Is.InRange(-10.001f, -5f));
+                Assert.That(elevation.Max(), Is.InRange(5f, 10.001f));
+                Assert.That(Read(Emitter("smoke", properties), SmokeChain).Single().Skipped, Does.Not.Contain("SpreadArc is not read"));
+            });
+        }
+
+        [TestCase("NaN", "90")]
+        [TestCase("0", "invalid")]
+        public void SpreadArc_InvalidRange_PreservesTheFallback(string min, string max)
+        {
+            const string spread = """<ranged_property name="SpawnSpread" quality="0" min="0" max="0"/>""";
+            var properties = spread + $"""<ranged_property name="SpreadArc" quality="0" min="{min}" max="{max}"/>""";
+            Assert.That(Spray(properties), Is.EqualTo(Spray(spread)));
+            Assert.That(Read(Emitter("smoke", properties), SmokeChain).Single().Skipped, Does.Contain("invalid SpreadArc"));
+        }
+
         // SmokeChain with its ps_texture modifier swapped for another.
         static string SmokeWithout(string replacement)
         {
