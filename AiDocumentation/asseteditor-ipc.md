@@ -7,7 +7,7 @@ This document describes the current IPC endpoint implemented by `AssetEditor`.
 - Pipe name: `TheAssetEditor.Ipc`
 - Protocol: JSON line per request (`UTF-8`, newline-terminated)
 - Supported actions: `open`, `find`, `load`, `ping`, and the editor actions `editors`, `scene`, `select`, `visible`,
-  `transform`, `command`, `camera` (see Editor actions)
+  `transform`, `command`, `camera`, `render`, `save`, `savepack`, `close`, `keyframe` and `vm` (see Editor actions)
 
 ## Pipe Path (Windows)
 - `\\.\pipe\TheAssetEditor.Ipc`
@@ -18,6 +18,14 @@ This document describes the current IPC endpoint implemented by `AssetEditor`.
 - A per-session named mutex (`Local\TheAssetEditor.Ipc.Owner`) ensures only one instance hosts the pipe at a time
 - Other instances wait without repeatedly trying to create the pipe
 - When the owner exits, one waiting instance takes ownership and starts serving IPC requests
+
+### Hidden instances
+- `AssetEditor.exe --background` starts a hidden instance for a tool. It serves `TheAssetEditor.Ipc.Background`, so the
+  user's own instance keeps its pipe
+- `--background --instance=2` serves `TheAssetEditor.Ipc.Background.2`, so several hidden instances can run side by side,
+  each with a pipe and an ownership mutex of its own
+- Nobody can answer a dialog in a hidden instance. An `open` that would ask which editor to use is refused with the
+  editors' names instead, and a file that is not found shows no message box
 
 ## Request Format
 Send one JSON object followed by a newline.
@@ -48,7 +56,8 @@ Send one JSON object followed by a newline.
 - `openInExistingKitbashTab` (optional, default `false`): if `true`, and a Kitbash tab exists, import supported files into that tab instead of opening a new tab
 - `openWith` (optional, `open` only): the editor to open the file in, by its `EditorEnums` name with or without the
   `_Editor` suffix, case ignored: `"SuperView"`, `"VariantMesh"`, `"XML_VariantMesh_Editor"`, `"Kitbash"`. An editor that
-  cannot open the file is refused with the list of those that can, and an unknown name with every name. With
+  cannot open the file is refused with the list of those that can, and an unknown name with every name. A hidden instance
+  also refuses a file that several editors can open when `openWith` is left out. With
   `openWith`, `openInExistingKitbashTab` applies only when it names Kitbash
 
 ## Open Behavior by File Type
@@ -70,7 +79,8 @@ With no `openWith`:
 ## Editor actions
 These reach into an open editor tab. `editor` (optional) is a tab index from `editors`; without it, the current tab. All
 but `editors` and `command` work in Kitbash and in every editor built on `EditorHostBase` (SuperView, Unit Simulator,
-Skeleton and the other 3D editors); any other tab answers `"... has no 3D scene"`. Every change goes through the
+Skeleton and the other 3D editors); any other tab answers `"... has no 3D scene"`. `camera` and `render` also work in the
+other tabs with a 3D view, such as the VFX editor, and `save`, `close` and `vm` in any tab. Every change goes through the
 editor's own commands, so its Undo takes it back. Replies carry their result in `data`.
 
 ```json
@@ -81,6 +91,7 @@ editor's own commands, so its Undo takes it back. Replies carry their result in 
 {"action":"transform","translate":[0,0.1,0],"rotate":[0,90,0],"scale":[2,2,2],"pivot":"origin"}
 {"action":"command","name":"UndoCommand"}
 {"action":"camera","yaw":45,"pitch":20,"zoom":6,"lookAt":[0,1,0]}
+{"action":"render","size":1000,"views":[{"yaw":0,"pitch":-10},{"yaw":180,"pitch":-10}]}
 ```
 - `editors`: `[{index, title, type, current}]`
 - `scene`: every node, depth first: `[{id, path, depth, type, visible, editable, selected, vertices, faces}]`; a node
@@ -96,11 +107,23 @@ editor's own commands, so its Undo takes it back. Replies carry their result in 
 - `command`: runs a Kitbash toolbar or menu command by its class name (case ignored) as its button runs it: `SaveCommand`,
   `UndoCommand`, `RedoCommand`, `DeleteObjectCommand`, `DuplicateObjectCommand`, `FocusCameraCommand` and the rest. No
   `name` lists them. Kitbash only
-- `camera`: sets whichever of `yaw`, `pitch` (degrees), `zoom` and `lookAt` are given, and returns all four
+- `camera`: sets whichever of `yaw`, `pitch` (degrees), `zoom` and `lookAt` are given, and returns all four. Yaw 0 is the
+  front and 180 the back; a pitch above 0 looks up from below, and one under 0 down from above
+- `render`: draws the tab's 3D view once per entry of `views` (each with the fields `camera` takes, those left out as the
+  camera has them; no `views` is one picture as it is) and answers `[{file, yaw, pitch, zoom, lookAt}]`, each `file` a PNG
+  with a transparent background that the caller deletes. Each picture is a frame drawn after the camera was set, and the
+  camera is put back at the end. `size` is the longest side in pixels, 64 to 4096 (the view's own size without it), and
+  `guides: true` draws the grid, axis widget, labels and selection too. The tab is made the current one
+- `save`: the tab's own Save, as Ctrl+S runs it, into the active pack in memory
+- `savepack`: File > Save Pack, the active pack to its file on disk
+- `close`: closes the tab. One with unsaved changes is refused unless `discard` is `true`
+- `keyframe`: the KeyFrame editor's Keyframes strip. `name` is `open`, `state`, `bones`, `frame`, `select`, `copy`, `paste`,
+  `paste_flipped`, `undo` or `pose`
 
 The work runs on the UI thread. A command that opens a modal dialog holds that thread until the dialog closes, so after
-5 seconds the reply is `{"ok":true,"pending":true}` and the work carries on. The dialog's own message loop keeps serving
-the pipe, so the next request is answered while it is open.
+5 seconds the reply is `{"ok":true,"pending":true}` and the work carries on. `open`, `load` and `render` get 30
+seconds. If pending work then fails, the log says so. The dialog's own message loop keeps serving the pipe, so the next
+request is answered while it is open.
 
 ### `vm`: any editor's view model
 Reads and drives any open tab through its view model, the way the tab's own controls do, so it reaches the editors with

@@ -4,7 +4,9 @@ using Editors.Ipc;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
+using GameWorld.Core.Components.Rendering;
 using Shared.Core.Editors;
+using Shared.Ui.Common;
 using Test.TestingUtility.Shared;
 
 namespace Test.Ipc
@@ -14,6 +16,7 @@ namespace Test.Ipc
     public class OpenWithTests
     {
         const string WsModel = @"variantmeshes\derpy\derpy_test.wsmodel";
+        const string Vfx = @"vfx\derpy_fx.xml";
 
         AssetEditorTestRunner _runner = null!;
 
@@ -28,7 +31,8 @@ namespace Test.Ipc
             _runner.CreateCaContainer();
             var pack = _runner.CreateOutputPack();
             _runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"variantmeshes\derpy",
-                PackFile.CreateFromBytes("derpy_test.wsmodel", Encoding.UTF8.GetBytes("<model version=\"1\"></model>")))]);
+                PackFile.CreateFromBytes("derpy_test.wsmodel", Encoding.UTF8.GetBytes("<model version=\"1\"></model>"))),
+                new NewPackFileEntry("vfx", PackFile.CreateFromBytes("derpy_fx.xml", Encoding.UTF8.GetBytes("<effect></effect>")))]);
             _handler = _runner.ServiceProvider.GetRequiredService<IIpcRequestHandler>();
         }
 
@@ -64,6 +68,30 @@ namespace Test.Ipc
         {
             var editors = _runner.ServiceProvider.GetRequiredService<IEditorDatabase>().GetEditorInfos().Select(x => x.Id);
             Assert.That(IpcRequestHandler.ParseEditor(name, editors)?.Value, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void AFileSeveralEditorsCanOpen_IsRefusedByAHiddenCopy_AndNamesThem()
+        {
+            using var hidden = BackgroundMode.Start();
+
+            var reply = Send(new IpcRequest { Action = "open", Path = Vfx, BringToFront = false });
+
+            Assert.That(reply.Ok, Is.False);
+            Assert.That(reply.Error, Does.Contain("openWith").And.Contain("Vfx_Editor").And.Contain("XML_Editor"));
+            Assert.That(Editors(), Is.Empty);
+        }
+
+        [Test]
+        public void Camera_WorksInTheVfxEditor()
+        {
+            Assert.That(Send(new IpcRequest { Action = "open", Path = Vfx, OpenWith = "Vfx", BringToFront = false }).Ok, Is.True);
+
+            var reply = Send(new IpcRequest { Action = "camera", Yaw = 180, Zoom = 7 });
+
+            Assert.That(reply.Ok, Is.True, reply.Error);
+            var camera = _runner.GetRequiredServiceInCurrentEditorScope<ArcBallCamera>();
+            Assert.That((camera.Yaw, camera.Zoom), Is.EqualTo((MathF.PI, 7f)));
         }
 
         [Test]

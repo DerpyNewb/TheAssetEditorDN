@@ -11,8 +11,12 @@ namespace Shared.Ui.Common
     public static class BackgroundMode
     {
         public const string Argument = "--background";
+        public const string InstanceArgument = "--instance=";
 
         public static bool Enabled { get; private set; }
+
+        /// <summary>What --instance= named this copy, so that several hidden ones each serve a pipe of their own.</summary>
+        public static string? Instance { get; private set; }
 
         delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
 
@@ -21,13 +25,15 @@ namespace Shared.Ui.Common
         static readonly HookProc Sent = OnSent;
 
         /// <summary>Hides the windows the calling thread makes until disposed.</summary>
-        public static IDisposable Start()
+        public static IDisposable Start(params string[] arguments)
         {
             var thread = GetCurrentThreadId();
             var hooks = new[] { SetWindowsHookEx(WH_CBT, Cbt, IntPtr.Zero, thread), SetWindowsHookEx(WH_CALLWNDPROCRET, Sent, IntPtr.Zero, thread) };
             if (hooks.Contains(IntPtr.Zero))
                 throw new InvalidOperationException($"SetWindowsHookEx failed: {Marshal.GetLastWin32Error()}");
             Enabled = true;
+            var instance = arguments.FirstOrDefault(x => x.StartsWith(InstanceArgument, StringComparison.Ordinal))?[InstanceArgument.Length..];
+            Instance = string.IsNullOrWhiteSpace(instance) ? null : instance;
             return new Unhook(hooks);
         }
 
@@ -37,7 +43,7 @@ namespace Shared.Ui.Common
             {
                 foreach (var hook in hooks)
                     UnhookWindowsHookEx(hook);
-                Enabled = false;
+                (Enabled, Instance) = (false, null);
             }
         }
 

@@ -41,5 +41,17 @@
         // Value the text to set or the one argument to pass, "@path" for an object; Depth how many levels a tree opens.
         public string? Value { get; set; }
         public int? Depth { get; set; }
+
+        public List<IpcView>? Views { get; set; }
+        public int? Size { get; set; }
+        public bool? Guides { get; set; }
+    }
+
+    public class IpcView
+    {
+        public float? Yaw { get; set; }
+        public float? Pitch { get; set; }
+        public float? Zoom { get; set; }
+        public float[]? LookAt { get; set; }
     }
 }

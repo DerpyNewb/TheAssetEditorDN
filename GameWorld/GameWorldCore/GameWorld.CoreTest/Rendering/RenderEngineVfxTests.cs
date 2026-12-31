@@ -119,6 +119,24 @@ namespace GameWorld.Core.Test.Rendering
             }
         }
 
+        [Test]
+        public void A_frame_that_cannot_be_saved_still_answers_and_so_does_one_that_is_replaced()
+        {
+            var file = Path.GetTempFileName();
+            try
+            {
+                var replaced = _engine.SaveNextFrame(new SaveRenderImageSettings("frame", false, false, 1, file));
+                var unsaved = _engine.SaveNextFrame(new SaveRenderImageSettings("frame", false, false, 1, file));
+                Frame(_ => { });
+                Assert.That((replaced.IsCompletedSuccessfully, unsaved.IsCompletedSuccessfully), Is.EqualTo((true, true)));
+                Assert.That((replaced.Result, unsaved.Result), Is.EqualTo(((string?)null, (string?)null)));
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
         sealed class Witness(List<CommonShaderParameters> seen) : IRenderItem
         {
             public void Draw(GraphicsDevice device, CommonShaderParameters parameters, RenderingTechnique technique) => seen.Add(parameters);

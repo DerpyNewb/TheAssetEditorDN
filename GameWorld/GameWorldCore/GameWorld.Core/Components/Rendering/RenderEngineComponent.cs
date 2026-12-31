@@ -14,7 +14,7 @@ using Shared.Core.Settings;
 namespace GameWorld.Core.Components.Rendering
 {
     /// <summary>DrawGuides false saves the picture alone: no lines, grid, labels, axis widget, overlay text, wireframe or selected faces.</summary>
-    public record SaveRenderImageSettings(string Name, bool OpenFolder, bool DrawGuides, float ImageUpScaleFactor, string OutputFolder);
+    public record SaveRenderImageSettings(string Name, bool OpenFolder, bool DrawGuides, float ImageUpScaleFactor, string OutputFolder, int? LongestSide = null);
 
     public class RenderEngineComponent : BaseComponent, IRenderQueue, ISpriteResources, IDisposable
     {
@@ -36,6 +36,7 @@ namespace GameWorld.Core.Components.Rendering
         bool _bigSceneDepthBiasMode = false;
         bool _drawGlow = true;
         SaveRenderImageSettings? _saveRenderImageSettings;
+        TaskCompletionSource<string?>? _frameSaved;
 
         private BloomFilter _bloomFilter;
         Texture2D _whiteTexture;
@@ -82,10 +83,15 @@ namespace GameWorld.Core.Components.Rendering
             _eventHub.Register<SelectionChangedEvent>(this, OnSelectionChanged);
         }
 
-        public void SaveNextFrame(SaveRenderImageSettings settings)
+        /// <summary>The saved picture's path once the frame is drawn, or null when it was not saved: the log says why, or another
+        /// request took its place.</summary>
+        public Task<string?> SaveNextFrame(SaveRenderImageSettings settings)
         {
+            _frameSaved?.TrySetResult(null);
+            _frameSaved = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             _saveRenderImageSettings = settings;
             _logger.Here().Information($"Saving next frame - {settings.Name}");
+            return _frameSaved.Task;
         }
 
         void OnSelectionChanged(SelectionChangedEvent changedEvent)
@@ -189,7 +195,8 @@ namespace GameWorld.Core.Components.Rendering
             var screenWidth = device.Viewport.Width;
             var screenHeight = device.Viewport.Height;
             var drawGuides = _saveRenderImageSettings == null ? true: _saveRenderImageSettings.DrawGuides;
-            var imageUpScale = _saveRenderImageSettings == null ? 1 : _saveRenderImageSettings.ImageUpScaleFactor;
+            var imageUpScale = _saveRenderImageSettings == null ? 1
+                : _saveRenderImageSettings.LongestSide is { } longest ? longest / (float)Math.Max(screenWidth, screenHeight) : _saveRenderImageSettings.ImageUpScaleFactor;
 
             if (screenWidth <= 10 || screenHeight <= 10)
             {
@@ -280,16 +287,20 @@ namespace GameWorld.Core.Components.Rendering
         {
             if (_saveRenderImageSettings != null && _screenRenderTarget != null)
             {
+                string? saved = null;
                 try
                 {
                     var folder = _saveRenderImageSettings.OutputFolder;
                     DirectoryHelper.EnsureCreated(folder);
-                    using Stream stream = File.Create(folder + "\\" + _saveRenderImageSettings.Name + "_" + DateTime.Now.Ticks + ".png");
-
-                    _deviceResolverComponent.Device.SetRenderTarget(null);
-                    var pixels = new Color[_screenRenderTarget.Width * _screenRenderTarget.Height];
-                    _screenRenderTarget.GetData(pixels);
-                    SavePng(stream, pixels, _screenRenderTarget.Width, _screenRenderTarget.Height);
+                    var path = folder + "\\" + _saveRenderImageSettings.Name + "_" + DateTime.Now.Ticks + ".png";
+                    using (Stream stream = File.Create(path))
+                    {
+                        _deviceResolverComponent.Device.SetRenderTarget(null);
+                        var pixels = new Color[_screenRenderTarget.Width * _screenRenderTarget.Height];
+                        _screenRenderTarget.GetData(pixels);
+                        SavePng(stream, pixels, _screenRenderTarget.Width, _screenRenderTarget.Height);
+                    }
+                    saved = path;
 
                     if (_saveRenderImageSettings.OpenFolder)
                         DirectoryHelper.OpenOrFocusFolder(folder);
@@ -300,6 +311,8 @@ namespace GameWorld.Core.Components.Rendering
                 }
 
                 _saveRenderImageSettings = null;
+                _frameSaved?.TrySetResult(saved);
+                _frameSaved = null;
             }
         }
 

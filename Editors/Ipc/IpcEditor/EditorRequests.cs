@@ -11,6 +11,7 @@ using GameWorld.Core.Components.Gizmo;
 using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
+using GameWorld.Core.WpfWindow;
 using Microsoft.Xna.Framework;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
@@ -59,10 +60,8 @@ namespace Editors.Ipc
             if (action == "savepack")
                 return SavePack();
 
-            var index = request.Editor ?? (_editorManager.GetCurrentEditor() is { } selected ? editors.IndexOf(selected) : -1);
-            if (index < 0 || index >= editors.Count)
-                return IpcResponse.Failure(editors.Count == 0 ? "No editor is open" : $"No editor {index}; {editors.Count} are open, 0 to {editors.Count - 1}");
-            var editor = editors[index];
+            if (FindEditor(request, out var editor) is { } error)
+                return error;
             if (action == "save")
                 return Save(editor);
             if (action == "close")
@@ -71,8 +70,8 @@ namespace Editors.Ipc
                 return ViewModel(editor, request);
 
             // SceneManager is registered for every editor, so asking a text editor for one would build an empty scene.
-            if (editor is not (KitbasherViewModel or EditorHostBase))
-                return IpcResponse.Failure($"{editor.DisplayName} ({editor.GetType().Name}) has no 3D scene");
+            if (editor is not (KitbasherViewModel or EditorHostBase) && (action != "camera" || Has3DView(editor) == false))
+                return NoScene(editor);
 
             try
             {
@@ -98,6 +97,19 @@ namespace Editors.Ipc
                 return IpcResponse.Failure($"{action} failed: {e.Message}");
             }
         }
+
+        IpcResponse? FindEditor(IpcRequest request, out IEditor editor)
+        {
+            var editors = _editorManager.GetAllEditors();
+            var index = request.Editor ?? (_editorManager.GetCurrentEditor() is { } selected ? editors.IndexOf(selected) : -1);
+            var isOpen = index >= 0 && index < editors.Count;
+            editor = isOpen ? editors[index] : null!;
+            return isOpen ? null : IpcResponse.Failure(editors.Count == 0 ? "No editor is open" : $"No editor {index}; {editors.Count} are open, 0 to {editors.Count - 1}");
+        }
+
+        static bool Has3DView(IEditor editor) => editor.GetType().GetProperties().Any(x => x.PropertyType == typeof(IWpfGame));
+
+        static IpcResponse NoScene(IEditor editor) => IpcResponse.Failure($"{editor.DisplayName} ({editor.GetType().Name}) has no 3D scene");
 
         T Get<T>(IEditor editor) where T : notnull => _scopes.GetRequiredService<T>(editor);
 
@@ -279,17 +291,10 @@ namespace Editors.Ipc
         IpcResponse Camera(IEditor editor, IpcRequest request)
         {
             if (request.LookAt is { Length: not 3 })
-                return IpcResponse.Failure("lookAt must be [x, y, z]");
+                return IpcResponse.Failure(LookAtIsNoPoint);
 
             var camera = Get<ArcBallCamera>(editor);
-            if (request.Yaw is { } yaw)
-                camera.Yaw = MathHelper.ToRadians(yaw);
-            if (request.Pitch is { } pitch)
-                camera.Pitch = MathHelper.ToRadians(pitch);
-            if (request.Zoom is { } zoom)
-                camera.Zoom = zoom;
-            if (request.LookAt is { } l)
-                camera.LookAt = new Vector3(l[0], l[1], l[2]);
+            Turn(camera, request.Yaw, request.Pitch, request.Zoom, request.LookAt);
 
             return Data(new
             {
@@ -298,6 +303,16 @@ namespace Editors.Ipc
                 zoom = camera.Zoom,
                 lookAt = new[] { camera.LookAt.X, camera.LookAt.Y, camera.LookAt.Z },
             });
+        }
+
+        const string LookAtIsNoPoint = "lookAt must be [x, y, z]";
+
+        static void Turn(ArcBallCamera camera, float? yaw, float? pitch, float? zoom, float[]? lookAt)
+        {
+            camera.Yaw = yaw is { } y ? MathHelper.ToRadians(y) : camera.Yaw;
+            camera.Pitch = pitch is { } p ? MathHelper.ToRadians(p) : camera.Pitch;
+            camera.Zoom = zoom ?? camera.Zoom;
+            camera.LookAt = lookAt is { } l ? new Vector3(l[0], l[1], l[2]) : camera.LookAt;
         }
 
         // The tab's own Save, as Ctrl+S runs it: into the editable pack in memory; savepack puts that on disk. A save that

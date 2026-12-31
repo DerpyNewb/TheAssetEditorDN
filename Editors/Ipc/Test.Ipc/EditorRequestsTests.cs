@@ -328,6 +328,115 @@ namespace Test.Ipc
         }
 
         [Test]
+        public void AWsmodel_StillOpensInKitbash_InAHiddenCopy()
+        {
+            using var hidden = Shared.Ui.Common.BackgroundMode.Start();
+
+            var reply = Send(new IpcRequest { Action = "open", Path = KarlRmv.Replace(".rigid_model_v2", ".wsmodel"), BringToFront = false });
+
+            Assert.That(reply.Ok, Is.True, reply.Error);
+            Assert.That(((List<EditorRequests.EditorInfo>)Send(new IpcRequest { Action = "editors" }).Data!).Select(x => x.Type), Is.EqualTo(new[] { "KitbasherViewModel", "KitbasherViewModel" }));
+        }
+
+        // A frame as the view draws one, with the continuations a dispatcher would run between frames.
+        IpcResponse SendAndDraw(IpcRequest request)
+        {
+            var before = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
+            try
+            {
+                var reply = _handler.HandleAsync(request, CancellationToken.None);
+                var game = (WpfGameMock)Service<GameWorld.Core.WpfWindow.IWpfGame>();
+                using var target = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(game.GraphicsDevice, 80, 60, false,
+                    Microsoft.Xna.Framework.Graphics.SurfaceFormat.Color, Microsoft.Xna.Framework.Graphics.DepthFormat.Depth24);
+                for (var clock = System.Diagnostics.Stopwatch.StartNew(); !reply.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(30);)
+                {
+                    foreach (var component in game.Components.OfType<IUpdateable>().OrderBy(x => x.UpdateOrder).ToList())
+                        component.Update(new GameTime());
+                    game.GraphicsDevice.SetRenderTarget(target);
+                    foreach (var component in game.Components.OfType<IDrawable>().OrderBy(x => x.DrawOrder).ToList())
+                        component.Draw(new GameTime());
+                    game.GraphicsDevice.SetRenderTarget(null);
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                }
+                Assert.That(reply.IsCompleted, Is.True, "no reply in 30 s");
+                return reply.Result;
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(before);
+            }
+        }
+
+        static (int Width, byte[] Bgra) Pixels(string file)
+        {
+            var frame = System.Windows.Media.Imaging.BitmapDecoder.Create(new MemoryStream(File.ReadAllBytes(file)), System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
+                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
+            var pixels = new byte[frame.PixelWidth * frame.PixelHeight * 4];
+            frame.CopyPixels(pixels, frame.PixelWidth * 4, 0);
+            return (frame.PixelWidth, pixels);
+        }
+
+        [Test]
+        public void Render_SavesThe3DViewFromEachAngle_AndPutsTheCameraBack()
+        {
+            var camera = Service<ArcBallCamera>();
+            var before = camera.CaptureNavigationState();
+
+            var reply = SendAndDraw(new IpcRequest { Action = "render", Size = 160, Views = [new() { Yaw = 0, Pitch = 10 }, new() { Yaw = 180, Pitch = 10 }, new() { Yaw = 0, Pitch = 10 }] });
+
+            Assert.That(reply.Ok, Is.True, reply.Error);
+            var views = (List<EditorRequests.RenderedView>)reply.Data!;
+            try
+            {
+                Assert.That(views.Select(x => (Math.Round(x.Yaw), Math.Round(x.Pitch))), Is.EqualTo(new[] { (0d, 10d), (180d, 10d), (0d, 10d) }));
+                var pictures = views.Select(x => Pixels(x.File)).ToList();
+                Assert.That(pictures.Select(x => (x.Width, x.Bgra.Length)), Is.All.EqualTo((160, 160 * 120 * 4)));
+                Assert.That(Changed(0, 1), Is.GreaterThan(500), "the back is drawn as the front");
+                Assert.That(Changed(0, 2), Is.LessThan(50), "the same angle gives another picture");
+
+                // Two frames of one still scene differ by a few edge pixels.
+                int Changed(int a, int b) => Enumerable.Range(0, 160 * 120)
+                    .Count(p => Enumerable.Range(p * 4, 4).Any(c => Math.Abs(pictures[a].Bgra[c] - pictures[b].Bgra[c]) > 40));
+                Assert.That(camera.CaptureNavigationState(), Is.EqualTo(before));
+            }
+            finally
+            {
+                foreach (var view in views)
+                    File.Delete(view.File);
+            }
+        }
+
+        [Test]
+        public void Render_WithNoFrameDrawn_FailsAndPutsTheCameraBack()
+        {
+            var before = Service<ArcBallCamera>().CaptureNavigationState();
+            var requests = _runner.ServiceProvider.GetRequiredService<EditorRequests>();
+            requests.FrameTimeout = TimeSpan.FromMilliseconds(50);
+
+            var reply = requests.RenderAsync(new IpcRequest { Action = "render", Views = [new() { Yaw = 90 }] }).GetAwaiter().GetResult();
+
+            Assert.That((reply.Ok, reply.Error), Is.EqualTo((false, "The 3D view drew no frame in 0.05 s")));
+            Assert.That(Service<ArcBallCamera>().CaptureNavigationState(), Is.EqualTo(before));
+        }
+
+        [TestCase(63), TestCase(4097)]
+        public void Render_RefusesASizeOutOfRange(int size)
+        {
+            var reply = Send(new IpcRequest { Action = "render", Size = size });
+
+            Assert.That((reply.Ok, reply.Error), Is.EqualTo((false, "size must be 64 to 4096")));
+        }
+
+        [Test]
+        public void Render_RefusesAViewWhoseLookAtIsNotAPoint()
+        {
+            var reply = Send(new IpcRequest { Action = "render", Views = [new() { LookAt = [1, 2] }] });
+
+            Assert.That((reply.Ok, reply.Error), Is.EqualTo((false, "lookAt must be [x, y, z]")));
+        }
+
+        [Test]
         public void AnEditorThatIsNotOpen_IsNamed()
         {
             var reply = Send(new IpcRequest { Action = "scene", Editor = 3 });
@@ -344,10 +453,13 @@ namespace Test.Ipc
             var editors = (List<EditorRequests.EditorInfo>)Send(new IpcRequest { Action = "editors" }).Data!;
             Assert.That(editors, Has.Count.EqualTo(2));
 
-            var reply = Send(new IpcRequest { Action = "scene", Editor = 1 });
+            foreach (var action in new[] { "scene", "camera", "render" })
+            {
+                var reply = Send(new IpcRequest { Action = action, Editor = 1 });
 
-            Assert.That(reply.Ok, Is.False);
-            Assert.That(reply.Error, Does.EndWith("has no 3D scene"));
+                Assert.That(reply.Ok, Is.False, action);
+                Assert.That(reply.Error, Does.EndWith("has no 3D scene"), action);
+            }
         }
 
         [Test]

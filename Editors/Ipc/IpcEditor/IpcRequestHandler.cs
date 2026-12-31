@@ -14,6 +14,7 @@ namespace Editors.Ipc
         private readonly IEditorDatabase? _editorDatabase;
 
         static readonly TimeSpan EditorReplyTimeout = TimeSpan.FromSeconds(5);
+        internal TimeSpan FileReplyTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
         public IpcRequestHandler(IExternalPackLoader packLoader, IExternalPackFileLookup packFileLookup, IExternalFileOpenExecutor fileOpenExecutor, IIpcUserNotifier userNotifier,
             EditorRequests? editorRequests = null, IUiDispatcher? uiDispatcher = null, IEditorDatabase? editorDatabase = null)
@@ -42,14 +43,40 @@ namespace Editors.Ipc
             {
                 // A command can open a modal dialog and hold the UI thread until it closes. Answer before then, so the
                 // caller can see the dialog; the dialog's own loop keeps serving the pipe's next requests.
-                var work = _uiDispatcher.InvokeAsync(() => _editorRequests.Handle(request), cancellationToken);
-                if (await Task.WhenAny(work, Task.Delay(EditorReplyTimeout, cancellationToken)) == work)
-                    return await work;
-                return new IpcResponse { Ok = true, Pending = true };
+                return await ReplyWithin(EditorReplyTimeout, action, _uiDispatcher.InvokeAsync(() => _editorRequests.Handle(request), cancellationToken), cancellationToken);
             }
+            if (Is(action, "render") && _editorRequests != null && _uiDispatcher != null)
+                return await ReplyWithin(FileReplyTimeout, action, _uiDispatcher.InvokeAsync(() => _editorRequests.RenderAsync(request), cancellationToken).Unwrap(), cancellationToken);
             if (Is(action, "open") == false && Is(action, "load") == false && Is(action, "find") == false)
                 return IpcResponse.Failure("Unsupported action");
 
+            return await ReplyWithin(FileReplyTimeout, action, HandleFileAsync(request, action, cancellationToken), cancellationToken);
+        }
+
+        async Task<IpcResponse> ReplyWithin(TimeSpan time, string action, Task<IpcResponse> work, CancellationToken cancellationToken)
+        {
+            if (await Task.WhenAny(work, Task.Delay(time, cancellationToken)) == work)
+                return await work;
+            _ = LogWhenDone(action, work);
+            return new IpcResponse { Ok = true, Pending = true };
+        }
+
+        async Task LogWhenDone(string action, Task<IpcResponse> work)
+        {
+            try
+            {
+                var reply = await work;
+                if (reply.Ok == false)
+                    _logger.Here().Warning($"IPC {action} failed after its pending reply: {reply.Error}");
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                _logger.Here().Error(e, $"IPC {action} failed after its pending reply");
+            }
+        }
+
+        async Task<IpcResponse> HandleFileAsync(IpcRequest request, string action, CancellationToken cancellationToken)
+        {
             var packPathOnDisk = GetPackPathOnDisk(request);
             if (string.IsNullOrWhiteSpace(packPathOnDisk) == false)
             {

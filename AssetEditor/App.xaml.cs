@@ -89,7 +89,7 @@ namespace AssetEditor
 
             // Before anything loads: the game's packs load before there is a window to show anything in.
             if (e.Args.Contains(BackgroundMode.Argument))
-                _ = BackgroundMode.Start();
+                _ = BackgroundMode.Start(e.Args);
             else
                 BusyPopup.Watch(Dispatcher);
             using var starting = BusyWork.Doing("Starting AssetEditor");

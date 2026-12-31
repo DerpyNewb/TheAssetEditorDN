@@ -120,6 +120,21 @@ namespace Test.Ipc
             Assert.That(notifier.CallCount, Is.EqualTo(1));
         }
 
+        [TestCase("open")]
+        [TestCase("load")]
+        public async Task AFileRequestStillRunning_AnswersPending_InsteadOfHoldingThePipe(string action)
+        {
+            var never = new TaskCompletionSource().Task;
+            var sut = new IpcRequestHandler(new FakePackLoader { Loaded = action == "load" ? never : Task.CompletedTask },
+                new FakeLookup { Result = PackFile.CreateFromBytes("bird.rigid_model_v2", []) }, new FakeOpenExecutor { Opened = never }, new FakeNotifier())
+            { FileReplyTimeout = TimeSpan.FromMilliseconds(50) };
+
+            var reply = sut.HandleAsync(new IpcRequest { Action = action, Path = @"variantmeshes\foo\bird.rigid_model_v2", PackPathOnDisk = @"F:\data\mod.pack" }, CancellationToken.None);
+
+            Assert.That(await Task.WhenAny(reply, Task.Delay(5000)), Is.SameAs(reply), "the reply waited for the work");
+            Assert.That(((await reply).Ok, (await reply).Pending), Is.EqualTo((true, (bool?)true)));
+        }
+
         [Test]
         public async Task HandleAsync_OpensFile_AndReturnsOk_WhenLookupSucceeds()
         {
@@ -265,11 +280,14 @@ namespace Test.Ipc
             public string? LastPackPath { get; private set; }
             public PackLoadResult Result { get; set; } = PackLoadResult.Ok();
 
-            public Task<PackLoadResult> EnsureLoadedAsync(string packPathOnDisk, CancellationToken cancellationToken)
+            public Task Loaded { get; init; } = Task.CompletedTask;
+
+            public async Task<PackLoadResult> EnsureLoadedAsync(string packPathOnDisk, CancellationToken cancellationToken)
             {
                 CallCount++;
                 LastPackPath = packPathOnDisk;
-                return Task.FromResult(Result);
+                await Loaded;
+                return Result;
             }
         }
 
@@ -281,14 +299,17 @@ namespace Test.Ipc
             public bool LastOpenInExistingKitbashTab { get; private set; }
             public EditorId? LastOpenWith { get; private set; }
 
-            public Task<string?> OpenAsync(PackFile file, bool bringToFront, bool openInExistingKitbashTab, EditorId? openWith, CancellationToken cancellationToken)
+            public Task Opened { get; init; } = Task.CompletedTask;
+
+            public async Task<string?> OpenAsync(PackFile file, bool bringToFront, bool openInExistingKitbashTab, EditorId? openWith, CancellationToken cancellationToken)
             {
                 OpenCallCount++;
                 LastFile = file;
                 LastBringToFront = bringToFront;
                 LastOpenInExistingKitbashTab = openInExistingKitbashTab;
                 LastOpenWith = openWith;
-                return Task.FromResult<string?>(null);
+                await Opened;
+                return null;
             }
         }
 

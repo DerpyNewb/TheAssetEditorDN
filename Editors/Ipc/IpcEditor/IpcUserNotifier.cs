@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using Shared.Core.Services;
+using Shared.Ui.Common;
 
 namespace Editors.Ipc
 {
@@ -14,7 +15,7 @@ namespace Editors.Ipc
 
         public async Task ShowExternalOpenFailedAsync(string normalizedPath, CancellationToken cancellationToken)
         {
-            if (cancellationToken.IsCancellationRequested)
+            if (cancellationToken.IsCancellationRequested || BackgroundMode.Enabled)
                 return;
 
             var message = $"External open failed: {normalizedPath}";

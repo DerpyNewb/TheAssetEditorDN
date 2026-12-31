@@ -13,7 +13,7 @@ namespace Editors.Ipc
         /// <summary>An instance started with --background serves BackgroundPipeName, so it never takes the pipe from the user's own.</summary>
         public static string PipeName
         {
-            get => _pipeName ?? (BackgroundMode.Enabled ? BackgroundPipeName : "TheAssetEditor.Ipc");
+            get => _pipeName ?? (BackgroundMode.Enabled == false ? "TheAssetEditor.Ipc" : BackgroundMode.Instance is { } instance ? $"{BackgroundPipeName}.{instance}" : BackgroundPipeName);
             set => _pipeName = value;
         }
         static string? _pipeName;

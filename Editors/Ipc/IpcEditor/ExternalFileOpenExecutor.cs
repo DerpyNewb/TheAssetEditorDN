@@ -1,6 +1,9 @@
 ﻿using System.Windows;
+using System.Windows.Media;
+using System.Windows.Threading;
 using Shared.Core.Commands;
 using Shared.Core.Editors;
+using Shared.Ui.Common;
 using Shared.Core.Events;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
@@ -30,7 +33,31 @@ namespace Editors.Ipc
             if (app?.Dispatcher == null || app.Dispatcher.CheckAccess())
                 return OpenOnUiThread(file, bringToFront, openInExistingKitbashTab, openWith);
 
-            return await app.Dispatcher.InvokeAsync(() => OpenOnUiThread(file, bringToFront, openInExistingKitbashTab, openWith));
+            var error = await app.Dispatcher.InvokeAsync(() => OpenOnUiThread(file, bringToFront, openInExistingKitbashTab, openWith));
+            // The new tab reaches the window some frames after this returns, so a picture taken on the reply would show the tab before it
+            if (error == null)
+                await Task.WhenAny(app.Dispatcher.InvokeAsync(() => FramesDrawn(3), DispatcherPriority.ContextIdle).Task.Unwrap(), Task.Delay(TimeSpan.FromSeconds(5), cancellationToken));
+            return error;
+        }
+
+        static Task FramesDrawn(int count)
+        {
+            var drawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var last = TimeSpan.MinValue;
+            CompositionTarget.Rendering += OnRendering;
+            return drawn.Task;
+
+            void OnRendering(object? sender, EventArgs e)
+            {
+                var time = ((RenderingEventArgs)e).RenderingTime;
+                if (time == last)
+                    return;
+                last = time;
+                if (--count > 0)
+                    return;
+                CompositionTarget.Rendering -= OnRendering;
+                drawn.SetResult();
+            }
         }
 
         private string? OpenOnUiThread(PackFile file, bool bringToFront, bool openInExistingKitbashTab, EditorId? openWith)
@@ -56,6 +83,13 @@ namespace Editors.Ipc
 
             var command = _uiCommandFactory.Create<OpenEditorCommand>();
             var importEditor = openWith == null && ShouldOpenInImportEditor(file) ? FindImportEditor(file) : null;
+            if (openWith == null && importEditor == null && BackgroundMode.Enabled)
+            {
+                var candidates = _editorDatabase.EditorsFor(_packFileService.GetFullPath(file));
+                if (candidates.Count > 1)
+                    return $"{file.Name} opens in more than one editor; name one with openWith: {string.Join(", ", candidates)}";
+            }
+
             if (openWith != null)
                 command.Execute(file, openWith);
             else if (importEditor != null)
