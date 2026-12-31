@@ -21,7 +21,7 @@ namespace Editors.Ipc
 
         // The pipe serves one client at a time, so a client that never finishes its request, or sends an
         // endless one, would otherwise hold it (and the memory for the request) forever.
-        internal const int MaxRequestChars = 64 * 1024;
+        internal const int MaxRequestChars = 1024 * 1024;
         internal static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
         internal static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(5);
 

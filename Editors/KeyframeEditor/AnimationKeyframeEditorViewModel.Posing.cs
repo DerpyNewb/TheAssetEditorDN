@@ -81,7 +81,7 @@ namespace Editors.KeyframeEditor
         }
         float _bendDegrees;
 
-        internal JointLimits? ActiveJointLimits => UseJointLimits.Value ? _measuredLimits : null;
+        public JointLimits? ActiveJointLimits => UseJointLimits.Value ? _measuredLimits : null;
 
         internal IReadOnlyList<Pin> Pins => _pins;
 
@@ -125,7 +125,7 @@ namespace Editors.KeyframeEditor
             return a >= 0 && b >= 0 && a < count && b < count && int.TryParse(SelectedFrameAInterpolation.Value, out _) && int.TryParse(SelectedFrameBInterpolation.Value, out _);
         }
 
-        internal ReplaceFramesCommand ExecuteFrameEdit(AnimationClip clip, IReadOnlyList<int> frames, Action<AnimationClip> edit, string hint)
+        public ReplaceFramesCommand ExecuteFrameEdit(AnimationClip clip, IReadOnlyList<int> frames, Action<AnimationClip> edit, string hint)
         {
             var command = new ReplaceFramesCommand();
             command.Configure(clip, frames, edit, hint);

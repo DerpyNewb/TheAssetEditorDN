@@ -12,7 +12,7 @@ namespace Editors.Ipc
     // what the strip's clicks and keys call, and answers with the strip as it now is.
     public partial class EditorRequests
     {
-        static readonly string[] KeyframeOperations = ["open", "state", "bones", "frame", "select", "copy", "paste", "paste_flipped", "undo", "pose"];
+        static readonly string[] KeyframeOperations = ["open", "state", "bones", "frame", "select", "copy", "paste", "paste_flipped", "undo", "pose", "set", "reach"];
 
         IpcResponse KeyframeOpen(IpcRequest request)
         {
@@ -91,23 +91,14 @@ namespace Editors.Ipc
                 case "undo":
                     editor.UndoPose();
                     break;
+                case "pose" or "set" or "reach" when editor.Rider.AnimationClip == null:
+                    return IpcResponse.Failure("No clip is loaded; keyframe open loads one onto a mesh");
                 case "pose":
-                    {
-                        var clip = editor.Rider.AnimationClip!;
-                        var frame = request.Frame ?? sheet.CurrentFrame;
-                        if (frame < 0 || frame >= clip.DynamicFrames.Count)
-                            return IpcResponse.Failure($"frame {frame} is outside the clip, 0 to {clip.DynamicFrames.Count - 1}");
-                        var pose = new Dictionary<string, float[]>();
-                        foreach (var name in request.Bones ?? [])
-                        {
-                            var bone = editor.Skeleton.GetBoneIndexByName(name);
-                            if (bone < 0)
-                                return IpcResponse.Failure($"{editor.Skeleton.SkeletonName} has no {name}");
-                            var (p, r) = (clip.DynamicFrames[frame].Position[bone], clip.DynamicFrames[frame].Rotation[bone]);
-                            pose[name] = [p.X, p.Y, p.Z, r.X, r.Y, r.Z, r.W];
-                        }
-                        return Data(pose);
-                    }
+                    return ReadPose(editor, request);
+                case "set":
+                    return SetPoses(editor, request);
+                case "reach":
+                    return ReachFor(editor, request);
                 default:
                     return IpcResponse.Failure($"keyframe \"name\" is one of {string.Join(", ", KeyframeOperations)}");
             }

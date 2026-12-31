@@ -70,6 +70,9 @@ namespace Editors.KeyframeEditor
 
         private AnimationClip _originalClip;
 
+        /// <summary>The clip as it was when it was loaded, before any edit.</summary>
+        public AnimationClip LoadedClip => _originalClip;
+
         public GameSkeleton Skeleton { get => _skeleton; private set { _skeleton = value; } }
         private GameSkeleton _skeleton;
 

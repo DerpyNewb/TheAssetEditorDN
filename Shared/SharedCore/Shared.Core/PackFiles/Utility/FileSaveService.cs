@@ -11,6 +11,9 @@ namespace Shared.Core.PackFiles.Utility
         PackFile? SaveAs(string extention, byte[] content);
         /// <summary>Asks where to save, without saving: for a file whose content depends on its name. Null when cancelled.</summary>
         string? AskForSavePath(string extention);
+        /// <summary>Answers <see cref="AskForSavePath"/> in place of the save window while it is set: takes the extension, and
+        /// gives the path, or null to cancel. For a caller with nobody at the screen.</summary>
+        Func<string, string?>? PickPath { get; set; }
         /// <summary>Saves the file an editor has open to its own path in the active pack or project. Asks where to save when
         /// there is no such path: nothing has been saved yet (null), or the file was deleted since it was opened.</summary>
         PackFile? SaveOpenFile(PackFile? file, string extention, byte[] content);
@@ -57,8 +60,13 @@ namespace Shared.Core.PackFiles.Utility
             return selectedFilePath == null ? null : Save(selectedFilePath, content, prompOnConflict: false);
         }
 
+        public Func<string, string?>? PickPath { get; set; }
+
         public string? AskForSavePath(string extention)
         {
+            if (PickPath != null)
+                return PickPath(extention);
+
             var saveDialogResult = _packFileDialogs.DisplaySaveDialog(_packFileService, [extention]);
             if (saveDialogResult.Result == false)
             {

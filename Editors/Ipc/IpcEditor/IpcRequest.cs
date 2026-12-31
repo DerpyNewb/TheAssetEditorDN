@@ -36,6 +36,19 @@
         public int? Frame { get; set; }
         public int[]? Rows { get; set; }
         public int[]? Frames { get; set; }
+        // set and pose: Space is "local", the parent bone's (default), or "model". Fade is how many frames either side of the
+        // written ones the change eases out over.
+        public List<IpcPose>? Poses { get; set; }
+        public string? Space { get; set; }
+        public int? Fade { get; set; }
+        // reach: Bone goes to Target, a point in model space, or stays on the bone Onto, at Grip in that bone's space or as it is
+        // on GripFrame. End is the last joint that turns.
+        public string? Bone { get; set; }
+        public string? End { get; set; }
+        public float[]? Target { get; set; }
+        public string? Onto { get; set; }
+        public float[]? Grip { get; set; }
+        public int? GripFrame { get; set; }
 
         // vm: Name is tree, get, set or invoke; Path the member path ("Tags[3].Variables[FieldName=StartTime].ValueAsString");
         // Value the text to set or the one argument to pass, "@path" for an object; Depth how many levels a tree opens.
@@ -62,8 +75,17 @@
         public long? Since { get; set; }
     }
 
+    // Bones by name, each [x, y, z] (its position), [qx, qy, qz, qw] (its rotation) or both, all seven.
+    public class IpcPose
+    {
+        public int? Frame { get; set; }
+        public int[]? Frames { get; set; }
+        public Dictionary<string, float[]>? Bones { get; set; }
+    }
+
     public class IpcView
     {
+        public int? Frame { get; set; }
         public float? Yaw { get; set; }
         public float? Pitch { get; set; }
         public float? Zoom { get; set; }

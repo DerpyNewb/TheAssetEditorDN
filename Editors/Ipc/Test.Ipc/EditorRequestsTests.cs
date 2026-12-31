@@ -370,44 +370,7 @@ namespace Test.Ipc
             Assert.That(((List<EditorRequests.EditorInfo>)Send(new IpcRequest { Action = "editors" }).Data!).Select(x => x.Type), Is.EqualTo(new[] { "KitbasherViewModel", "KitbasherViewModel" }));
         }
 
-        // A frame as the view draws one, with the continuations a dispatcher would run between frames.
-        IpcResponse SendAndDraw(IpcRequest request)
-        {
-            var before = SynchronizationContext.Current;
-            SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
-            try
-            {
-                var reply = _handler.HandleAsync(request, CancellationToken.None);
-                var game = (WpfGameMock)Service<GameWorld.Core.WpfWindow.IWpfGame>();
-                using var target = new Microsoft.Xna.Framework.Graphics.RenderTarget2D(game.GraphicsDevice, 80, 60, false,
-                    Microsoft.Xna.Framework.Graphics.SurfaceFormat.Color, Microsoft.Xna.Framework.Graphics.DepthFormat.Depth24);
-                for (var clock = System.Diagnostics.Stopwatch.StartNew(); !reply.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(30);)
-                {
-                    foreach (var component in game.Components.OfType<IUpdateable>().OrderBy(x => x.UpdateOrder).ToList())
-                        component.Update(new GameTime());
-                    game.GraphicsDevice.SetRenderTarget(target);
-                    foreach (var component in game.Components.OfType<IDrawable>().OrderBy(x => x.DrawOrder).ToList())
-                        component.Draw(new GameTime());
-                    game.GraphicsDevice.SetRenderTarget(null);
-                    System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
-                }
-                Assert.That(reply.IsCompleted, Is.True, "no reply in 30 s");
-                return reply.Result;
-            }
-            finally
-            {
-                SynchronizationContext.SetSynchronizationContext(before);
-            }
-        }
-
-        static (int Width, byte[] Bgra) Pixels(string file)
-        {
-            var frame = System.Windows.Media.Imaging.BitmapDecoder.Create(new MemoryStream(File.ReadAllBytes(file)), System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
-                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
-            var pixels = new byte[frame.PixelWidth * frame.PixelHeight * 4];
-            frame.CopyPixels(pixels, frame.PixelWidth * 4, 0);
-            return (frame.PixelWidth, pixels);
-        }
+        IpcResponse SendAndDraw(IpcRequest request) => Drawn.Send(_handler, Service<GameWorld.Core.WpfWindow.IWpfGame>(), request);
 
         [Test]
         public void Render_SavesThe3DViewFromEachAngle_AndPutsTheCameraBack()
@@ -422,14 +385,10 @@ namespace Test.Ipc
             try
             {
                 Assert.That(views.Select(x => (Math.Round(x.Yaw), Math.Round(x.Pitch))), Is.EqualTo(new[] { (0d, 10d), (180d, 10d), (0d, 10d) }));
-                var pictures = views.Select(x => Pixels(x.File)).ToList();
+                var pictures = views.Select(x => Drawn.Pixels(x.File)).ToList();
                 Assert.That(pictures.Select(x => (x.Width, x.Bgra.Length)), Is.All.EqualTo((160, 160 * 120 * 4)));
-                Assert.That(Changed(0, 1), Is.GreaterThan(500), "the back is drawn as the front");
-                Assert.That(Changed(0, 2), Is.LessThan(50), "the same angle gives another picture");
-
-                // Two frames of one still scene differ by a few edge pixels.
-                int Changed(int a, int b) => Enumerable.Range(0, 160 * 120)
-                    .Count(p => Enumerable.Range(p * 4, 4).Any(c => Math.Abs(pictures[a].Bgra[c] - pictures[b].Bgra[c]) > 40));
+                Assert.That(Drawn.Changed(pictures[0], pictures[1]), Is.GreaterThan(500), "the back is drawn as the front");
+                Assert.That(Drawn.Changed(pictures[0], pictures[2]), Is.LessThan(50), "the same angle gives another picture");
                 Assert.That(camera.CaptureNavigationState(), Is.EqualTo(before));
             }
             finally
@@ -450,6 +409,33 @@ namespace Test.Ipc
 
             Assert.That((reply.Ok, reply.Error), Is.EqualTo((false, "The 3D view drew no frame in 0.05 s")));
             Assert.That(Service<ArcBallCamera>().CaptureNavigationState(), Is.EqualTo(before));
+        }
+
+        [Test]
+        public void Render_OfAFrame_WhereNothingPlays_IsRefused()
+        {
+            var reply = Send(new IpcRequest { Action = "render", Views = [new() { Frame = 0 }] });
+
+            Assert.That((reply.Ok, reply.Error), Is.EqualTo((false, "emp_karl_franz.rigid_model_v2 plays no animation, so a view of it has no frame")));
+        }
+
+        [Test]
+        public void Render_OfAFrame_InKitbash_ShowsItsAnimationThere_AndGoesBack()
+        {
+            var animation = Service<Editors.KitbasherEditor.Core.Animation.AnimationControllerViewModel>();
+            animation.IsEnabled = true;
+            animation.SelectedAnimation = animation.AnimationsForCurrentSkeleton.First(x => x.AnimationFile.EndsWith("hu1_2hh_stand_idle_01.anim"));
+            var player = Service<Editors.KitbasherEditor.Core.RootScene.KitbasherRootScene>().Player;
+            player.Pause();
+            player.CurrentFrame = 7;
+
+            var reply = SendAndDraw(new IpcRequest { Action = "render", Size = 64, Views = [new() { Frame = 30 }, new()] });
+
+            Assert.That(reply.Ok, Is.True, reply.Error);
+            var views = (List<EditorRequests.RenderedView>)reply.Data!;
+            views.ForEach(x => File.Delete(x.File));
+            Assert.That(views.Select(x => x.Frame), Is.EqualTo(new int?[] { 30, 7 }), "a view with no frame shows the one the tab was on");
+            Assert.That((player.CurrentFrame, player.IsPlaying), Is.EqualTo((7, false)));
         }
 
         [TestCase(63), TestCase(4097)]

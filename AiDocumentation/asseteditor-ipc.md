@@ -123,18 +123,58 @@ An action that throws answers `ok: false` with the exception's message.
   camera has them; no `views` is one picture as it is) and answers `[{file, yaw, pitch, zoom, lookAt}]`, each `file` a PNG
   with a transparent background that the caller deletes. Each picture is a frame drawn after the camera was set, and the
   camera is put back at the end. `size` is the longest side in pixels, 64 to 4096 (the view's own size without it), and
-  `guides: true` draws the grid, axis widget, labels and selection too. The tab is made the current one
-- `save`: the tab's own Save, as Ctrl+S runs it, into the active pack in memory
+  `guides: true` draws the grid, axis widget, labels and selection too. The tab is made the current one. A view may also
+  have a `frame` of the clip the tab plays, so several poses come back from one request; a view without one then shows the
+  frame the tab was on. The clip goes back to that frame at the end, and plays on if it was playing. Each reply has the
+  `frame` it shows. A tab with no clip loaded, or with its animation player off, refuses a `frame`
+- `save`: the tab's own Save, as Ctrl+S runs it, into the active pack in memory. With `path`, its Save as, to that path in
+  the pack with no save window, and the tab carries on with the new file. The path is put in lower case and gets the
+  editor's extension, and the reply gives it back. A file already there is replaced only when `replace` is `true`. Kitbash
+  has a save window of its own and is refused; the Campaign Animation Set editor opens its own
 - `undo`, `redo`: one step in any editor that has undo, as `{step, canUndo, canRedo}`. Refused when there is nothing to
   undo, and so is `command` with `UndoCommand`, which answered `ok` before
 - `close`: closes the tab. One with unsaved changes is refused unless `discard` is `true`
 - `keyframe`: the KeyFrame editor's Keyframes strip. `name` is `open`, `state`, `bones`, `frame`, `select`, `copy`, `paste`,
-  `paste_flipped`, `undo` or `pose`
+  `paste_flipped`, `undo`, `pose`, `set` or `reach`. See Posing
 
 The work runs on the UI thread. A command that opens a modal dialog holds that thread until the dialog closes, so after
 5 seconds the reply is `{"ok":true,"pending":true}` and the work carries on. `open`, `load` and `render` get 30
 seconds. A pending reply has a `pendingId`, which `result` takes to give the reply the work came to. The dialog's own message loop keeps serving the pipe, so the next
 request is answered while it is open.
+
+### Posing
+`keyframe` reads and writes bones by value in the KeyFrame editor. `open` gives it a mesh and a clip first.
+
+```json
+{"action":"keyframe","name":"open","path":"variantmeshes/.../unit.variantmeshdefinition","animation":"animations/battle/.../reload_01.anim"}
+{"action":"keyframe","name":"pose","frames":[40,44],"bones":["hand_left"],"space":"model"}
+{"action":"keyframe","name":"set","fade":6,"poses":[{"frames":[40,60],"bones":{"spine_1":[0,0,0.13,0.99]}},{"frame":70,"bones":{"head":[0,0.1,0]}}]}
+{"action":"keyframe","name":"reach","bone":"hand_left","onto":"be_prop_3","frames":[40,60],"fade":6}
+{"action":"keyframe","name":"reach","bone":"foot_left","target":[0.2,0.08,0.1],"frame":12}
+{"action":"render","views":[{"frame":40,"yaw":30},{"frame":50,"yaw":30},{"frame":60,"yaw":30}]}
+{"action":"save","path":"animations/battle/my_unit/reload_01.anim"}
+```
+- A bone's value is `[x, y, z, qx, qy, qz, qw]`: its position in metres, then its rotation. `space` is `"local"`, relative
+  to the parent bone as the clip stores it (default), or `"model"`
+- Frames are one `frame`, or `frames`, `[first, last]` with both ends included, or with neither the current frame
+- `pose`: the values of `bones`, or of every bone. One frame answers `{bone: value}`, and `frames` answers the list of
+  poses that `set` takes
+- `set`: writes `poses`, each a frame or a range and the bones to set there. A value may also be the position alone (three
+  numbers) or the rotation alone (four), and the other keeps its key. It answers how many frames were `written` and
+  `faded`
+- `reach`: turns the joints above `bone`, up to `end` (default the one two above it, so the upper arm for a hand), until the
+  bone is where it should be. `target` is a point in model space, with a rotation if all seven numbers are given.
+  `onto` keeps it on another bone instead: at `grip`, a value in that bone's space; as it is on `gripFrame`, on
+  every frame; or, with neither, as it was on each frame of the clip when it was loaded. That last one puts a hand back on a
+  weapon that `set` has moved, and with `onto` `animroot` it puts a foot back on the ground. Give it the frames `set`
+  faded over as well, as the weapon has moved there too. Without a rotation the bone faces
+  the way it did. The editor's joint limits hold for the joints that turn, not for the bone itself. The reply's `missedBy`
+  is how far off the worst frame ended, in metres, and `jointLimits` says which limits were used
+- `fade` eases the change out over that many frames on either side, added to the motion that is there. Between two written
+  frames closer together than that, one change hands over to the other. It stops at the ends of the clip, so a looping clip
+  needs its first and last frames set alike
+- Each request is one undo step, and may be up to 1 MB long. One that cannot be done says why and changes nothing. Pins set in the editor's panel do
+  not hold anything here
 
 ### `vm`: any editor's view model
 Reads and drives any open tab through its view model, the way the tab's own controls do, so it reaches the editors with

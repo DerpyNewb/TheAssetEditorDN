@@ -94,7 +94,7 @@ namespace Editors.Ipc
             if (FindEditor(request, out var editor) is { } error)
                 return error;
             if (action == "save")
-                return Save(editor);
+                return string.IsNullOrWhiteSpace(request.Path) ? Save(editor) : SaveTo(editor, request);
             if (action == "close")
                 return Close(editor, request.Discard == true);
             if (action == "vm")
@@ -369,6 +369,38 @@ namespace Editors.Ipc
             if (!_editorSaveService.HasActiveProjectOrPack)
                 return IpcResponse.Failure("No project or pack is open to save into");
             return _editorSaveService.Save(editor) ? IpcResponse.Success() : IpcResponse.Failure($"{editor.DisplayName} did not save; its status bar or the log says why");
+        }
+
+        // The tab's own Save as, with the path given here in place of the save window.
+        IpcResponse SaveTo(IEditor editor, IpcRequest request)
+        {
+            if (_packFileService.GetActiveContainer() is not { } pack)
+                return IpcResponse.Failure(NoActivePack);
+            if (editor is KitbasherViewModel)
+                return IpcResponse.Failure("Kitbash saves through a window of its own; send save with no path");
+            if (_editorSaveService.CanSaveAs(editor) == false)
+                return IpcResponse.Failure($"{editor.DisplayName} ({editor.GetType().Name}) has no Save as, or nothing to save");
+
+            var asked = PathNormalization.NormalizeFileName(request.Path).TrimStart('\\');
+            string? target = null, taken = null;
+            var saver = Get<IFileSaveService>(editor);
+            saver.PickPath = extension =>
+            {
+                target = PathNormalization.WithExtension(asked, extension);
+                taken = request.Replace != true && _packFileService.FindFile(target, pack) != null ? target : null;
+                return taken == null ? target : null;
+            };
+            try
+            {
+                if (_editorSaveService.SaveAs(editor))
+                    return Data(new { path = target });
+            }
+            finally
+            {
+                saver.PickPath = null;
+            }
+            return IpcResponse.Failure(taken != null ? $"{pack.Name} already has {taken}; pass \"replace\": true to replace it"
+                : $"{editor.DisplayName} did not save; its status bar or the log says why");
         }
 
         const string NoActivePack = "No pack is active; use packs to create, open or activate one";

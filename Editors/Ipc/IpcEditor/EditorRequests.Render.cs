@@ -1,5 +1,11 @@
+using Editors.KitbasherEditor;
+using Editors.KitbasherEditor.Core;
+using Editors.KitbasherEditor.Core.RootScene;
+using Editors.Shared.Core.Common.BaseControl;
+using GameWorld.Core.Animation;
 using GameWorld.Core.Components.Rendering;
 using Microsoft.Xna.Framework;
+using Shared.Core.Editors;
 
 namespace Editors.Ipc
 {
@@ -18,6 +24,12 @@ namespace Editors.Ipc
             var views = request.Views is { Count: > 0 } asked ? asked : [new IpcView()];
             if (views.Any(x => x.LookAt is { Length: not 3 }))
                 return IpcResponse.Failure(LookAtIsNoPoint);
+            var playback = PlaybackOf(editor);
+            if (views.Any(x => x.Frame != null) && playback == null)
+                return IpcResponse.Failure($"{editor.DisplayName} plays no animation, so a view of it has no frame");
+            var last = playback?.Player.FrameCount() - 1;
+            if (views.FirstOrDefault(x => x.Frame < 0 || x.Frame > last) is { } outside)
+                return IpcResponse.Failure($"frame {outside.Frame} is outside the clip, 0 to {last}");
 
             if (_editorManager.GetCurrentEditor() != editor)
                 _editorManager.SetEditorAsCurrent(editor);
@@ -26,6 +38,8 @@ namespace Editors.Ipc
             var engine = Get<RenderEngineComponent>(editor);
             var folder = Path.Combine(Path.GetTempPath(), "AssetEditor", "render");
             var before = camera.CaptureNavigationState();
+            var setsFrames = playback != null && views.Any(x => x.Frame != null);
+            var (frameBefore, wasPlaying) = (playback?.Player.CurrentFrame ?? 0, playback?.Player.IsPlaying == true);
             var rendered = new List<RenderedView>();
             try
             {
@@ -33,22 +47,52 @@ namespace Editors.Ipc
                 {
                     camera.TryApplyNavigationState(before);
                     Turn(camera, view.Yaw, view.Pitch, view.Zoom, view.LookAt);
+                    if (setsFrames)
+                        playback!.PauseOn(view.Frame ?? frameBefore);
                     var saving = engine.SaveNextFrame(new SaveRenderImageSettings("view", false, request.Guides == true, 1, folder, request.Size));
                     if (await Task.WhenAny(saving, Task.Delay(FrameTimeout)) != saving)
                         return IpcResponse.Failure($"The 3D view drew no frame in {FrameTimeout.TotalSeconds} s");
                     if (await saving is not { } file)
                         return IpcResponse.Failure("The frame could not be saved; the log says why");
                     rendered.Add(new RenderedView(file, MathHelper.ToDegrees(camera.Yaw), MathHelper.ToDegrees(camera.Pitch), camera.Zoom,
-                        [camera.LookAt.X, camera.LookAt.Y, camera.LookAt.Z]));
+                        [camera.LookAt.X, camera.LookAt.Y, camera.LookAt.Z], playback?.Player.CurrentFrame));
                 }
             }
             finally
             {
                 camera.TryApplyNavigationState(before);
+                if (setsFrames)
+                {
+                    playback!.PauseOn(frameBefore);
+                    if (wasPlaying)
+                        playback.PlayOn();
+                }
             }
             return Data(rendered);
         }
 
-        public record RenderedView(string File, float Yaw, float Pitch, float Zoom, float[] LookAt);
+        /// <summary>The clip a tab plays, driven as its own frame and play buttons drive it, so everything playing with it follows.</summary>
+        record Playback(AnimationPlayer Player, Action<int> PauseOn, Action PlayOn);
+
+        Playback? PlaybackOf(IEditor editor)
+        {
+            var playback = editor switch
+            {
+                KitbasherViewModel => OfKitbash(Get<KitbasherRootScene>(editor).Player),
+                EditorHostBase { Player: { SelectedMainAnimation.Asset.Player: { } main } all } =>
+                    new Playback(main, x => all.SetAnimationTime(x * main.AnimationClip.MicrosecondsPerFrame / 1e6), all.ToggleAnimationPausePlay),
+                _ => null,
+            };
+            return playback?.Player is { IsEnabled: true } player && player.FrameCount() > 0 ? playback : null;
+
+            static Playback OfKitbash(AnimationPlayer player) => new(player, x =>
+            {
+                player.Pause();
+                player.CurrentFrame = x;
+            }, player.Play);
+        }
+
+        /// <param name="Frame">The frame of the clip in the picture; null where nothing plays.</param>
+        public record RenderedView(string File, float Yaw, float Pitch, float Zoom, float[] LookAt, int? Frame);
     }
 }
