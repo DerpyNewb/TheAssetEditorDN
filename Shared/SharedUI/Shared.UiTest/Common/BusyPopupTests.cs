@@ -41,6 +41,14 @@ namespace Shared.UiTest.Common
 
         static void Busy(int milliseconds) => Thread.Sleep(milliseconds);
 
+        // The popup's own thread can be late on a busy computer
+        static void BusyUntil(Func<bool> done)
+        {
+            var clock = Stopwatch.StartNew();
+            while (!done() && clock.ElapsedMilliseconds < 10000)
+                Busy(50);
+        }
+
         static void Watch(Func<Window?>? main = null)
         {
             BusyPopup.Watch(Dispatcher.CurrentDispatcher, main);
@@ -183,12 +191,13 @@ namespace Shared.UiTest.Common
                     main.WindowState = state;
                     Answering(300);
                     using var opening = BusyWork.Doing("Opening a.pack");
-                    Busy(800);
                     var window = Bounds(handle, frame: true);
-                    var popup = Bounds(BusyPopup.PopupHandle);
+                    (int X, int Y) OffTwiceOver() => Bounds(BusyPopup.PopupHandle) is var popup
+                        ? (popup.Left + popup.Right - window.Left - window.Right, popup.Top + popup.Bottom - window.Top - window.Bottom) : default;
+                    BusyUntil(() => BusyPopup.Shown != null && Bounds(BusyPopup.CoverHandle) == window && OffTwiceOver() is { X: >= -2 and <= 2, Y: >= -2 and <= 2 });
                     Assert.That(Bounds(BusyPopup.CoverHandle), Is.EqualTo(window), $"{state}: the cover");
-                    var off = (popup.Left + popup.Right - window.Left - window.Right, popup.Top + popup.Bottom - window.Top - window.Bottom);
-                    Assert.That(Math.Abs(off.Item1) <= 2 && Math.Abs(off.Item2) <= 2, $"{state}: the popup {popup} is off the middle of {window} by {off} (twice over)");
+                    var off = OffTwiceOver();
+                    Assert.That(Math.Max(Math.Abs(off.X), Math.Abs(off.Y)), Is.LessThanOrEqualTo(2), $"{state}: the popup {Bounds(BusyPopup.PopupHandle)} is off the middle of {window}, twice over");
                     Answering(600);
                 }
             }
