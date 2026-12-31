@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using Editors.GltfImportExport.Importing.Importers.GltfToRmv.Helper;
+using GameWorld.Core.Animation;
 using GameWorld.Core.Services;
 using Shared.Core.Games;
 using GameWorld.Core.Services.SceneSaving.Material;
@@ -114,7 +115,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
             {
                 HumanoidScaleCalculator.ScaleTranslations(skeletonData.SkeletonAnimFile, scaleFactor);
                 GltfSourceForwardConverter.ConvertAnimation(skeletonData.SkeletonAnimFile, settings.SourceForwardDirection);
-                pendingFiles.Add(CreateSkeletonEntry(skeletonData.SkeletonName!, skeletonData.SkeletonAnimFile));
+                pendingFiles.AddRange(CreateSkeletonEntries(skeletonData.SkeletonName!, skeletonData.SkeletonAnimFile));
             }
 
             if (settings.ImportMeshes && rmv2File != null)
@@ -371,11 +372,16 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
             return _packFileService.GetActiveGamePackFileContainers().Any(container => container.IsCaPackFile && container.FindFile(path) != null);
         }
 
-        private static NewPackFileEntry CreateSkeletonEntry(string skeletonName, AnimationFile skeleton)
+        // The game reads the inverse bind pose of every skeleton from the .bone_inv_trans_mats beside it.
+        private static NewPackFileEntry[] CreateSkeletonEntries(string skeletonName, AnimationFile skeleton)
         {
-            var fileName = Path.GetFileNameWithoutExtension(skeletonName) + ".anim";
-            var packFile = new PackFile(fileName, new MemorySource(AnimationFile.ConvertToBytes(skeleton)));
-            return new NewPackFileEntry(@"animations\skeletons", packFile);
+            var name = Path.GetFileNameWithoutExtension(skeletonName);
+            var inverseBindPose = GameSkeleton.CreateFromAnimationFile(skeleton, null).CreateInvMatrixFile();
+            return
+            [
+                new NewPackFileEntry(@"animations\skeletons", new PackFile(name + ".anim", new MemorySource(AnimationFile.ConvertToBytes(skeleton)))),
+                new NewPackFileEntry(@"animations\skeletons", new PackFile(name + ".bone_inv_trans_mats", new MemorySource(inverseBindPose.GetBytes()))),
+            ];
         }
 
         // Lower case without spaces: since 6.1 an upper-case letter in a pack path crashes the game.

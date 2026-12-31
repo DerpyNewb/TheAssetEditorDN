@@ -614,7 +614,7 @@ public class RmvMeshBuilderSceneTests
                 Assert.That(rmv.ModelList[0], Has.Length.EqualTo(2));
                 Assert.That(
                     destination.FileList.Keys.Count(path =>
-                        path.StartsWith(@"animations\skeletons\", StringComparison.OrdinalIgnoreCase)),
+                        path.StartsWith(@"animations\skeletons\", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".anim")),
                     Is.EqualTo(1));
             });
         }

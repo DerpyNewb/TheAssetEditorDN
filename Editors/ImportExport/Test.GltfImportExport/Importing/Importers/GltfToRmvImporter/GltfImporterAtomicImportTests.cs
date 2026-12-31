@@ -203,6 +203,7 @@ public class GltfImporterAtomicImportTests
             {
                 Assert.That(result.Succeeded, Is.True, string.Join("; ", result.Errors));
                 Assert.That(destination.FileList.Keys, Has.Member(@"animations\skeletons\my_rig.anim"));
+                Assert.That(destination.FileList.Keys, Has.Member(@"animations\skeletons\my_rig.bone_inv_trans_mats"));
             });
         }
         finally
@@ -683,6 +684,7 @@ public class GltfImporterAtomicImportTests
             var conflictPaths = new[]
             {
                 @"animations\skeletons\test_skeleton.anim",
+                @"animations\skeletons\test_skeleton.bone_inv_trans_mats",
                 $@"models\{baseName}_idle.anim",
                 @"models\tex\mesh_node_base_colour.dds",
                 $@"models\{baseName}.rigid_model_v2",

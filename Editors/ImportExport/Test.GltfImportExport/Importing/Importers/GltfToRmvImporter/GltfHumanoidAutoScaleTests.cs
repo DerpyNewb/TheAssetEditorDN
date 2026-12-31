@@ -63,6 +63,8 @@ public class GltfHumanoidAutoScaleTests
             var headIndex = Array.FindIndex(
                 skeleton.Bones,
                 bone => string.Equals(bone.Name, "head", StringComparison.OrdinalIgnoreCase));
+            var inverseBindPose = AnimInvMatrixFile.Create(
+                destination.FileList[@"animations\skeletons\externalarmature.bone_inv_trans_mats"].DataSource.ReadDataAsChunk()).MatrixList;
             var vertex = model.ModelList[0][0].Mesh.VertexList[0];
             var unscaledVertex = unscaledModel.ModelList[0][0].Mesh.VertexList[0];
 
@@ -81,6 +83,9 @@ public class GltfHumanoidAutoScaleTests
                 Assert.That(
                     skeleton.AnimationParts[0].DynamicFrames[0].Transforms[headIndex].Y,
                     Is.EqualTo(2).Within(0.0001f));
+                // The head stands at (0, 2, 0) once scaled, so its inverse takes it back by that much. Stored column by column.
+                Assert.That(inverseBindPose, Has.Length.EqualTo(skeleton.Bones.Length));
+                Assert.That(inverseBindPose[headIndex].M24, Is.EqualTo(-2).Within(0.0001f));
                 Assert.That(
                     animation.AnimationParts[0].DynamicFrames[^1].Transforms[0].Y,
                     Is.EqualTo(1).Within(0.0001f));
