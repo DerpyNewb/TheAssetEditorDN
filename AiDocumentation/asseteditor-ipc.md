@@ -173,18 +173,22 @@ request is answered while it is open.
   is how far off the worst frame ended, in metres, and `jointLimits` says which limits were used
 - A humanoid hand (`hand_left` or `hand_right` on a `lowerarm`, whatever stands before the name) that `reach` moves gets
   a natural wrist. The forearm's roll bone turns as far as the hand does, as in CA's clips, so the sleeve does not wring. Where
-  the wrist would bend more than 60 degrees, or twist past 35 inward or 120 outward, the elbow swings up to 45 degrees to one
-  side for the whole range, and a hand given no rotation turns back to those angles. A hand that was further already may stay
-  so. A rotation you asked for, or a grip, is always kept. The reply's `wrist` has the `bend` and `twist` of the worst `frame`,
-  `unusual` when CA's clips hardly ever go that far, and `elbowTurned`. With the editor's joint limits off only the roll bone
-  follows. `set` turns nothing but the bones it is given
+  the wrist would bend more than 60 degrees, or twist past 35 inward or 120 outward, the elbow swings up to 45 degrees either
+  way, smoothly from frame to frame, and a hand given no rotation turns back to those angles. The elbow may start to swing a
+  few frames early, so give `reach` the whole range in one request rather than frame by frame. A hand that was further already
+  may stay so. A rotation you asked for, or a grip, is always kept. The reply's `wrist` has the `bend` and `twist` of the worst
+  `frame`, `unusual` when CA's clips hardly ever go that far, and `elbowTurned`. With the editor's joint limits off only the
+  roll bone follows. The fore legs of horses, wolves, dragons and the like have the same names and no such wrist. `set` turns
+  nothing but the bones it is given
 - `fade` eases the change out over that many frames on either side, added to the motion that is there. Between two written
   frames closer together than that, one change hands over to the other. It stops at the ends of the clip, unless `loop` is
   `true`: then it carries on round the end, and a change to the first frame is the last one's too. `loop` is refused for a clip
-  that does not end on the pose it starts with, the root's travel aside. Half of CA's attacks end so as well and do not loop
+  that does not end on the pose it starts with, the root's travel and the prop bones aside. Over half of CA's walks and runs
+  are refused, mostly because their last frame comes just before that pose. Half of CA's attacks end on it and do not loop
 - `check`: looks through the whole clip and changes nothing. `findings` has at most `limit` (default 50) of the `found`, those the
   loaded clip did not have first. Each has the `check`, the `bone`, its first and last `frames`, the `worst` value with its `frame`,
-  `limit` and `unit`, and `loaded`, the worst the loaded clip has on the same frames. CA's own clips pass these limits too,
+  `limit` and `unit`, and `loaded`, the worst the loaded clip has on the same frames. It is null when frames were added or
+  removed since, or when the loaded wrist is bent too far there to read its twist. CA's own clips pass these limits too,
   attacks most of all, so compare `worst` with `loaded`. `checked` and `skipped` say what was looked at and what could not be.
   A prop the game hides with its weapon flags or a `WEAPON_ON` tag is still shown here, and so is measured. It does not see
   arms or weapons passing through bodies
@@ -192,9 +196,9 @@ request is answered while it is open.
   | `check` | Found when |
   |---|---|
   | `wrist bend` | over 80 degrees away from the forearm |
-  | `wrist twist` | over 135 degrees outward or 55 inward about the forearm (inward is negative), read while the bend is under 60 |
+  | `wrist twist` | over 135 degrees outward or 55 inward about the forearm, read while the bend is under 60. Inward is negative, down to -140, and past that it counts as outward, up to 220 |
   | `sleeve twist` | the hand and the forearm's roll bone are over 90 degrees apart |
-  | `knee flip` | the thigh turns over 60 degrees about itself in 1/20 s |
+  | `knee flip` | the thigh turns over 60 degrees about itself in 1/20 s. `bone` is the shin, which shows it |
   | `foot slide` | a foot flat on the ground is over 5 cm from where it was set down |
   | `feet off the ground` | the lower of both feet is over 5 cm up. A jump, a fall or a run has this too |
   | `below the ground` | the lowest vertex of a bone's part of the shown meshes, weapons included, is over 5 cm under the ground |

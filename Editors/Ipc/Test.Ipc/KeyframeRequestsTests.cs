@@ -286,10 +286,7 @@ namespace Test.Ipc
         [Test]
         public void Check_MeasuresTheGroundOnWhatIsDrawn_AWeaponIncluded()
         {
-            var pack = _runner.PackFileService.GetActiveContainer() ?? _runner.PackFileService.GetAllPackfileContainers().Last();
-            _runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"variantmeshes\derpy", PackFile.CreateFromASCII("karl.variantmeshdefinition", $"<VARIANT_MESH model=\"{KarlRmv}\"><SLOT name=\"weapon_1\" attach_point=\"be_prop_0\"><VARIANT_MESH model=\"{Hammer}\" /></SLOT></VARIANT_MESH>"))]);
-            Keyframe("open", x => (x.Path, x.Animation) = (@"variantmeshes\derpy\karl.variantmeshdefinition", Idle));
-            var editor = _runner.GetRequiredServiceInCurrentEditorScope<AnimationKeyframeEditorViewModel>();
+            var editor = OpenKarlWithHisHammer();
             var poses = Poses("local", 10, 10, "animroot", "be_prop_0");
             // Down by 40 cm and leaning, so that what lies under the ground is not all of one bone
             (poses[0].Bones!["animroot"][1], poses[0].Bones!["animroot"][5], poses[0].Bones!["animroot"][6]) = (-0.4f, 0.1f, 0.995f);
@@ -317,6 +314,31 @@ namespace Test.Ipc
             Assert.That(drawn.Count(x => x.Weapon), Is.GreaterThan(0), "precondition: the hammer hangs on the prop bone");
             Assert.That(found["be_prop_0"], Is.EqualTo(drawn.Where(x => x.Weapon).Max(x => x.Depth)).Within(1e-3));
             Assert.That(found.Where(x => x.Key != "be_prop_0").Max(x => x.Value), Is.EqualTo(drawn.Where(x => x.Weapon == false).Max(x => x.Depth)).Within(1e-3));
+        }
+
+        AnimationKeyframeEditorViewModel OpenKarlWithHisHammer()
+        {
+            var pack = _runner.PackFileService.GetActiveContainer() ?? _runner.PackFileService.GetAllPackfileContainers().Last();
+            _runner.PackFileService.AddFilesToPack(pack, [new NewPackFileEntry(@"variantmeshes\derpy", PackFile.CreateFromASCII("karl.variantmeshdefinition", $"<VARIANT_MESH model=\"{KarlRmv}\"><SLOT name=\"weapon_1\" attach_point=\"be_prop_0\"><VARIANT_MESH model=\"{Hammer}\" /></SLOT></VARIANT_MESH>"))]);
+            Keyframe("open", x => (x.Path, x.Animation) = (@"variantmeshes\derpy\karl.variantmeshdefinition", Idle));
+            return _runner.GetRequiredServiceInCurrentEditorScope<AnimationKeyframeEditorViewModel>();
+        }
+
+        // Such a mesh stays put whatever the clip does
+        [Test]
+        public void Check_DoesNotCountAMeshThatMovesWithNoBone()
+        {
+            var editor = OpenKarlWithHisHammer();
+            int Vertices() => int.Parse(((EditorRequests.CheckResult)Ok(new IpcRequest { Action = "keyframe", Name = "check" }).Data!).Checked.Single(x => x.StartsWith("below the ground")).Split(' ')[^2]);
+            var all = Vertices();
+            var hammer = Meshes(editor.Rider.ModelNode).Where(x => x.AttachmentPointName == "be_prop_0").ToList();
+            Assert.That(hammer.Select(x => x.Geometry.VertexFormat), Is.Not.Empty.And.All.EqualTo(Shared.GameFormats.RigidModel.UiVertexFormat.Static), "precondition");
+
+            hammer.ForEach(x => x.AttachmentBoneResolver = null);
+
+            Assert.That(Vertices(), Is.EqualTo(all - hammer.Sum(x => x.Geometry.VertexCount())));
+
+            static IEnumerable<Rmv2MeshNode> Meshes(ISceneNode node) => node.Children.Where(x => x.IsVisible).SelectMany(Meshes).Concat(node is Rmv2MeshNode mesh ? [mesh] : []);
         }
 
         static readonly object[] Impossible =

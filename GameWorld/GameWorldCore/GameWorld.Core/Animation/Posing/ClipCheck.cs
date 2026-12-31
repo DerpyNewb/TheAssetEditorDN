@@ -10,8 +10,8 @@ namespace GameWorld.Core.Animation.Posing
 {
     /// <summary>
     /// Looks through a clip for what makes a hand-made one look wrong: wrists CA's clips hardly ever have, sleeves that wring,
-    /// knees that flip, feet that slide or leave the ground, and anything below it. The limits are measured on 1,244 clips of
-    /// CA's seven main humanoid skeletons, but some of those pass them too, so each finding has the loaded clip's own value beside it.
+    /// knees that flip, feet that slide or leave the ground, and anything below it. The limits are measured on the clips of CA's
+    /// seven main humanoid skeletons, but some of those pass them too, so each finding has the loaded clip's own value beside it.
     /// </summary>
     public static partial class ClipCheck
     {
@@ -28,7 +28,8 @@ namespace GameWorld.Core.Animation.Posing
 
         /// <param name="Frames">First and last, both included.</param>
         /// <param name="Frame">The worst one, where <paramref name="Worst"/> is read.</param>
-        /// <param name="Loaded">The worst the loaded clip has on the same frames; null when frames were added or removed since.</param>
+        /// <param name="Loaded">The worst the loaded clip has on the same frames; null when frames were added or removed since, or it has a
+        /// wrist there bent too far to read its twist.</param>
         public sealed record Finding(string Check, string Bone, int[] Frames, int Frame, float Worst, float Limit, string Unit, float? Loaded);
 
         /// <param name="Checked">What was looked at, and <paramref name="Skipped"/> what could not be, and why.</param>
@@ -53,7 +54,7 @@ namespace GameWorld.Core.Animation.Posing
             var onFoot = figures.Where(x => StandsIn(worlds, x) || loadedWorlds != null && StandsIn(loadedWorlds, x)).ToList();
 
             Say("wrists", wrists.Select(x => x.Hand));
-            Say("knees", thighs);
+            Say("knees", thighs.Select(ShinOf));
             Say("feet", onFoot.SelectMany(x => x).Select(x => x.Ankle));
             var riding = figures.Except(onFoot).ToList();
             if (riding.Count > 0)
@@ -61,7 +62,7 @@ namespace GameWorld.Core.Animation.Posing
             // The ground of a rider's clip is wherever the mount is
             if (meshes.Count == 0 || figures.Count > 0 && onFoot.Count == 0)
             {
-                skipped.Add(meshes.Count == 0 ? "below the ground: no mesh is shown" : "below the ground: nobody stands on it");
+                skipped.Add(meshes.Count == 0 ? "below the ground: no mesh that moves with the bones is shown" : "below the ground: nobody stands on it");
                 meshes = [];
             }
             else
@@ -85,6 +86,8 @@ namespace GameWorld.Core.Animation.Posing
             return new Report(findings.OrderByDescending(x => x.IsNew).ThenByDescending(x => x.Share).Select(x => x.Finding).ToList(), done, skipped);
 
             bool IsShin(int bone) => skeleton.BoneNames[bone].Contains("lowerleg");
+
+            int ShinOf(int thigh) => skeleton.GetDirectChildBones(thigh).First(IsShin);
 
             int ToeOf(int foot) => skeleton.GetDirectChildBones(foot).Where(x => skeleton.BoneNames[x].Contains("toe")).DefaultIfEmpty(foot).First();
 
@@ -121,8 +124,8 @@ namespace GameWorld.Core.Animation.Posing
 
                 foreach (var thigh in thighs)
                 {
-                    var shin = skeleton.GetDirectChildBones(thigh).First(IsShin);
-                    var perTwentieth = 50_000f / Math.Max(1, of.MicrosecondsPerFrame);
+                    var shin = ShinOf(thigh);
+                    var perTwentieth = PoseEdit.FramesPerTwentieth(of);
                     Add("knee flip", shin, "degrees in 1/20 s", Each(x => x == 0 ? 0 : TurnedAboutItself(frames[x - 1], frames[x], thigh, shin) * perTwentieth), x => x - KneeLimit);
                 }
 

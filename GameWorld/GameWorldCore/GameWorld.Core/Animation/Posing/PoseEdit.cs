@@ -42,12 +42,13 @@ namespace GameWorld.Core.Animation.Posing
             return Vector3.Distance(TransformBoneCommand.WorldTransform(frame, skeleton, pin.Bone).Translation, pin.Target);
         }
 
-        const float MostElbowTurn = 45, ElbowStep = 3, ElbowCost = 0.15f;
+        // What a degree of the elbow's turn, and one of its speed in 1/20 s, weigh against a degree of the wrist's past its range
+        const float MostElbowTurn = 45, ElbowCost = 0.15f, ElbowSpeedCost = 0.7f;
 
         /// <summary>
-        /// <see cref="Reach"/> on every frame of <paramref name="goals"/>. The forearm's roll bone turns with a hand, as it does in
-        /// CA's clips, so the sleeve does not wring. With <paramref name="easeWrist"/> the elbow also swings round, to one side for
-        /// the whole range, where the wrist would leave the range CA's clips keep to, and a hand given no rotation turns back into it.
+        /// <see cref="Reach"/> on every frame of <paramref name="goals"/>, which are in order. The forearm's roll bone turns with a
+        /// hand, as it does in CA's clips, so the sleeve does not wring. With <paramref name="easeWrist"/> the elbow also swings
+        /// round where the wrist would leave the range CA's clips keep to, and a hand given no rotation turns back into it.
         /// </summary>
         public static Reached ReachAcross(AnimationClip clip, GameSkeleton skeleton, int bone, int endBone, IReadOnlyList<ReachGoal> goals, JointLimits? limits, bool easeWrist)
         {
@@ -66,10 +67,10 @@ namespace GameWorld.Core.Animation.Posing
             var elbow = 0f;
             if (easeWrist && LimbSwivel.TryGetChain(skeleton, bone, out _, out var top) && TransformBoneCommand.InverseKinematicsChain(skeleton, bone, endBone).Contains(top))
             {
-                var ways = new[] { 1, -1 }.Select(way => goals.Select((x, i) => EasiestElbow(clip.DynamicFrames[x.Frame], skeleton, wrist, Wrist.Easy(was[i]), way, limits)).ToList());
-                var turns = ways.MinBy(x => x.Sum(turn => turn.Cost))!;
+                var closed = goals[0].Frame == 0 && goals[^1].Frame == clip.DynamicFrames.Count - 1 && Loops(clip, skeleton);
+                var turns = EasiestElbow(clip, skeleton, wrist, goals.Select(x => x.Frame).ToArray(), was, limits, closed);
                 for (var i = 0; i < goals.Count; i++)
-                    elbow = Math.Max(elbow, Math.Abs(TurnElbow(clip.DynamicFrames[goals[i].Frame], skeleton, bone, turns[i].Degrees, limits)));
+                    elbow = Math.Max(elbow, Math.Abs(TurnElbow(clip.DynamicFrames[goals[i].Frame], skeleton, bone, turns[i], limits)));
             }
 
             var worst = (Twist: 0f, Bend: 0f, Frame: 0, Over: float.MinValue);
@@ -86,36 +87,73 @@ namespace GameWorld.Core.Animation.Posing
             return new Reached(missedBy, missedMostOn, new ReachedWrist(worst.Bend, worst.Twist, worst.Frame, worst.Over > 0, elbow));
         }
 
-        // The turn that brings the wrist nearest its range. Turning costs a little too, so the elbow stays where it is for a wrist
-        // that is fine, and moves smoothly from frame to frame for one that is not.
-        static (float Degrees, float Cost) EasiestElbow(KeyFrame frame, GameSkeleton skeleton, Wrist wrist, Wrist.Range range, int way, JointLimits? limits)
+        // The turn on each frame that brings the wrist nearest its range. Turning costs a little too, so the elbow stays where it is
+        // for a wrist that is fine, and so does turning fast, so it never jumps from one frame to the next.
+        static float[] EasiestElbow(AnimationClip clip, GameSkeleton skeleton, Wrist wrist, int[] frames, IReadOnlyList<(float Twist, float Bend)> was, JointLimits? limits, bool closed)
         {
-            float Cost(float degrees)
-            {
-                var pose = frame.Clone();
-                var turned = TurnElbow(pose, skeleton, wrist.Hand, degrees * way, limits);
-                var over = Math.Max(0, range.Over(wrist.Measure(pose)));
-                return over * over + turned * turned * ElbowCost * ElbowCost;
-            }
+            var turns = new float[frames.Length];
+            if (frames.Zip(was).All(x => Wrist.Easy(x.Second).Over(wrist.Measure(clip.DynamicFrames[x.First])) <= 0))
+                return turns;
 
-            var (best, cost) = (0f, Cost(0));
-            if (cost == 0)
-                return (0, 0);
-            for (var step = ElbowStep; step <= MostElbowTurn; step += ElbowStep)
+            foreach (var (step, each) in new[] { (3f, 15), (0.5f, 6) })
             {
-                if (Cost(step) is var here && here < cost)
-                    (best, cost) = (step, here);
+                var choices = turns.Select(about => Enumerable.Range(-each, 2 * each + 1).Select(x => Math.Clamp(about + x * step, -MostElbowTurn, MostElbowTurn)).ToArray()).ToArray();
+                turns = Smoothest(choices, choices.Select((x, i) => x.Select(degrees => Cost(i, degrees)).ToArray()).ToArray(), frames, FramesPerTwentieth(clip), closed);
             }
-            for (var step = ElbowStep / 2; step > 0.05f; step /= 2)
+            return turns;
+
+            float Cost(int i, float degrees)
             {
-                foreach (var near in new[] { best - step, best + step }.Where(x => x is >= 0 and <= MostElbowTurn))
+                var pose = clip.DynamicFrames[frames[i]].Clone();
+                var beyondLimits = degrees - TurnElbow(pose, skeleton, wrist.Hand, degrees, limits);
+                var over = Math.Max(0, Wrist.Easy(was[i]).Over(wrist.Measure(pose)));
+                return over * over + degrees * degrees * ElbowCost * ElbowCost + beyondLimits * beyondLimits;
+            }
+        }
+
+        // The cheapest way through the choices, one on each frame, with the speed between them. A closed one ends on the choice it starts with.
+        static float[] Smoothest(float[][] choices, float[][] costs, int[] frames, float framesPerTwentieth, bool closed)
+        {
+            var (cheapest, best) = (float.PositiveInfinity, Array.Empty<float>());
+            foreach (var start in closed ? Enumerable.Range(0, choices[0].Length) : [-1])
+            {
+                var total = costs[0].Select((x, i) => start == -1 || i == start ? x : float.PositiveInfinity).ToArray();
+                var from = new int[choices.Length][];
+                for (var i = 1; i < choices.Length; i++)
                 {
-                    if (Cost(near) is var here && here < cost)
-                        (best, cost) = (near, here);
+                    var perFrame = ElbowSpeedCost * framesPerTwentieth / (frames[i] - frames[i - 1]);
+                    var next = new float[choices[i].Length];
+                    from[i] = new int[choices[i].Length];
+                    for (var to = 0; to < next.Length; to++)
+                    {
+                        next[to] = float.PositiveInfinity;
+                        for (var x = 0; x < total.Length; x++)
+                        {
+                            var speed = (choices[i][to] - choices[i - 1][x]) * perFrame;
+                            if (total[x] + speed * speed < next[to])
+                                (next[to], from[i][to]) = (total[x] + speed * speed, x);
+                        }
+                        next[to] += costs[i][to];
+                    }
+                    total = next;
+                }
+
+                var end = start != -1 ? start : Array.IndexOf(total, total.Min());
+                if (total[end] >= cheapest)
+                    continue;
+                (cheapest, best) = (total[end], new float[choices.Length]);
+                for (var i = choices.Length - 1; i >= 0; i--)
+                {
+                    best[i] = choices[i][end];
+                    end = i > 0 ? from[i][end] : end;
                 }
             }
-            return (best * way, cost);
+            return best;
         }
+
+        /// <summary>How many of the clip's frames a twentieth of a second has; one when it has no play time.</summary>
+        internal static float FramesPerTwentieth(AnimationClip clip) =>
+            clip.DynamicFrames.Count > 1 && clip.PlayTimeUs > 0 ? 50_000f * (clip.DynamicFrames.Count - 1) / clip.PlayTimeUs : 1;
 
         // The hand stays where it is and faces the way it does. Returns the degrees the limits allowed.
         static float TurnElbow(KeyFrame frame, GameSkeleton skeleton, int hand, float degrees, JointLimits? limits)
@@ -128,11 +166,14 @@ namespace GameWorld.Core.Animation.Posing
             return turned;
         }
 
-        /// <summary>Whether the clip ends on the pose it starts with, the root's travel aside: the same within 2 degrees and 5 mm.</summary>
-        public static bool Loops(AnimationClip clip)
+        /// <summary>
+        /// Whether the clip ends on the pose it starts with, the root's travel aside: the same within 2 degrees and 5 mm. The prop
+        /// bones, which hang from the root alone, are not looked at: CA leaves those a clip does not use wherever they were.
+        /// </summary>
+        public static bool Loops(AnimationClip clip, GameSkeleton skeleton)
         {
             var (first, last) = (clip.DynamicFrames[0], clip.DynamicFrames[^1]);
-            return clip.DynamicFrames.Count > 2 && Enumerable.Range(1, first.Rotation.Count - 1).All(x =>
+            return clip.DynamicFrames.Count > 2 && Enumerable.Range(1, first.Rotation.Count - 1).Where(x => skeleton.GetParentBoneIndex(x) != 0 || skeleton.GetDirectChildBones(x).Count > 0).All(x =>
                 Vector3.Distance(first.Position[x], last.Position[x]) < 0.005f &&
                 Math.Abs(Quaternion.Dot(Quaternion.Normalize(first.Rotation[x]), Quaternion.Normalize(last.Rotation[x]))) > MathF.Cos(MathHelper.ToRadians(1)));
         }

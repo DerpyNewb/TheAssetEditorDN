@@ -88,13 +88,30 @@ namespace GameWorld.Core.Test.Animation.Posing
                 clip.DynamicFrames.Add(BindFrame(skeleton));
             clip.DynamicFrames[2].Rotation[Upper] = Turn(1, 0, 0);
             clip.DynamicFrames[4].Position[Root] = new Vector3(0, 0, 3);
-            Assert.That(PoseEdit.Loops(clip), Is.True);
+            Assert.That(PoseEdit.Loops(clip, skeleton), Is.True);
 
             clip.DynamicFrames[4].Rotation[Upper] = Turn(0.05f, 0, 0);
-            Assert.That(PoseEdit.Loops(clip), Is.False);
+            Assert.That(PoseEdit.Loops(clip, skeleton), Is.False);
             clip.DynamicFrames[4] = BindFrame(skeleton);
             clip.DynamicFrames[4].Position[Pelvis] += new Vector3(0, 0.01f, 0);
-            Assert.That(PoseEdit.Loops(clip), Is.False);
+            Assert.That(PoseEdit.Loops(clip, skeleton), Is.False);
+        }
+
+        [Test]
+        public void AClipLoops_WhateverItsPropBonesDo()
+        {
+            // CA leaves the prop bones a clip does not use wherever they were
+            var skeleton = Build(new("animroot", Shared.GameFormats.Animation.AnimationFile.BoneIndexNoParent, Vector3.Zero), new("root", 0, Vector3.UnitY),
+                new("spine_0", 1, Vector3.UnitY), new("be_prop_0", 0, Vector3.UnitX));
+            var clip = new AnimationClip();
+            for (var i = 0; i < 5; i++)
+                clip.DynamicFrames.Add(BindFrame(skeleton));
+            clip.DynamicFrames[4].Position[3] += new Vector3(0, 0, 2);
+            clip.DynamicFrames[4].Rotation[3] = Turn(1, 0, 0);
+            Assert.That(PoseEdit.Loops(clip, skeleton), Is.True);
+
+            clip.DynamicFrames[4].Position[2] += new Vector3(0, 0, 0.02f);
+            Assert.That(PoseEdit.Loops(clip, skeleton), Is.False);
         }
 
         [Test]

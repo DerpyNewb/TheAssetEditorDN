@@ -12,12 +12,12 @@ namespace GameWorld.Core.Animation.Posing
     {
         readonly Vector4[] _positions;
         readonly (int Bone, float Weight)[][] _weights;
-        // The bone each vertex is counted to
+        // The bone each vertex is counted to; -1 for one that moves with none, which no clip can put below the ground
         readonly int[] _owner;
         readonly Func<Matrix, Matrix> _place;
         readonly int _attachedTo;
 
-        public int VertexCount => _positions.Length;
+        public int VertexCount { get; }
 
         GroundMesh(Rmv2MeshNode node, ISceneNode model, GameSkeleton skeleton)
         {
@@ -45,6 +45,7 @@ namespace GameWorld.Core.Animation.Posing
                 _weights[i] = [.. used];
                 _owner[i] = _attachedTo != -1 ? _attachedTo : used.Count > 0 ? used.MaxBy(x => x.Weight).Bone : -1;
             }
+            VertexCount = _owner.Count(x => x != -1);
         }
 
         public static List<GroundMesh> Under(ISceneNode model, GameSkeleton skeleton)
@@ -57,8 +58,8 @@ namespace GameWorld.Core.Animation.Posing
             {
                 if (node.IsVisible == false)
                     return;
-                if (node is Rmv2MeshNode mesh)
-                    meshes.Add(new GroundMesh(mesh, model, skeleton));
+                if (node is Rmv2MeshNode mesh && new GroundMesh(mesh, model, skeleton) is { VertexCount: > 0 } posed)
+                    meshes.Add(posed);
                 foreach (var child in node.Children)
                     Visit(child);
             }

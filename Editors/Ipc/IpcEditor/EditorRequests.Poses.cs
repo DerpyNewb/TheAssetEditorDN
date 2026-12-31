@@ -139,7 +139,7 @@ namespace Editors.Ipc
             var (fade, loops) = (request.Fade ?? 0, request.Loop == true);
             if (fade < 0 || fade > clip.DynamicFrames.Count)
                 throw new ArgumentException($"fade is 0 to {clip.DynamicFrames.Count} frames");
-            if (loops && PoseEdit.Loops(clip) == false)
+            if (loops && PoseEdit.Loops(clip, editor.Skeleton) == false)
                 throw new ArgumentException("loop is for a clip that ends on the pose it starts with, and this one does not");
 
             var frames = written.Values.SelectMany(x => x).ToHashSet();

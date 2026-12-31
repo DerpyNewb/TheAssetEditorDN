@@ -26,7 +26,7 @@ namespace GameWorld.Core.Test.Animation.Posing
             var clip = new AnimationClip();
             for (var i = 0; i < frames; i++)
                 clip.DynamicFrames.Add(BindFrame(Man));
-            clip.PlayTimeInSec = frames / 20f;
+            clip.PlayTimeInSec = (frames - 1) / 20f;
             return clip;
         }
 
@@ -40,8 +40,8 @@ namespace GameWorld.Core.Test.Animation.Posing
             var report = Check(Standing());
 
             Assert.That(report.Findings, Is.Empty);
-            Assert.That(report.Checked, Is.EqualTo(new[] { "wrists hand_left, hand_right", "knees upperleg_left, upperleg_right", "feet foot_left, foot_right" }));
-            Assert.That(report.Skipped, Is.EqualTo(new[] { "below the ground: no mesh is shown" }));
+            Assert.That(report.Checked, Is.EqualTo(new[] { "wrists hand_left, hand_right", "knees lowerleg_left, lowerleg_right", "feet foot_left, foot_right" }));
+            Assert.That(report.Skipped, Is.EqualTo(new[] { "below the ground: no mesh that moves with the bones is shown" }));
         }
 
         [Test]
@@ -103,10 +103,38 @@ namespace GameWorld.Core.Test.Animation.Posing
         public void AKnee_IsJudgedByTheSecond_NotByTheFrame(int framesPerSecond, bool flips)
         {
             var clip = Standing();
-            clip.PlayTimeInSec = 40f / framesPerSecond;
+            clip.PlayTimeInSec = 39f / framesPerSecond;
             clip.DynamicFrames[12].Rotation[ThighLeft] = About(Vector3.UnitY, 40);
 
             Assert.That(Check(clip).Findings.Any(x => x.Check == "knee flip"), Is.EqualTo(flips));
+        }
+
+        [TestCase(55, false), TestCase(65, true)]
+        public void AKnee_IsJudgedAlikeInAShortClip(float turned, bool flips)
+        {
+            var clip = Standing(4);
+            clip.DynamicFrames[2].Rotation[ThighLeft] = clip.DynamicFrames[3].Rotation[ThighLeft] = About(Vector3.UnitY, turned);
+
+            Assert.That(Check(clip).Findings.Any(x => x.Check == "knee flip"), Is.EqualTo(flips));
+        }
+
+        [Test]
+        public void ARun_GoesOnOverADipOfTwoFrames_ButNotOfThree()
+        {
+            var clip = Standing();
+            foreach (var frame in new[] { 5, 6, 9, 13 })
+                clip.DynamicFrames[frame].Rotation[HandLeft] = About(Vector3.UnitZ, 95);
+
+            Assert.That(Check(clip).Findings.Select(x => (x.Frames[0], x.Frames[1])), Is.EquivalentTo(new[] { (5, 9), (13, 13) }));
+        }
+
+        [Test]
+        public void ATwist_IsNotReadOnAWristThatIsBentTooFarToTell()
+        {
+            var clip = Standing();
+            clip.DynamicFrames[3].Rotation[HandLeft] = About(Vector3.UnitZ, 65) * About(Vector3.UnitX, 150);
+
+            Assert.That(Check(clip).Findings, Is.Empty);
         }
 
         [Test]
