@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +12,7 @@ using Microsoft.Xna.Framework;
 using Serilog;
 using Shared.CoreLog;
 using Shared.Core.Misc;
+using Shared.Core.PackFiles.Models.Containers;
 using Shared.GameFormats.Animation;
 
 namespace GameWorld.Core.Animation.Posing
@@ -18,7 +20,8 @@ namespace GameWorld.Core.Animation.Posing
     /// <summary>
     /// Joint limits measured from CA's clips, cached per skeleton. <c>&lt;skeleton&gt;.json</c> holds the measured limits and the
     /// stamp of the CA packs they came from, so a game patch makes them stale; <c>&lt;skeleton&gt;.overrides.json</c> holds the
-    /// author's per-bone changes, which a re-measure never touches. Both are keyed by bone name, not index.
+    /// author's per-bone changes, which a re-measure never touches. Both are keyed by bone name, not index. A skeleton CA has no
+    /// clips for borrows the limits of the CA skeletons it was made from, and has an overrides file at most.
     /// </summary>
     public sealed class JointLimitStore(ISkeletonAnimationLookUpHelper lookup, string folder)
     {
@@ -26,6 +29,9 @@ namespace GameWorld.Core.Animation.Posing
 
         static readonly ILogger Logger = Logging.Create<JointLimitStore>();
         static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+        // Reading CA's 471 skeletons to find them takes a second, and putting one bone's limit back asks again
+        readonly ConditionalWeakTable<GameSkeleton, List<JointLimitDonors.Donor>> _donors = [];
 
         sealed class LimitDto
         {
@@ -49,13 +55,21 @@ namespace GameWorld.Core.Animation.Posing
         public JointLimits? TryLoad(GameSkeleton skeleton)
         {
             var measured = Read(MeasuredPath(skeleton));
-            if (measured == null || measured.Stamp == null || measured.Stamp != Stamp(CaReferences(skeleton)))
+            if (measured?.Stamp == null)
+                return Borrow(skeleton, TryLoad);
+            if (measured.Stamp != Stamp(CaReferences(skeleton)))
                 return null;
             return ApplyOverrides(skeleton, ToLimits(skeleton, measured));
         }
 
-        /// <summary>Measures every CA clip for the skeleton and caches the result. Null, with nothing written, when there are none.</summary>
-        public Task<JointLimits?> MeasureAsync(GameSkeleton skeleton, IProgress<int>? progress, CancellationToken cancel) => Task.Run(() =>
+        /// <summary>
+        /// Measures every CA clip for the skeleton and caches the result. With none, measures the CA skeletons it was made from, those
+        /// not cached yet. Null, with nothing written, when there are none of those either.
+        /// </summary>
+        public Task<JointLimits?> MeasureAsync(GameSkeleton skeleton, IProgress<int>? progress, CancellationToken cancel) =>
+            Task.Run(() => Measure(skeleton, progress, cancel) ?? Borrow(skeleton, x => TryLoad(x) ?? Measure(x, progress, cancel)), cancel);
+
+        JointLimits? Measure(GameSkeleton skeleton, IProgress<int>? progress, CancellationToken cancel)
         {
             var references = CaReferences(skeleton);
             cancel.ThrowIfCancellationRequested();
@@ -78,7 +92,39 @@ namespace GameWorld.Core.Animation.Posing
                 Logger.Warning("Joint limits for {Skeleton} measured but not cached: {Error}", skeleton.SkeletonName, e.Message);
             }
             return ApplyOverrides(skeleton, measured);
-        }, cancel);
+        }
+
+        JointLimits? Borrow(GameSkeleton skeleton, Func<GameSkeleton, JointLimits?> limitsOf)
+        {
+            var donors = _donors.GetValue(skeleton, FindDonors);
+            if (donors.Count == 0)
+                return null;
+
+            var borrowed = new Dictionary<int, BoneLimit>();
+            foreach (var donor in donors)
+            {
+                if (limitsOf(donor.Skeleton) is not { } limits)
+                    return null;
+                foreach (var (bone, theirs) in donor.Bones)
+                {
+                    // Its bone may have another child first, and so another axis of its own
+                    if (limits.TryGet(theirs, out var limit))
+                        borrowed[bone] = limit with { Axis = SwingTwist.BoneAxis(donor.Skeleton, theirs) };
+                }
+            }
+            var source = "borrowed from " + string.Join(" and ", donors.Select(x => x.Skeleton.SkeletonName).Distinct());
+            return ApplyOverrides(skeleton, new JointLimits(skeleton.SkeletonName, borrowed, source));
+        }
+
+        List<JointLimitDonors.Donor> FindDonors(GameSkeleton skeleton)
+        {
+            var clips = lookup.CountCaAnimationsBySkeleton();
+            if (clips.ContainsKey(skeleton.SkeletonName))
+                return [];
+            var candidates = clips.OrderBy(x => x.Key).Select(x => (File: lookup.GetSkeletonFileFromName(x.Key), Clips: x.Value))
+                .Where(x => x.File != null).Select(x => (new GameSkeleton(x.File!, null!), x.Clips));
+            return JointLimitDonors.Find(skeleton, candidates);
+        }
 
         /// <summary>Overrides one bone's limit; a null limit makes the bone free.</summary>
         public void SaveOverride(GameSkeleton skeleton, int bone, BoneLimit? limit)
@@ -123,13 +169,16 @@ namespace GameWorld.Core.Animation.Posing
             }
         }
 
+        // Raise it with every change to what the measurer makes of the same clips, so files from the old one are measured again
+        const int MeasurerVersion = 2;
+
         /// <summary>The newest write time among the CA packs the clips come from; it changes with a game patch.</summary>
         static string Stamp(List<AnimationReference> references)
         {
-            var newest = references.Select(x => x.Container.SystemFilePath).Distinct()
-                .Where(x => x != null && File.Exists(x)).Select(x => File.GetLastWriteTimeUtc(x!))
+            var newest = references.Select(x => x.Container).Distinct().SelectMany(x => x.PathsOnDisk()).Distinct()
+                .Where(File.Exists).Select(File.GetLastWriteTimeUtc)
                 .DefaultIfEmpty(DateTime.MinValue).Max();
-            return newest.ToString("o", CultureInfo.InvariantCulture) + "/" + references.Count;
+            return newest.ToString("o", CultureInfo.InvariantCulture) + "/" + references.Count + "/v" + MeasurerVersion;
         }
 
         JointLimits ApplyOverrides(GameSkeleton skeleton, JointLimits limits)

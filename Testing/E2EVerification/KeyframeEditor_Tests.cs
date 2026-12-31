@@ -388,6 +388,7 @@ namespace Test.E2EVerification
             public List<AnimationReference> CopyAnimationsForSkeleton(string skeletonName) => clips(Interlocked.Increment(ref _calls)).ToList();
             public ObservableCollection<AnimationReference> GetAnimationsForSkeleton(string skeletonName) => [];
             public AnimationReference? FindAnimationRefFromPackFile(Shared.Core.PackFiles.Models.PackFile animation) => null;
+            public IReadOnlyDictionary<string, int> CountCaAnimationsBySkeleton() => new Dictionary<string, int>();
             public ObservableCollection<string> GetAllSkeletonFileNames() => [];
             public Shared.GameFormats.Animation.AnimationFile? GetSkeletonFileFromName(string skeletonName) => null;
             public void Dispose() { }
@@ -751,12 +752,26 @@ namespace Test.E2EVerification
             }), beforeMesh: x => x.UseJointLimits.Value = false);
             Assert.That(PumpUntil(() => editor.JointLimitsTask.IsCompleted), Is.True);
             Assert.That(lookups, Is.Zero, "nothing read with the box unchecked");
+            Assert.That(editor.JointLimitStatus.Value, Does.Contain("off"));
 
             editor.UseJointLimits.Value = true;
             Assert.That(PumpUntil(() => editor.JointLimitsTask.IsCompleted), Is.True);
 
             Assert.That(lookups, Is.GreaterThan(0));
             Assert.That(editor.JointLimitStatus.Value, Does.Contain("No CA clips"));
+        }
+
+        [Test]
+        public void Warhammer3_TheStatusSaysWhetherTheLimitsAreInUse()
+        {
+            var (editor, _) = OpenPosing();
+            editor.MeasuredJointLimits = new JointLimits("humanoid01", new Dictionary<int, BoneLimit> { [3] = new(0, 1, Vector2.Zero, Vector2.One) }, "borrowed from someone");
+
+            editor.UseJointLimits.Value = false;
+            Assert.That(editor.JointLimitStatus.Value, Does.Contain("off"));
+
+            editor.UseJointLimits.Value = true;
+            Assert.That(editor.JointLimitStatus.Value, Is.EqualTo("Joint limits for 1 bones of humanoid01, borrowed from someone."));
         }
 
         // The bend slider turned the hand with the arm, so a pin below the hand (a finger, a weapon bone) moved.

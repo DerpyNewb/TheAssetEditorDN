@@ -122,6 +122,28 @@ namespace GameWorld.Core.Test.Services
             TestContext.Out.WriteLine($"{copies} copies");
         }
 
+        [Test]
+        public void CountCaAnimationsBySkeleton_CountsCaPacksOnly()
+        {
+            static PackFileContainer Pack(string name, bool ca, params (string Path, string Skeleton)[] clips)
+            {
+                var pack = PackFileServiceTestHelper.CreatePackFile(name);
+                pack.IsCaPackFile = ca;
+                foreach (var (path, skeleton) in clips)
+                    pack.AddOrUpdateFile(path, new PackFile(Path.GetFileName(path), new MemorySource(AnimBytes(skeleton))));
+                return pack;
+            }
+            var packFileService = new Mock<IPackFileService>(MockBehavior.Strict);
+            packFileService.Setup(x => x.GetActiveGamePackFileContainers()).Returns([
+                Pack("ca", true, (LoadedAnimation, "human_skeleton"), (@"animations\battle\human\walk.anim", "human_skeleton"), (HeldAnimation, "dwarf_skeleton")),
+                Pack("mod", false, (@"animations\battle\human\run.anim", "human_skeleton"), (@"animations\battle\team\idle.anim", "team_skeleton"))]);
+            packFileService.Setup(x => x.FindAllWithExtention(It.IsAny<string>(), It.IsAny<IPackFileContainer>()))
+                .Returns((string extension, IPackFileContainer pack) => ((PackFileContainer)pack).FindAllWithExtention(extension));
+            using var helper = new SkeletonAnimationLookUpHelper(packFileService.Object, new Mock<IGlobalEventHub>().Object);
+
+            Assert.That(helper.CountCaAnimationsBySkeleton(), Is.EquivalentTo(new Dictionary<string, int> { ["human_skeleton"] = 2, ["dwarf_skeleton"] = 1 }));
+        }
+
         // Another game's packs, loaded for reference, mustn't supply the active game's animations
         [TestCase(false, ExpectedResult = new string[0])]
         [TestCase(true, ExpectedResult = new[] { LoadedAnimation })]

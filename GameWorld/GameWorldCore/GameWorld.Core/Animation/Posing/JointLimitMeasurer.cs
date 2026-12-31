@@ -1,22 +1,23 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Microsoft.Xna.Framework;
 
 namespace GameWorld.Core.Animation.Posing
 {
     /// <summary>
-    /// Joint limits measured from clips: each bone may turn as far as the clips ever turn it, plus a margin. CA's skeletons store
-    /// no limits, so CA's own clips are the best record of how far each joint is meant to bend.
+    /// Joint limits measured from clips: each bone may turn as far as nearly all of the clips turn it, plus a margin. CA's skeletons
+    /// store no limits, so CA's own clips are the best record of how far each joint is meant to bend.
     /// </summary>
     public static class JointLimitMeasurer
     {
         /// <summary>A bone whose twist and swing never span more than this, in radians, is treated as never moving.</summary>
         public const float StillEpsilon = 1e-4f;
 
-        // Twist angles go into buckets round the circle, each keeping the least and greatest angle it saw, so the largest
-        // empty arc is found exactly without keeping every frame of every clip.
-        const int TwistBuckets = 3600;
+        // One clip in this many is left out at each end of a range. A few matched deaths and rider clips fold a joint past anything
+        // it is meant to do: among the 862 clips of humanoid03 they alone opened the spine to 116 degrees of twist either way.
+        const int ClipsPerOutlier = 50;
 
         public static JointLimits Measure(GameSkeleton skeleton, IEnumerable<AnimationClip> clips, float? marginRadians = null, CancellationToken cancel = default)
         {
@@ -35,19 +36,11 @@ namespace GameWorld.Core.Animation.Posing
             foreach (var clip in clips)
             {
                 cancel.ThrowIfCancellationRequested();
-                if (clip.DynamicFrames.Count == 0 || clip.DynamicFrames[0].Rotation.Count != boneCount)
+                var frames = clip.DynamicFrames.Where(x => x.Rotation.Count == boneCount).ToList();
+                if (frames.Count == 0)
                     continue;
-
-                foreach (var frame in clip.DynamicFrames)
-                {
-                    if (frame.Rotation.Count != boneCount)
-                        continue;
-                    for (var bone = 0; bone < boneCount; bone++)
-                    {
-                        SwingTwist.Decompose(bindInverse[bone] * frame.Rotation[bone], axes[bone], out var twist, out var swing);
-                        bones[bone].Add(twist, swing);
-                    }
-                }
+                for (var bone = 0; bone < boneCount; bone++)
+                    bones[bone].AddClip(frames.Select(x => bindInverse[bone] * x.Rotation[bone]), axes[bone]);
             }
             cancel.ThrowIfCancellationRequested();
 
@@ -63,66 +56,58 @@ namespace GameWorld.Core.Animation.Posing
 
         sealed class BoneRange
         {
-            readonly float[] _bucketMin = new float[TwistBuckets];
-            readonly float[] _bucketMax = new float[TwistBuckets];
-            Vector2 _swingMin = new(float.MaxValue);
-            Vector2 _swingMax = new(float.MinValue);
-            bool _any;
+            readonly List<(float Min, float Max)> _twist = [], _swingX = [], _swingY = [];
 
-            public BoneRange()
+            public void AddClip(IEnumerable<Quaternion> turns, Vector3 axis)
             {
-                Array.Fill(_bucketMin, float.NaN);
-                Array.Fill(_bucketMax, float.NaN);
-            }
-
-            public void Add(float twist, Vector2 swing)
-            {
-                _any = true;
-                _swingMin = Vector2.Min(_swingMin, swing);
-                _swingMax = Vector2.Max(_swingMax, swing);
-
-                var bucket = Math.Clamp((int)((twist + MathF.PI) / MathF.Tau * TwistBuckets), 0, TwistBuckets - 1);
-                if (float.IsNaN(_bucketMin[bucket]) || twist < _bucketMin[bucket]) _bucketMin[bucket] = twist;
-                if (float.IsNaN(_bucketMax[bucket]) || twist > _bucketMax[bucket]) _bucketMax[bucket] = twist;
+                var min = new Vector3(float.MaxValue);
+                var max = new Vector3(float.MinValue);
+                float? previous = null;
+                foreach (var turn in turns)
+                {
+                    SwingTwist.Decompose(turn, axis, out var twist, out var swing);
+                    // Followed across +-pi, so the range is the way the bone went and not the way round the other side
+                    if (previous is { } last)
+                        twist = last + SwingTwist.WrapAngle(twist - last);
+                    previous = twist;
+                    min = Vector3.Min(min, new Vector3(twist, swing.X, swing.Y));
+                    max = Vector3.Max(max, new Vector3(twist, swing.X, swing.Y));
+                }
+                _twist.Add((min.X, max.X));
+                _swingX.Add((min.Y, max.Y));
+                _swingY.Add((min.Z, max.Z));
             }
 
             public BoneLimit? ToLimit(float margin)
             {
-                if (!_any)
+                if (_twist.Count == 0)
                     return null;
 
-                // The largest empty arc between one occupied bucket's greatest angle and the next one's least, the wrap included.
-                var occupied = new List<int>();
-                for (var i = 0; i < TwistBuckets; i++)
+                // Every clip's twist is put on the turn of the circle nearest the clips' mean direction, or two that meet at pi
+                // would span the whole circle between them.
+                var middles = _twist.Select(x => (x.Min + x.Max) / 2).ToList();
+                var mean = MathF.Atan2(middles.Sum(MathF.Sin), middles.Sum(MathF.Cos));
+                var twist = WithoutOutliers(_twist.Zip(middles, (x, middle) =>
                 {
-                    if (!float.IsNaN(_bucketMin[i]))
-                        occupied.Add(i);
-                }
+                    var moved = mean + SwingTwist.WrapAngle(middle - mean) - middle;
+                    return (x.Min + moved, x.Max + moved);
+                }).ToList());
+                var swingX = WithoutOutliers(_swingX);
+                var swingY = WithoutOutliers(_swingY);
 
-                var gap = -1f;
-                float rangeStart = 0;
-                for (var k = 0; k < occupied.Count; k++)
-                {
-                    var here = occupied[k];
-                    var next = occupied[(k + 1) % occupied.Count];
-                    var arc = _bucketMin[next] - _bucketMax[here];
-                    if (k == occupied.Count - 1)
-                        arc += MathF.Tau;
-                    if (arc > gap)
-                    {
-                        gap = arc;
-                        rangeStart = _bucketMin[next];
-                    }
-                }
-
-                var width = MathF.Tau - gap;
-                var twistCenter = SwingTwist.WrapAngle(rangeStart + width / 2);
-                var swingSpan = _swingMax - _swingMin;
-                if (width <= StillEpsilon && swingSpan.X <= StillEpsilon && swingSpan.Y <= StillEpsilon)
+                var width = twist.Max - twist.Min;
+                if (width <= StillEpsilon && swingX.Max - swingX.Min <= StillEpsilon && swingY.Max - swingY.Min <= StillEpsilon)
                     return null;
 
                 var halfWidth = MathF.Min(MathF.PI, width / 2 + margin);
-                return new BoneLimit(twistCenter, halfWidth, _swingMin - new Vector2(margin), _swingMax + new Vector2(margin));
+                return new BoneLimit(SwingTwist.WrapAngle(twist.Min + width / 2), halfWidth,
+                    new Vector2(swingX.Min - margin, swingY.Min - margin), new Vector2(swingX.Max + margin, swingY.Max + margin));
+            }
+
+            static (float Min, float Max) WithoutOutliers(List<(float Min, float Max)> clips)
+            {
+                var skipped = clips.Count / ClipsPerOutlier;
+                return (clips.Select(x => x.Min).Order().ElementAt(skipped), clips.Select(x => x.Max).OrderDescending().ElementAt(skipped));
             }
         }
     }

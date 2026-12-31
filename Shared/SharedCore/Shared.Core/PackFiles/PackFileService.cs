@@ -69,17 +69,7 @@ namespace Shared.Core.PackFiles
             var normalizedPath = NormalizeSystemPath(packFilePath);
             foreach (var container in _packFileContainers)
             {
-                if (PathsEqual(container.SystemFilePath, normalizedPath))
-                    return true;
-
-                var sourcePackFilePaths = container switch
-                {
-                    PackFileContainer packFileContainer => packFileContainer.SourcePackFilePaths,
-                    CachedPackFileContainer cachedPackFileContainer => cachedPackFileContainer.SourcePackFilePaths,
-                    _ => []
-                };
-
-                if (sourcePackFilePaths.Any(path => PathsEqual(path, normalizedPath)))
+                if (container.PathsOnDisk().Any(path => PathsEqual(path, normalizedPath)))
                     return true;
             }
 

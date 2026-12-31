@@ -61,6 +61,58 @@ namespace GameWorld.Core.Test.Animation.Posing
             Assert.That(limit.TwistIsFree, Is.True, "the largest gap is 5 degrees, so the range plus a 5 degree margin each side covers the circle");
         }
 
+        // A few matched deaths and rider clips turned the spine of humanoid03 116 degrees either way, and nearly freed every joint
+        [Test]
+        public void TheFewClipsThatGoFurthest_AreLeftOutOfARange_AtEachEnd()
+        {
+            var skeleton = TestSkeletons.Arm();
+            (float From, float To) RangeAmong(int clips)
+            {
+                AnimationClip[] far = [TwistClip(skeleton, 0, -1.5f), TwistClip(skeleton, 0, -1.2f), TwistClip(skeleton, 0, 2), TwistClip(skeleton, 0, 1.8f)];
+                var limits = JointLimitMeasurer.Measure(skeleton, far.Concat(Enumerable.Repeat(TwistClip(skeleton, -0.4f, 0.1f, 0.6f), clips - far.Length)), 0);
+                limits.TryGet(Lower, out var limit);
+                return (limit.TwistCenter - limit.TwistHalfWidth, limit.TwistCenter + limit.TwistHalfWidth);
+            }
+
+            foreach (var (clips, from, to) in new[] { (49, -1.5f, 2), (99, -1.2f, 1.8f), (100, -0.4f, 0.6f) })
+            {
+                var range = RangeAmong(clips);
+                Assert.That(range.From, Is.EqualTo(from).Within(1e-3f), $"of {clips}");
+                Assert.That(range.To, Is.EqualTo(to).Within(1e-3f), $"of {clips}");
+            }
+        }
+
+        [Test]
+        public void TheFewClipsThatSwingFurthest_AreLeftOutToo()
+        {
+            var skeleton = TestSkeletons.Arm();
+            AnimationClip Swing(params Vector2[] swings)
+            {
+                var clip = TwistClip(skeleton, new float[swings.Length]);
+                for (var i = 0; i < swings.Length; i++)
+                    clip.DynamicFrames[i].Rotation[Lower] = skeleton.Rotation[Lower] * SwingTwist.Compose(0, swings[i], Vector3.UnitX);
+                return clip;
+            }
+
+            var limits = JointLimitMeasurer.Measure(skeleton, Enumerable.Repeat(Swing(new(-0.1f, -0.2f), new(0.3f, 0.4f)), 49).Append(Swing(new(-1, -1.1f), new(1.2f, 1.3f))), 0);
+
+            Assert.That(limits.TryGet(Lower, out var limit), Is.True);
+            Assert.That(Vector2.Distance(limit.SwingMin, new Vector2(-0.1f, -0.2f)), Is.LessThan(1e-3f));
+            Assert.That(Vector2.Distance(limit.SwingMax, new Vector2(0.3f, 0.4f)), Is.LessThan(1e-3f));
+        }
+
+        [Test]
+        public void ClipsOnBothSidesOfPi_GiveTheNarrowRange()
+        {
+            var skeleton = TestSkeletons.Arm();
+
+            var limits = JointLimitMeasurer.Measure(skeleton, [TwistClip(skeleton, 2.9f, 3.0f), TwistClip(skeleton, -3.0f, -2.9f)], 0);
+
+            Assert.That(limits.TryGet(Lower, out var limit), Is.True);
+            Assert.That(MathF.Abs(limit.TwistCenter), Is.EqualTo(MathF.PI).Within(1e-3f));
+            Assert.That(limit.TwistHalfWidth, Is.EqualTo(MathF.PI - 2.9f).Within(1e-3f));
+        }
+
         [Test]
         public void BoneNoClipMoves_HasNoLimit()
         {

@@ -5,6 +5,7 @@ using GameWorld.Core.Services;
 using Microsoft.Xna.Framework;
 using Moq;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.PackFiles.Models.Containers;
 using Shared.GameFormats.Animation;
 
 namespace GameWorld.Core.Test.Animation.Posing
@@ -15,6 +16,8 @@ namespace GameWorld.Core.Test.Animation.Posing
         string _folder = null!;
         GameSkeleton _skeleton = null!;
         List<AnimationReference> _references = null!;
+        List<GameSkeleton> _caSkeletons = null!;
+        int _skeletonsRead;
 
         [SetUp]
         public void SetUp()
@@ -23,6 +26,8 @@ namespace GameWorld.Core.Test.Animation.Posing
             _skeleton = TestSkeletons.Arm();
             _skeleton.SkeletonName = "test_arm";
             _references = [];
+            _caSkeletons = [];
+            _skeletonsRead = 0;
         }
 
         [TearDown]
@@ -33,13 +38,16 @@ namespace GameWorld.Core.Test.Animation.Posing
         }
 
         /// <summary>A clip twisting the lower arm through the given angles, saved as .anim bytes in a container.</summary>
-        void AddClip(bool ca, string packPath, params float[] twists)
+        void AddClip(bool ca, string packPath, params float[] twists) => AddClip(ca, packPath, _skeleton.BoneNames[Lower], twists);
+
+        void AddClip(bool ca, string packPath, string boneName, params float[] twists)
         {
+            var bone = _skeleton.GetBoneIndexByName(boneName);
             var clip = new AnimationClip();
             foreach (var twist in twists)
             {
                 var frame = TestSkeletons.BindFrame(_skeleton);
-                frame.Rotation[Lower] = SwingTwist.Compose(twist, Vector2.Zero, Vector3.UnitX);
+                frame.Rotation[bone] = _skeleton.Rotation[bone] * SwingTwist.Compose(twist, Vector2.Zero, SwingTwist.BoneAxis(_skeleton, bone));
                 clip.DynamicFrames.Add(frame);
             }
             clip.PlayTimeInSec = twists.Length / 20f;
@@ -58,8 +66,101 @@ namespace GameWorld.Core.Test.Animation.Posing
         JointLimitStore Store()
         {
             var lookup = new Mock<ISkeletonAnimationLookUpHelper>();
-            lookup.Setup(x => x.CopyAnimationsForSkeleton("test_arm")).Returns(() => _references.ToList());
+            lookup.Setup(x => x.CopyAnimationsForSkeleton(_skeleton.SkeletonName)).Returns(() => _references.ToList());
+            lookup.Setup(x => x.CopyAnimationsForSkeleton(It.IsNotIn(_skeleton.SkeletonName))).Returns([]);
+            lookup.Setup(x => x.CountCaAnimationsBySkeleton()).Returns(() => _caSkeletons.ToDictionary(x => x.SkeletonName, _ => _references.Count));
+            lookup.Setup(x => x.GetSkeletonFileFromName(It.IsAny<string>())).Callback(() => _skeletonsRead++).Returns((string name) => _caSkeletons.FirstOrDefault(x => x.SkeletonName == name) is { } found ? AsFile(found) : null);
             return new JointLimitStore(lookup.Object, _folder);
+        }
+
+        static AnimationFile AsFile(GameSkeleton skeleton)
+        {
+            // One frame alone would be written as a pose, which no skeleton file is
+            var clip = new AnimationClip();
+            clip.DynamicFrames.AddRange([TestSkeletons.BindFrame(skeleton), TestSkeletons.BindFrame(skeleton)]);
+            return clip.ConvertToFileFormat(skeleton);
+        }
+
+        // Its CA clip turns the left forearm, and the body it stands in twice has none of its own
+        JointLimitStore StoreWithAMan()
+        {
+            _skeleton = JointLimitDonorsTests.Man("man");
+            _caSkeletons.Add(_skeleton);
+            AddClip(true, PackPath("data.pack"), "lowerarm_left", -0.4f, 0.6f);
+            return Store();
+        }
+
+        [Test]
+        public async Task ASkeletonOfOurOwn_BorrowsTheLimitsOfTheCaSkeletonItWasMadeFrom()
+        {
+            var store = StoreWithAMan();
+            var team = JointLimitDonorsTests.Team();
+            Assert.That(store.TryLoad(team), Is.Null, "the man was not measured yet");
+
+            var limits = await store.MeasureAsync(team, null, CancellationToken.None);
+
+            Assert.That(limits!.Source, Is.EqualTo("borrowed from man"));
+            Assert.That(limits.Limits.Keys.Select(x => team.BoneNames[x]), Is.EquivalentTo(new[] { "fr_lowerarm_left", "bk_lowerarm_left" }));
+            var man = await store.MeasureAsync(_skeleton, null, CancellationToken.None);
+            Assert.That(man!.Source, Is.EqualTo("measured from CA's clips"));
+            Assert.That(limits.Limits.Values.Select(x => (x.TwistCenter, x.TwistHalfWidth)), Is.All.EqualTo((man.Limits.Single().Value.TwistCenter, man.Limits.Single().Value.TwistHalfWidth)));
+
+            Assert.That(store.TryLoad(team)!.Limits.Keys, Is.EquivalentTo(limits.Limits.Keys), "read back without a measure");
+            File.SetLastWriteTimeUtc(PackPath("data.pack"), DateTime.UtcNow.AddDays(1));
+            Assert.That(store.TryLoad(team), Is.Null, "a game patch");
+        }
+
+        [Test]
+        public async Task ABorrowedLimit_CanBeFreed_AndPutBack_ForThatSkeletonAlone()
+        {
+            var store = StoreWithAMan();
+            var team = JointLimitDonorsTests.Team();
+            await store.MeasureAsync(team, null, CancellationToken.None);
+            var arm = team.GetBoneIndexByName("fr_lowerarm_left");
+
+            store.SaveOverride(team, arm, null);
+            var freed = store.TryLoad(team)!;
+            Assert.That((freed.TryGet(arm, out _), freed.Limits.Count, freed.Source), Is.EqualTo((false, 1, "borrowed from man")));
+            Assert.That(store.TryLoad(_skeleton)!.Limits, Has.Count.EqualTo(1));
+
+            store.ClearOverride(team, arm);
+            Assert.That(store.TryLoad(team)!.TryGet(arm, out _), Is.True);
+            Assert.That(_skeletonsRead, Is.EqualTo(1), "putting a limit back read every CA skeleton again, on the window's thread");
+        }
+
+        [Test]
+        public async Task ABorrowedLimit_HoldsAboutTheAxisItWasMeasuredOn()
+        {
+            var store = StoreWithAMan();
+            var team = JointLimitDonorsTests.Team();
+            team.Translation[team.GetBoneIndexByName("fr_hand_left")] = Vector3.UnitZ;   // the forearm points another way
+
+            var limits = await store.MeasureAsync(team, null, CancellationToken.None);
+
+            var theirs = SwingTwist.BoneAxis(_skeleton, _skeleton.GetBoneIndexByName("lowerarm_left"));
+            Assert.That(limits!.Limits[team.GetBoneIndexByName("fr_lowerarm_left")].Axis, Is.EqualTo(theirs));
+        }
+
+        [Test]
+        public async Task ACaSkeletonNotMeasuredYet_BorrowsNothing()
+        {
+            var store = StoreWithAMan();
+            await store.MeasureAsync(_skeleton, null, CancellationToken.None);
+            var other = JointLimitDonorsTests.Man("other_man");
+            Assert.That(store.TryLoad(other), Is.Not.Null, "without clips of its own it would");
+
+            var known = JointLimitDonorsTests.Man("tall_man");
+            _caSkeletons.Add(known);
+
+            Assert.That(store.TryLoad(known), Is.Null, "it has clips to measure");
+        }
+
+        [Test]
+        public async Task ASkeletonLikeNoneOfCas_StaysFree()
+        {
+            var store = StoreWithAMan();
+
+            Assert.That(await store.MeasureAsync(TestSkeletons.ArmAndLegs(), null, CancellationToken.None), Is.Null);
         }
 
         string PackPath(string name) => Path.Combine(Directory.CreateDirectory(_folder + "_packs").FullName, name);
@@ -115,6 +216,41 @@ namespace GameWorld.Core.Test.Animation.Posing
             await store.MeasureAsync(_skeleton, null, CancellationToken.None);
 
             File.SetLastWriteTimeUtc(pack, DateTime.UtcNow.AddDays(1));   // a game patch
+
+            Assert.That(store.TryLoad(_skeleton), Is.Null);
+        }
+
+        // The game's own packs are merged into one container without a path, and their limits outlived every patch
+        [Test]
+        public async Task TryLoad_AfterAPatchOfAMergedPack_ReturnsNull()
+        {
+            var pack = PackPath("data.pack");
+            AddClip(true, pack, -0.4f, 0.6f);
+            var merged = PackFileContainer.CreatePackFile("All Game Packs", Shared.Core.Games.Game.Warhammer3);
+            merged.IsCaPackFile = true;
+            merged.SourcePackFilePaths.Add(pack);
+            merged.FileList[_references[0].AnimationFile.Replace('/', '\\')] = _references[0].Container.FindFile(_references[0].AnimationFile)!;
+            _references[0] = new AnimationReference(_references[0].AnimationFile, merged);
+            var store = Store();
+            await store.MeasureAsync(_skeleton, null, CancellationToken.None);
+            Assert.That(store.TryLoad(_skeleton), Is.Not.Null);
+
+            File.SetLastWriteTimeUtc(pack, DateTime.UtcNow.AddDays(1));
+
+            Assert.That(store.TryLoad(_skeleton), Is.Null);
+        }
+
+        [Test]
+        public async Task TryLoad_MeasuredByAnOlderVersion_ReturnsNull()
+        {
+            AddClip(true, PackPath("data.pack"), -0.4f, 0.6f);
+            var store = Store();
+            await store.MeasureAsync(_skeleton, null, CancellationToken.None);
+            var file = Path.Combine(_folder, "test_arm.json");
+
+            var text = File.ReadAllText(file);
+            Assert.That(text, Does.Contain("/1/v2"));
+            File.WriteAllText(file, text.Replace("/1/v2", "/1"));
 
             Assert.That(store.TryLoad(_skeleton), Is.Null);
         }

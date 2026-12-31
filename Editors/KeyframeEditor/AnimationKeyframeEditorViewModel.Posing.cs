@@ -34,7 +34,7 @@ namespace Editors.KeyframeEditor
         string _endBoneName = endBoneName;
     }
 
-    // The posing kit: joint limits measured from CA's clips, the bend-direction slider, pins and mirror.
+    // The posing kit: joint limits from CA's clips, the bend-direction slider, pins and mirror.
     public partial class AnimationKeyframeEditorViewModel
     {
         const string BendHint = "Bend direction";
@@ -154,12 +154,13 @@ namespace Editors.KeyframeEditor
             if (!UseJointLimits.Value)
             {
                 // Reading every CA clip takes a while; it waits until the box is ticked.
-                JointLimitStatus.Value = "Joint limits are off, so IK is unlimited.";
+                ShowJointLimits(skeleton);
                 return;
             }
 
             var cancel = new CancellationTokenSource();
             _measuring = cancel;
+            JointLimitStatus.Value = "Loading joint limits...";
             JointLimitsTask = LoadJointLimitsAsync(skeleton, cancel, remeasure, generation);
         }
 
@@ -187,9 +188,7 @@ namespace Editors.KeyframeEditor
                     return;
 
                 MeasuredJointLimits = limits;
-                JointLimitStatus.Value = limits == null
-                    ? $"No CA clips for {skeleton.SkeletonName}, so IK is unlimited."
-                    : $"Joint limits for {limits.Limits.Count} bones of {skeleton.SkeletonName}, measured from CA's clips.";
+                ShowJointLimits(skeleton);
             }
             catch (OperationCanceledException)
             {
@@ -210,11 +209,20 @@ namespace Editors.KeyframeEditor
             }
         }
 
+        void ShowJointLimits(GameSkeleton skeleton) => JointLimitStatus.Value =
+            !UseJointLimits.Value ? "Joint limits are off, so IK is unlimited."
+            : _measuredLimits == null ? $"No CA clips for {skeleton.SkeletonName}, and none for a skeleton like it, so IK is unlimited."
+            : $"Joint limits for {_measuredLimits.Limits.Count} bones of {skeleton.SkeletonName}, {_measuredLimits.Source}.";
+
         void UseJointLimitsChanged()
         {
             PushPosingState();
-            if (UseJointLimits.Value && _skeleton != null && _measuredLimits == null && !IsMeasuringJointLimits.Value)
+            if (_skeleton == null || IsMeasuringJointLimits.Value)
+                return;
+            if (UseJointLimits.Value && _measuredLimits == null)
                 LoadJointLimits(_skeleton);
+            else
+                ShowJointLimits(_skeleton);
         }
 
         public void RemeasureJointLimits() => LoadJointLimits(_skeleton, remeasure: true);

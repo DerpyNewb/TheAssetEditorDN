@@ -12,6 +12,11 @@ namespace GameWorld.Core.Animation.Posing
     public sealed record BoneLimit(float TwistCenter, float TwistHalfWidth, Vector2 SwingMin, Vector2 SwingMax)
     {
         public bool TwistIsFree => TwistHalfWidth >= MathF.PI;
+
+        /// <summary>The axis the limit was measured about, in the bone's own frame; null for the bone's own <see cref="SwingTwist.BoneAxis"/>.</summary>
+        public Vector3? Axis { get; init; }
+
+        internal Vector3 AxisOf(GameSkeleton skeleton, int bone) => Axis ?? SwingTwist.BoneAxis(skeleton, bone);
     }
 
     /// <summary>The joint limits of one skeleton, by bone index. A bone with no entry is free.</summary>
@@ -19,13 +24,16 @@ namespace GameWorld.Core.Animation.Posing
     {
         readonly IReadOnlyDictionary<int, BoneLimit> _limits;
 
-        public JointLimits(string skeletonName, IReadOnlyDictionary<int, BoneLimit> limits)
+        public JointLimits(string skeletonName, IReadOnlyDictionary<int, BoneLimit> limits, string source = "measured from CA's clips")
         {
             SkeletonName = skeletonName;
             _limits = limits;
+            Source = source;
         }
 
         public string SkeletonName { get; }
+        /// <summary>Where the limits come from, for the user to read.</summary>
+        public string Source { get; }
         public IReadOnlyDictionary<int, BoneLimit> Limits => _limits;
 
         public bool TryGet(int bone, out BoneLimit limit) => _limits.TryGetValue(bone, out limit!);
@@ -37,7 +45,7 @@ namespace GameWorld.Core.Animation.Posing
                 return local;
 
             var bind = skeleton.Rotation[bone];
-            var axis = SwingTwist.BoneAxis(skeleton, bone);
+            var axis = limit.AxisOf(skeleton, bone);
             SwingTwist.Decompose(Quaternion.Inverse(bind) * local, axis, out var twist, out var swing);
 
             var clampedTwist = twist;
@@ -61,7 +69,7 @@ namespace GameWorld.Core.Animation.Posing
         {
             if (!TryGet(bone, out var limit))
                 return true;
-            SwingTwist.Decompose(Quaternion.Inverse(skeleton.Rotation[bone]) * local, SwingTwist.BoneAxis(skeleton, bone), out var twist, out var swing);
+            SwingTwist.Decompose(Quaternion.Inverse(skeleton.Rotation[bone]) * local, limit.AxisOf(skeleton, bone), out var twist, out var swing);
             var twistInside = limit.TwistIsFree || MathF.Abs(SwingTwist.WrapAngle(twist - limit.TwistCenter)) <= limit.TwistHalfWidth + epsilon;
             return twistInside
                 && swing.X >= limit.SwingMin.X - epsilon && swing.X <= limit.SwingMax.X + epsilon
@@ -76,7 +84,7 @@ namespace GameWorld.Core.Animation.Posing
                 copy.Remove(bone);
             else
                 copy[bone] = limit;
-            return new JointLimits(SkeletonName, copy);
+            return new JointLimits(SkeletonName, copy, Source);
         }
     }
 }

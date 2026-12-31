@@ -102,7 +102,7 @@
   "AnimationKeyframeEditor.Interpolation.SheetHint": "Select frames in the Keyframes strip under the player to set A and B.",
   "AnimationKeyframeEditor.Posing.Limits.Header": "Joint limits",
   "AnimationKeyframeEditor.Posing.Limits.Use": "Keep IK inside joint limits",
-  "AnimationKeyframeEditor.Posing.Limits.Use.ToolTip": "The limits come from CA's own clips for this skeleton. IK drags, pins and the bend slider stay inside them. Rotating a bone with the gizmo does not.",
+  "AnimationKeyframeEditor.Posing.Limits.Use.ToolTip": "The limits come from CA's own clips for this skeleton, or for the CA skeleton it was made from. IK drags, pins and the bend slider stay inside them. Rotating a bone with the gizmo does not.",
   "AnimationKeyframeEditor.Posing.Limits.Remeasure": "Re-measure",
   "AnimationKeyframeEditor.Posing.Limits.Cancel": "Cancel",
   "AnimationKeyframeEditor.Posing.Limits.Widen": "Free selected bone",

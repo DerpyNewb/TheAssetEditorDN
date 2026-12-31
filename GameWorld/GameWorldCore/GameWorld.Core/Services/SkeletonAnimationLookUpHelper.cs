@@ -21,6 +21,8 @@ namespace GameWorld.Core.Services
         ObservableCollection<AnimationReference> GetAnimationsForSkeleton(string skeletonName);
         /// <summary>A copy of the skeleton's clip list for a worker thread, which must not read the live list while a pack refresh changes it.</summary>
         List<AnimationReference> CopyAnimationsForSkeleton(string skeletonName);
+        /// <summary>How many clips CA's packs have for each skeleton that has any, for a worker thread.</summary>
+        IReadOnlyDictionary<string, int> CountCaAnimationsBySkeleton();
         AnimationFile? GetSkeletonFileFromName(string skeletonName);
     }
 
@@ -492,6 +494,14 @@ namespace GameWorld.Core.Services
 
             lock (_threadLock)
                 return _skeletonNameToAnimations.TryGetValue(skeletonName, out var loaded) ? loaded.ToList() : [];
+        }
+
+        public IReadOnlyDictionary<string, int> CountCaAnimationsBySkeleton()
+        {
+            WaitForInitialLoad(nameof(CountCaAnimationsBySkeleton));
+            lock (_threadLock)
+                return _skeletonNameToAnimations.Select(x => (x.Key, Count: x.Value.Count(clip => clip.Container.IsCaPackFile))).Where(x => x.Count > 0)
+                    .ToDictionary(x => x.Key, x => x.Count, StringComparer.OrdinalIgnoreCase);
         }
 
         public ObservableCollection<string> GetAllSkeletonFileNames()

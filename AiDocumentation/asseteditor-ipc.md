@@ -170,7 +170,11 @@ request is answered while it is open.
   weapon that `set` has moved, and with `onto` `animroot` it puts a foot back on the ground. Give it the frames `set`
   faded over as well, as the weapon has moved there too. Without a rotation the bone faces
   the way it did. The editor's joint limits hold for the joints that turn, not for the bone itself. The reply's `missedBy`
-  is how far off the worst frame ended, in metres, and `jointLimits` says which limits were used
+  is how far off the worst frame ended, in metres, and `jointLimits` says which limits were used. They come from CA's clips
+  for the skeleton or, for a skeleton of your own, for the CA skeletons it was made from: bones that rest alike and have the
+  same names, whatever prefix stands before yours (`fr_upperarm_left`). They load after `open`, which takes a second or two for a
+  skeleton of your own and longer when CA's clips have to be measured first. While `jointLimits` says `Loading` or `Measuring`,
+  `reach` works without them
 - A humanoid hand (`hand_left` or `hand_right` on a `lowerarm`, whatever stands before the name) that `reach` moves gets
   a natural wrist. The forearm's roll bone turns as far as the hand does, as in CA's clips, so the sleeve does not wring. Where
   the wrist would bend more than 60 degrees, or twist past 35 inward or 120 outward, the elbow swings up to 45 degrees either

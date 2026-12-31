@@ -66,6 +66,17 @@ namespace GameWorld.Core.Test.Animation.Posing
         }
 
         [Test]
+        public void ALimitMeasuredAboutAnotherAxis_HoldsAboutThatOne()
+        {
+            var ours = TestSkeletons.Build(new("root", -1, Vector3.Zero), new("bone", 0, Vector3.UnitX), new("pad", 1, Vector3.UnitZ), new("child", 1, Vector3.UnitX));
+            var limits = new JointLimits("test_skeleton", new Dictionary<int, BoneLimit> { [1] = new BoneLimit(0, 0.5f, new Vector2(-0.1f), new Vector2(0.1f)) { Axis = Vector3.UnitX } });
+
+            Assert.That(limits.Contains(ours, 1, Local(0.4f, Vector2.Zero)), Is.True);
+            Assert.That(limits.Contains(ours, 1, Local(0, new Vector2(0.4f, 0))), Is.False);
+            Assert.That(Split(limits.Clamp(ours, 1, Local(0.9f, Vector2.Zero))).Twist, Is.EqualTo(0.5f).Within(1e-4f));
+        }
+
+        [Test]
         public void UnlimitedBone_IsUntouched()
         {
             var limits = Limits(new BoneLimit(0, 0.1f, new Vector2(-0.1f), new Vector2(0.1f)));
