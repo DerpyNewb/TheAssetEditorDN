@@ -293,7 +293,7 @@ namespace AssetEditor.Hosting
                 CloseWithoutAsking(editor);
         }
 
-        private List<IEditor> EditorsWithFilesOf(IPackFileContainer container) =>
+        public IReadOnlyList<IEditor> EditorsWithFilesOf(IPackFileContainer container) =>
             AllOpenEditors.Where(x => OpenFilesOf(x).Any(file => ContainerOf(file) == container)).ToList();
 
         // --- Open files deleted or renamed in AE ---

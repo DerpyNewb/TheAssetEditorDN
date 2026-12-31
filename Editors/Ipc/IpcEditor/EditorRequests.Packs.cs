@@ -95,6 +95,12 @@ namespace Editors.Ipc
         {
             if (discard == false && Describe(pack).Unsaved)
                 return IpcResponse.Failure($"{pack.Name} has unsaved changes; use savepack, or close with \"discard\": true");
+            // The app would ask about these in a box, which the pipe cannot answer
+            var open = _editorManager.EditorsWithFilesOf(pack);
+            if (discard == false && open.Count != 0)
+                return IpcResponse.Failure($"{pack.Name} has files open in {string.Join(", ", open.Select(x => x.DisplayName))}; close those tabs, or close the pack with \"discard\": true to close them with it");
+            foreach (var editor in open)
+                _editorManager.CloseEditorWithoutAsking(editor);
             _packFileService.UnloadPackContainer(pack);
             return _packFileService.GetAllPackfileContainers().Contains(pack) ? IpcResponse.Failure($"{pack.Name} did not close") : IpcResponse.Success();
         }

@@ -1,5 +1,7 @@
 using Editors.Ipc;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using Shared.Core.Commands;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Test.TestingUtility.Shared;
@@ -88,6 +90,30 @@ namespace Test.Ipc
             Assert.That(Read(Packs.FindFile(@"ui\test\icon.png")), Is.EqualTo(new byte[] { 7, 8, 9 }));
             Assert.That(Pack("open", Disk("agent.pack")).Error, Does.Contain("already loaded"));
             Assert.That(Pack("open", Disk("missing.pack")).Error, Does.Contain("missing.pack"));
+        }
+
+        // The app asks whether to close a pack's open files in a box, which nobody is there to answer.
+        [Test]
+        public void Close_WithAFileOfThePackOpen_NamesTheTab_AndDiscardClosesItWithoutAsking()
+        {
+            Pack("create", Disk("agent.pack"));
+            Send(new IpcRequest { Action = "import", Path = "text", Files = [Write("notes.txt", 65)] });
+            Send(new IpcRequest { Action = "savepack" });
+            _runner.CommandFactory.Create<OpenEditorCommand>().Execute(Packs.FindFile(@"text\notes.txt")!);
+            Assert.That(Tabs(), Is.EqualTo(new[] { "notes.txt" }), "precondition");
+
+            Assert.That(Pack("close", "agent").Error, Does.Contain("notes.txt").And.Contain("discard"));
+            Assert.That(Tabs(), Has.Count.EqualTo(1));
+            Assert.That(List().Select(x => x.Name), Has.Some.StartsWith("agent"));
+
+            var closed = Send(new IpcRequest { Action = "packs", Name = "close", Path = "agent", Discard = true });
+
+            Assert.That(closed.Ok, Is.True, closed.Error);
+            Assert.That(Tabs(), Is.Empty);
+            Assert.That(List().Select(x => x.Name), Is.EqualTo(new[] { "CA" }));
+            _runner.Dialogs.Verify(x => x.ShowYesNoBox(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+
+            List<string> Tabs() => ((List<EditorRequests.EditorInfo>)Send(new IpcRequest { Action = "editors" }).Data!).Select(x => x.Title).ToList();
         }
 
         [Test]

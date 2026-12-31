@@ -24,6 +24,9 @@ namespace Shared.Core.Editors
 
         public void CloseEditorWithoutAsking(IEditor editor);
 
+        /// <summary>The open editors, in tabs and windows, that show a file of the pack and close with it.</summary>
+        IReadOnlyList<IEditor> EditorsWithFilesOf(IPackFileContainer container);
+
         /// <summary>True when any open editor, in a tab or a window of its own, has unsaved changes.</summary>
         public bool HasUnsavedChanges();
 

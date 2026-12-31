@@ -185,7 +185,8 @@ disabled, so neither can be opened there.
   `path` says and `open` loads one for editing; both make it the active pack, the one editors save into. `activate` and
   `close` take a pack's name or its file. An existing file is never created over, one of the game's own packs is not opened
   for editing, a pack that `load` brought in is read-only and has to be closed before `open` takes it, and `close`
-  refuses a pack with unsaved changes unless `discard` is `true`. None of them adds to File > Open Recent
+  refuses a pack with unsaved changes, or with files open in a tab, unless `discard` is `true`, which closes those tabs
+  with it. None of them adds to File > Open Recent
 - `import`: puts `files` (full paths of files or folders on disk; a folder keeps its name) under the folder `path` of the
   active pack, in memory, as one File Explorer undo step, and answers with the `files` it added
 - `export`: writes a file or a folder of the packs into `folder` under its own name and answers with the `files` it wrote.
