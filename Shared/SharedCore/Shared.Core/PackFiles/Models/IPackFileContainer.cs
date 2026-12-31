@@ -1,4 +1,5 @@
 ﻿using Shared.Core.Games;
+using Shared.Core.PackFiles.Utility;
 
 namespace Shared.Core.PackFiles.Models
 {
@@ -23,5 +24,8 @@ namespace Shared.Core.PackFiles.Models
         SortedDictionary<string, List<string>> GetAllFilesByFolder();
 
         List<(string Path, PackFile File)> SearchFiles(string? textFilter, IReadOnlyList<string>? extensions);
+
+        /// <summary>The paths that hold the text, ignoring case. With a * or a ? in it, the paths whose end the pattern fits.</summary>
+        List<string> SearchPaths(string text) => PackFileListSearch.SearchPaths(GetAllFiles().Keys, text);
     }
 }

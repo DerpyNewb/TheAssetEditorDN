@@ -10,6 +10,7 @@ namespace Test.Ipc
         static IPackFileContainer Pack(params string[] paths)
         {
             var pack = new Mock<IPackFileContainer>();
+            pack.CallBase = true;
             pack.Setup(x => x.GetAllFiles()).Returns(paths.ToDictionary(x => x, x => PackFile.CreateFromBytes(Path.GetFileName(x), [])));
             return pack.Object;
         }

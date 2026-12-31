@@ -77,7 +77,7 @@ namespace Test.Ipc
         [TestCase("Picked.Name", "Picked is null")]
         [TestCase("Rows[0", "Can't read the path from \"[0\"")]
         public void Get_SaysWhereAPathGoesWrong(string path, string error) =>
-            Assert.That(() => ViewModelPaths.Get(new Vm(), path), Throws.ArgumentException.With.Message.EqualTo(error));
+            Assert.That(() => ViewModelPaths.Get(new Vm(), path), Throws.ArgumentException.With.Message.StartsWith(error));
 
         [Test]
         public void Set_ConvertsTheText_ToWhatThePropertyHolds()

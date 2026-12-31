@@ -11,7 +11,7 @@ namespace Editors.Ipc
     {
         PackFile FindByPath(string path);
 
-        /// <summary>Paths in the loaded packs that contain the text, ignoring case, in order; at most limit of them.</summary>
+        /// <summary>Paths in the loaded packs that contain the text or fit its * and ? pattern, ignoring case, in order; at most limit of them.</summary>
         List<string> Search(string text, int limit);
     }
 

@@ -242,7 +242,7 @@ namespace Editors.Ipc
             catch (Exception ex)
             {
                 _logger.Here().Error(ex, "IPC request handling failed");
-                return IpcResponse.Failure("Internal server error");
+                return IpcResponse.Failure($"{request.Action} failed: {ex.Message}");
             }
         }
 

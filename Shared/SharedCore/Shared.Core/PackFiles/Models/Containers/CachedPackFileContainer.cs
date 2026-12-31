@@ -483,6 +483,14 @@ namespace Shared.Core.PackFiles.Models.Containers
             }
         }
 
+        public List<string> SearchPaths(string text)
+        {
+            var escaped = text.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_");
+            var pattern = PackFileListSearch.IsPattern(text) ? "%" + escaped.Replace('*', '%').Replace('?', '_') : $"%{escaped}%";
+            lock (_dbLock)
+                return Db.Files.Select(f => f.RelativePath).Where(x => EF.Functions.Like(x, pattern, "!")).ToList();
+        }
+
         // Every Browse dialog builds its tree from this, and listing the game's 750,000 files took 1.3 s of every click. The
         // cache cannot change but by Save, which drops it. Callers share the one listing, so must not change it.
         SortedDictionary<string, List<string>>? _filesByFolder;

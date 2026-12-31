@@ -1,5 +1,7 @@
+using System.Reflection;
 using Editors.KitbasherEditor;
 using Editors.KitbasherEditor.Interactions;
+using Editors.KitbasherEditor.UiCommands;
 using Editors.KitbasherEditor.UvEditor;
 using Editors.KitbasherEditor.Core.MenuSystem;
 using Editors.KitbasherEditor.Core;
@@ -16,6 +18,8 @@ using Microsoft.Xna.Framework;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
 using Shared.Core.PackFiles;
+using Shared.Core.PackFiles.History;
+using Shared.Core.PackFiles.Utility;
 using Shared.Core.Editors;
 using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands;
 
@@ -26,16 +30,23 @@ namespace Editors.Ipc
     public partial class EditorRequests
     {
         public static readonly string[] Actions = ["editors", "scene", "select", "visible", "transform", "command", "camera", "keyframe",
-            "save", "savepack", "close", "vm"];
+            "undo", "redo", "save", "savepack", "close", "packs", "import", "export", "vm"];
 
         readonly IEditorManager _editorManager;
         readonly IScopeRepository _scopes;
         readonly IUiCommandFactory _commands;
         readonly IPackFileService _packFileService;
         readonly EditorSaveService _editorSaveService;
+        readonly IPackFileContainerLoader _packLoader;
+        readonly FileExplorerHistory _history;
+        readonly PackExportService _packExport;
 
-        public EditorRequests(IEditorManager editorManager, IScopeRepository scopes, IUiCommandFactory commands, IPackFileService packFileService, EditorSaveService editorSaveService)
+        public EditorRequests(IEditorManager editorManager, IScopeRepository scopes, IUiCommandFactory commands, IPackFileService packFileService, EditorSaveService editorSaveService,
+            IPackFileContainerLoader packLoader, FileExplorerHistory history, PackExportService packExport)
         {
+            _packLoader = packLoader;
+            _history = history;
+            _packExport = packExport;
             _editorSaveService = editorSaveService;
             _editorManager = editorManager;
             _scopes = scopes;
@@ -48,6 +59,20 @@ namespace Editors.Ipc
         public IpcResponse Handle(IpcRequest request)
         {
             var action = request.Action.Trim().ToLowerInvariant();
+            try
+            {
+                return Run(action, request);
+            }
+            catch (Exception e)
+            {
+                e = (e as TargetInvocationException)?.InnerException ?? e;
+                Logging.Create<EditorRequests>().Here().Error(e, $"IPC {action} failed");
+                return IpcResponse.Failure($"{action} failed: {e.Message}");
+            }
+        }
+
+        IpcResponse Run(string action, IpcRequest request)
+        {
             var editors = _editorManager.GetAllEditors();
             if (action == "editors")
             {
@@ -59,6 +84,12 @@ namespace Editors.Ipc
                 return KeyframeOpen(request);
             if (action == "savepack")
                 return SavePack();
+            if (action == "packs")
+                return Packs(request);
+            if (action == "import")
+                return Import(request);
+            if (action == "export")
+                return Export(request);
 
             if (FindEditor(request, out var editor) is { } error)
                 return error;
@@ -68,34 +99,28 @@ namespace Editors.Ipc
                 return Close(editor, request.Discard == true);
             if (action == "vm")
                 return ViewModel(editor, request);
+            if (action is "undo" or "redo")
+                return Undo(editor, action == "redo");
 
             // SceneManager is registered for every editor, so asking a text editor for one would build an empty scene.
             if (editor is not (KitbasherViewModel or EditorHostBase) && (action != "camera" || Has3DView(editor) == false))
                 return NoScene(editor);
 
-            try
-            {
-                // The lock would drop these without a word
-                if (action is "select" or "visible" or "transform" && editor is KitbasherViewModel && Get<KitbashToolLock>(editor).IsLocked)
-                    return IpcResponse.Failure(ToolOwnsTheMesh);
+            // The lock would drop these without a word
+            if (action is "select" or "visible" or "transform" && editor is KitbasherViewModel && Get<KitbashToolLock>(editor).IsLocked)
+                return IpcResponse.Failure(ToolOwnsTheMesh);
 
-                return action switch
-                {
-                    "scene" => Data(Scene(editor)),
-                    "select" => Select(editor, request),
-                    "visible" => SetVisible(editor, request),
-                    "transform" => Transform(editor, request),
-                    "command" => Command(editor, request.Name),
-                    "camera" => Camera(editor, request),
-                    "keyframe" => Keyframe(editor, request),
-                    _ => IpcResponse.Failure("Unsupported action"),
-                };
-            }
-            catch (Exception e)
+            return action switch
             {
-                Logging.Create<EditorRequests>().Here().Error(e, $"IPC {action} failed");
-                return IpcResponse.Failure($"{action} failed: {e.Message}");
-            }
+                "scene" => Data(Scene(editor, request.Lod, request.Contains)),
+                "select" => Select(editor, request),
+                "visible" => SetVisible(editor, request),
+                "transform" => Transform(editor, request),
+                "command" => Command(editor, request.Name),
+                "camera" => Camera(editor, request),
+                "keyframe" => Keyframe(editor, request),
+                _ => IpcResponse.Failure("Unsupported action"),
+            };
         }
 
         IpcResponse? FindEditor(IpcRequest request, out IEditor editor)
@@ -113,7 +138,7 @@ namespace Editors.Ipc
 
         T Get<T>(IEditor editor) where T : notnull => _scopes.GetRequiredService<T>(editor);
 
-        List<SceneNodeInfo> Scene(IEditor editor)
+        List<SceneNodeInfo> Scene(IEditor editor, int? lod, string? contains)
         {
             var selected = (Get<SelectionManager>(editor).GetState() as ObjectSelectionState)?.CurrentSelection() ?? [];
             var nodes = new List<SceneNodeInfo>();
@@ -122,10 +147,13 @@ namespace Editors.Ipc
 
             void Walk(ISceneNode node, string parentPath, int depth)
             {
+                if (lod != null && node is Rmv2LodNode other && other.LodValue != lod)
+                    return;
                 var path = parentPath.Length == 0 ? node.Name : $"{parentPath}/{node.Name}";
                 var geometry = (node as ISelectable)?.Geometry;
-                nodes.Add(new SceneNodeInfo(node.Id, path, depth, node.GetType().Name, node.IsVisible, node.IsEditable,
-                    node is ISelectable s && selected.Contains(s), geometry?.VertexCount(), geometry?.GetIndexCount() / 3));
+                if (contains == null || path.Contains(contains, StringComparison.OrdinalIgnoreCase))
+                    nodes.Add(new SceneNodeInfo(node.Id, path, depth, node.GetType().Name, node.IsVisible, node.IsEditable,
+                        node is ISelectable s && selected.Contains(s), geometry?.VertexCount(), geometry?.GetIndexCount() / 3));
                 foreach (var child in node.Children)
                     Walk(child, path, depth + 1);
             }
@@ -281,6 +309,8 @@ namespace Editors.Ipc
                 return IpcResponse.Failure($"No Kitbash command \"{name}\"; send command with no name for the list");
             if (Get<KitbashToolLock>(editor).ActionOverride(type) == false)
                 return IpcResponse.Failure(ToolOwnsTheMesh);
+            if (type == typeof(UndoCommand) || type == typeof(RedoCommand))
+                return Undo(editor, type == typeof(RedoCommand));
 
             var command = (IKitbasherUiCommand)typeof(IScopeRepository).GetMethod(nameof(IScopeRepository.GetRequiredService))!
                 .MakeGenericMethod(type).Invoke(_scopes, [editor])!;
@@ -315,6 +345,21 @@ namespace Editors.Ipc
             camera.LookAt = lookAt is { } l ? new Vector3(l[0], l[1], l[2]) : camera.LookAt;
         }
 
+        static IpcResponse Undo(IEditor editor, bool redo)
+        {
+            if (editor is not IUndoRedoEditor history)
+                return IpcResponse.Failure($"{editor.DisplayName} ({editor.GetType().Name}) has no undo");
+            if ((redo ? history.CanRedo : history.CanUndo) == false)
+                return IpcResponse.Failure($"Nothing to {(redo ? "redo" : "undo")} in {editor.DisplayName}");
+
+            var step = redo ? history.RedoDescription : history.UndoDescription;
+            if (redo)
+                history.Redo();
+            else
+                history.Undo();
+            return Data(new { step, canUndo = history.CanUndo, canRedo = history.CanRedo });
+        }
+
         // The tab's own Save, as Ctrl+S runs it: into the editable pack in memory; savepack puts that on disk. A save that
         // asks first, as Kitbash's dialog does the first time, answers pending and the dialog is the user's.
         IpcResponse Save(IEditor editor)
@@ -326,13 +371,15 @@ namespace Editors.Ipc
             return _editorSaveService.Save(editor) ? IpcResponse.Success() : IpcResponse.Failure($"{editor.DisplayName} did not save; its status bar or the log says why");
         }
 
+        const string NoActivePack = "No pack is active; use packs to create, open or activate one";
+
         // File > Save Pack: the editable pack to its file. A pack never saved asks where, and a failed save shows its error, both
         // in a dialog, so either answers pending.
         IpcResponse SavePack()
         {
             var pack = _packFileService.GetActiveContainer();
             if (pack == null)
-                return IpcResponse.Failure("No pack is editable; mark one editable first");
+                return IpcResponse.Failure(NoActivePack);
             _commands.Create<SavePackFileContainerCommand>().ExecuteForEditablePack();
             return Data(new { pack = pack.Name, path = pack.SystemFilePath });
         }

@@ -84,6 +84,38 @@ namespace Test.Ipc
         }
 
         [Test]
+        public void Scene_ListsOneLod_OrOnlyWhatThePathsHold()
+        {
+            List<EditorRequests.SceneNodeInfo> Nodes(IpcRequest request) => (List<EditorRequests.SceneNodeInfo>)Send(request).Data!;
+            var all = Nodes(new IpcRequest { Action = "scene" });
+            Assert.That(all.Count(x => x.Type == "Rmv2LodNode"), Is.GreaterThan(1));
+
+            var first = Nodes(new IpcRequest { Action = "scene", Lod = 0 });
+            Assert.That(first.Count(x => x.Type == "Rmv2LodNode"), Is.EqualTo(1));
+            Assert.That(first.Select(x => x.Id), Does.Contain(_mesh.Id));
+            Assert.That(first, Has.Count.LessThan(all.Count));
+
+            var heads = Nodes(new IpcRequest { Action = "scene", Contains = "KARL_FRANZ_HEAD" });
+            Assert.That(heads.Select(x => x.Id), Is.EquivalentTo(all.Where(x => x.Path.Contains("karl_franz_head")).Select(x => x.Id)).And.Not.Empty);
+        }
+
+        [TestCase("undo", null)]
+        [TestCase("command", "UndoCommand")]
+        public void Undo_TakesBackOneStep_AndSaysWhenThereIsNone(string action, string? name)
+        {
+            var undo = new IpcRequest { Action = action, Name = name };
+            Assert.That(Send(undo).Error, Does.StartWith("Nothing to undo"));
+
+            Send(new IpcRequest { Action = "visible", Nodes = [_mesh.Id], Visible = false });
+            Assert.That(Send(undo).Ok, Is.True);
+            Assert.That(_mesh.IsVisible, Is.True);
+
+            Assert.That(Send(new IpcRequest { Action = "redo" }).Ok, Is.True);
+            Assert.That(_mesh.IsVisible, Is.False);
+            Assert.That(Send(new IpcRequest { Action = "redo" }).Error, Does.StartWith("Nothing to redo"));
+        }
+
+        [Test]
         public void Select_ById_ThenWithNoNodes_Clears()
         {
             Assert.That(Send(new IpcRequest { Action = "select", Nodes = [_mesh.Id] }).Ok, Is.True);
@@ -312,7 +344,7 @@ namespace Test.Ipc
             var reply = Send(new IpcRequest { Action = "savepack" });
 
             Assert.That(reply.Ok, Is.False);
-            Assert.That(reply.Error, Does.Contain("No pack is editable"));
+            Assert.That(reply.Error, Does.Contain("No pack is active"));
         }
 
         [Test]
@@ -465,7 +497,7 @@ namespace Test.Ipc
         [Test]
         public async Task ACommandStillRunning_AnswersPending_InsteadOfHoldingThePipe()
         {
-            var handler = new IpcRequestHandler(null!, null!, null!, null!, new EditorRequests(null!, null!, null!, null!, null!), new NeverDispatcher());
+            var handler = new IpcRequestHandler(null!, null!, null!, null!, new EditorRequests(null!, null!, null!, null!, null!, null!, null!, null!), new NeverDispatcher());
 
             var request = handler.HandleAsync(new IpcRequest { Action = "command", Name = "SaveCommand" }, CancellationToken.None);
             Assert.That(await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(30))), Is.SameAs(request), "the reply waited for the UI thread");

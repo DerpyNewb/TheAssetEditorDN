@@ -15,12 +15,14 @@ namespace Editors.Ipc
                 switch (request.Name?.Trim().ToLowerInvariant())
                 {
                     case null or "" or "tree":
-                        var (members, truncated) = ViewModelPaths.Tree(editor, request.Path, request.Depth ?? 1, request.Limit ?? VmLimit);
+                        var (members, truncated) = ViewModelPaths.Tree(editor, request.Path, request.Depth ?? 1, request.Limit ?? VmLimit, request.Contains);
                         return new IpcResponse { Ok = true, Data = members, Truncated = truncated ? true : null };
                     case "get":
                         return Data(string.IsNullOrWhiteSpace(request.Path)
                             ? new ViewModelPaths.Member("", "object", editor.GetType().Name)
                             : ViewModelPaths.Get(editor, request.Path));
+                    case "set" when request.Values is { Count: > 0 } values:
+                        return SetAll(editor, values);
                     case "set":
                         return Data(ViewModelPaths.Set(editor, request.Path ?? "", request.Value));
                     case "invoke":
@@ -32,8 +34,27 @@ namespace Editors.Ipc
             // Anything thrown, the editor's own exceptions included, is the reply: one bad path must not take the pipe down.
             catch (Exception e)
             {
-                return IpcResponse.Failure((e as TargetInvocationException)?.InnerException?.Message ?? e.Message);
+                return IpcResponse.Failure(Message(e));
             }
+        }
+
+        static string Message(Exception e) => (e as TargetInvocationException)?.InnerException?.Message ?? e.Message;
+
+        static IpcResponse SetAll(object editor, Dictionary<string, string?> values)
+        {
+            var set = new List<ViewModelPaths.Member>();
+            foreach (var (path, value) in values)
+            {
+                try
+                {
+                    set.Add(ViewModelPaths.Set(editor, path, value));
+                }
+                catch (Exception e)
+                {
+                    return IpcResponse.Failure($"{path}: {Message(e)}; {set.Count} of {values.Count} were set before it");
+                }
+            }
+            return Data(set);
         }
     }
 }

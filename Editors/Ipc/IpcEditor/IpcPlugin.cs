@@ -18,6 +18,7 @@ namespace Editors.Ipc
             serviceCollection.AddTransient<EditorRequests>();
             serviceCollection.AddTransient<IIpcRequestHandler, IpcRequestHandler>();
             serviceCollection.AddSingleton<IUiDispatcher, WpfUiDispatcher>();
+            serviceCollection.AddSingleton<PendingReplies>();
             serviceCollection.AddSingleton<AssetEditorIpcServer>();
         }
 

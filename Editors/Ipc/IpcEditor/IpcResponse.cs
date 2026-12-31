@@ -10,6 +10,8 @@
         public object? Data { get; set; }
         // An editor action still running when the reply was due, most likely behind a dialog it opened.
         public bool? Pending { get; set; }
+        // What the result action takes to wait for that action's own reply.
+        public int? PendingId { get; set; }
 
         public static IpcResponse Success() => new() { Ok = true };
 

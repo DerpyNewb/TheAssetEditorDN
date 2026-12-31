@@ -12,12 +12,13 @@ namespace Editors.Ipc
         private readonly EditorRequests? _editorRequests;
         private readonly IUiDispatcher? _uiDispatcher;
         private readonly IEditorDatabase? _editorDatabase;
+        private readonly PendingReplies _pendingReplies;
 
         static readonly TimeSpan EditorReplyTimeout = TimeSpan.FromSeconds(5);
         internal TimeSpan FileReplyTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
         public IpcRequestHandler(IExternalPackLoader packLoader, IExternalPackFileLookup packFileLookup, IExternalFileOpenExecutor fileOpenExecutor, IIpcUserNotifier userNotifier,
-            EditorRequests? editorRequests = null, IUiDispatcher? uiDispatcher = null, IEditorDatabase? editorDatabase = null)
+            EditorRequests? editorRequests = null, IUiDispatcher? uiDispatcher = null, IEditorDatabase? editorDatabase = null, PendingReplies? pendingReplies = null)
         {
             _packLoader = packLoader;
             _packFileLookup = packFileLookup;
@@ -26,6 +27,7 @@ namespace Editors.Ipc
             _editorRequests = editorRequests;
             _uiDispatcher = uiDispatcher;
             _editorDatabase = editorDatabase;
+            _pendingReplies = pendingReplies ?? new();
         }
 
         public async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken cancellationToken)
@@ -33,12 +35,13 @@ namespace Editors.Ipc
             ArgumentNullException.ThrowIfNull(request);
 
             var action = request.Action?.Trim();
-            if (string.IsNullOrWhiteSpace(action))
-                return IpcResponse.Failure("Unsupported action");
-
             // ping: is an AssetEditor listening. load: a pack from disk, with no file opened. find: the paths open takes.
             if (Is(action, "ping"))
                 return IpcResponse.Success();
+            if (Is(action, "result"))
+                return await Result(request.Id, cancellationToken);
+            if (Is(action, "log"))
+                return Logging.LogName.Length == 0 ? IpcResponse.Failure("This run writes no log") : IpcLog.Read(Logging.LogName, request.Since ?? 0, request.Limit is > 0 ? request.Limit.Value : IpcLog.DefaultLimit);
             if (EditorRequests.Handles(action) && _editorRequests != null && _uiDispatcher != null)
             {
                 // A command can open a modal dialog and hold the UI thread until it closes. Answer before then, so the
@@ -47,8 +50,8 @@ namespace Editors.Ipc
             }
             if (Is(action, "render") && _editorRequests != null && _uiDispatcher != null)
                 return await ReplyWithin(FileReplyTimeout, action, _uiDispatcher.InvokeAsync(() => _editorRequests.RenderAsync(request), cancellationToken).Unwrap(), cancellationToken);
-            if (Is(action, "open") == false && Is(action, "load") == false && Is(action, "find") == false)
-                return IpcResponse.Failure("Unsupported action");
+            if (action == null || Is(action, "open") == false && Is(action, "load") == false && Is(action, "find") == false)
+                return IpcResponse.Failure($"Unsupported action \"{action}\"; one of ping, open, load, find, render, result, log, {string.Join(", ", EditorRequests.Actions)}");
 
             return await ReplyWithin(FileReplyTimeout, action, HandleFileAsync(request, action, cancellationToken), cancellationToken);
         }
@@ -58,7 +61,25 @@ namespace Editors.Ipc
             if (await Task.WhenAny(work, Task.Delay(time, cancellationToken)) == work)
                 return await work;
             _ = LogWhenDone(action, work);
-            return new IpcResponse { Ok = true, Pending = true };
+            return Pending(_pendingReplies.Add(action, work));
+        }
+
+        static IpcResponse Pending(int id) => new() { Ok = true, Pending = true, PendingId = id };
+
+        async Task<IpcResponse> Result(int? id, CancellationToken cancellationToken)
+        {
+            if (_pendingReplies.Find(id) is not { } pending)
+                return IpcResponse.Failure(id == null ? "No action has answered pending" : $"No pending reply {id}");
+            if (await Task.WhenAny(pending.Work, Task.Delay(FileReplyTimeout, cancellationToken)) != pending.Work)
+                return Pending(pending.Id);
+            try
+            {
+                return await pending.Work;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                return IpcResponse.Failure($"{pending.Action} failed: {e.Message}");
+            }
         }
 
         async Task LogWhenDone(string action, Task<IpcResponse> work)
@@ -146,7 +167,7 @@ namespace Editors.Ipc
 
         public const int DefaultFindLimit = 200;
 
-        static bool Is(string action, string name) => string.Equals(action, name, StringComparison.OrdinalIgnoreCase);
+        static bool Is(string? action, string name) => string.Equals(action, name, StringComparison.OrdinalIgnoreCase);
 
         private static string GetPackPathOnDisk(IpcRequest request)
         {

@@ -18,7 +18,7 @@ namespace Test.Ipc
             var result = await sut.HandleAsync(new IpcRequest { Action = "save", Path = "x" }, CancellationToken.None);
 
             Assert.That(result.Ok, Is.False);
-            Assert.That(result.Error, Is.EqualTo("Unsupported action"));
+            Assert.That(result.Error, Does.StartWith("Unsupported action \"save\"").And.Contain("ping").And.Contain("savepack"));
             Assert.That(opener.OpenCallCount, Is.Zero);
             Assert.That(notifier.CallCount, Is.Zero);
             Assert.That(packLoader.CallCount, Is.Zero);
@@ -251,6 +251,33 @@ namespace Test.Ipc
             Assert.That(result.Ok, Is.True);
             Assert.That(opener.OpenCallCount, Is.EqualTo(1));
             Assert.That(opener.LastOpenInExistingKitbashTab, Is.True);
+        }
+
+        [Test]
+        public async Task Result_GivesThePendingActionsOwnReply_OnceItIsDone()
+        {
+            var opened = new TaskCompletionSource<string?>();
+            var pending = new PendingReplies();
+            IpcRequestHandler Handler() => new(new FakePackLoader(), new FakeLookup { Result = PackFile.CreateFromBytes("a.xml", []) }, new SlowOpen(opened.Task), new FakeNotifier(), pendingReplies: pending)
+            {
+                FileReplyTimeout = TimeSpan.FromMilliseconds(50)
+            };
+            var early = await Handler().HandleAsync(new IpcRequest { Action = "result" }, CancellationToken.None);
+            Assert.That((early.Ok, early.Error), Is.EqualTo((false, "No action has answered pending")));
+
+            var open = await Handler().HandleAsync(new IpcRequest { Action = "open", Path = "vfx/a.xml" }, CancellationToken.None);
+            var still = await Handler().HandleAsync(new IpcRequest { Action = "result", Id = open.PendingId }, CancellationToken.None);
+            Assert.That((open.Pending, still.Pending, still.PendingId), Is.EqualTo(((bool?)true, (bool?)true, open.PendingId)));
+
+            opened.SetResult("The editor could not read it");
+            var done = await Handler().HandleAsync(new IpcRequest { Action = "result" }, CancellationToken.None);
+            Assert.That((done.Ok, done.Error, done.Pending), Is.EqualTo((false, "The editor could not read it", (bool?)null)));
+            Assert.That((await Handler().HandleAsync(new IpcRequest { Action = "result", Id = 99 }, CancellationToken.None)).Error, Does.Contain("99"));
+        }
+
+        class SlowOpen(Task<string?> result) : IExternalFileOpenExecutor
+        {
+            public Task<string?> OpenAsync(PackFile file, bool bringToFront, bool openInExistingKitbashTab, EditorId? openWith, CancellationToken cancellationToken) => result;
         }
 
         private class FakeLookup : IExternalPackFileLookup

@@ -1,3 +1,4 @@
+using System.IO.Enumeration;
 using Shared.Core.PackFiles.Models;
 
 namespace Shared.Core.PackFiles.Utility
@@ -9,6 +10,18 @@ namespace Shared.Core.PackFiles.Utility
         {
             extention = extention.ToLower();
             return files.Where(x => Path.GetExtension(x.Key) == extention).Select(x => (x.Key, x.Value)).ToList();
+        }
+
+        public static bool IsPattern(string text) => text.AsSpan().ContainsAny('*', '?');
+
+        public static List<string> SearchPaths(IEnumerable<string> paths, string text)
+        {
+            if (IsPattern(text) == false)
+                return paths.Where(x => x.Contains(text, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            // A single \ would escape the character after it
+            var pattern = "*" + text.Replace(@"\", @"\\");
+            return paths.Where(x => FileSystemName.MatchesSimpleExpression(pattern, x)).ToList();
         }
 
         /// <summary>An extension matches anywhere in the file name. The results come in the order a saved pack has them.</summary>

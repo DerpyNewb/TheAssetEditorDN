@@ -40,7 +40,7 @@ namespace Shared.CoreLog
 
             var logDate = DateTime.Now.Year + "_" + DateTime.Now.Month + "_" + DateTime.Now.Day;
             var fileName = logDirectory + "\\" + logDate + ".log";
-            fileName = getNextFileName(fileName);
+            fileName = ClaimFileName(fileName);
             LogName = fileName;
 
             var outputTemplate = "[{Timestamp:HH:mm:ss} {Level}] [{ThreadId}] [{ScopeId}] {SourceContext}::{MemberName} : {Message} {Exception}{NewLine}";
@@ -106,20 +106,23 @@ namespace Shared.CoreLog
                 .Select(x => x.Path);
         }
 
-        private static string getNextFileName(string fileName)
+        /// <summary>Creates the first of name.log, name(1).log, name(2).log and so on that isn't there yet. Creating it is the
+        /// claim: runs started in the same second all saw the same name free, and only the first one's log was written.</summary>
+        public static string ClaimFileName(string fileName)
         {
-            var extension = Path.GetExtension(fileName);
-
-            var i = 0;
-            while (File.Exists(fileName))
+            Directory.CreateDirectory(Path.GetDirectoryName(fileName)!);
+            for (var i = 0; ; i++)
             {
-                if (i == 0)
-                    fileName = fileName.Replace(extension, "(" + ++i + ")" + extension);
-                else
-                    fileName = fileName.Replace("(" + i + ")" + extension, "(" + ++i + ")" + extension);
+                var name = i == 0 ? fileName : Path.ChangeExtension(fileName, null) + $"({i})" + Path.GetExtension(fileName);
+                if (File.Exists(name))
+                    continue;
+                try
+                {
+                    new FileStream(name, FileMode.CreateNew).Dispose();
+                    return name;
+                }
+                catch (IOException) when (File.Exists(name)) { }
             }
-
-            return fileName;
         }
     }
 }

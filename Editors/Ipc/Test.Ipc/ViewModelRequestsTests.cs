@@ -49,6 +49,58 @@ namespace Test.Ipc
         }
 
         [Test]
+        public void Tree_ListsOnlyWhatHoldsTheText()
+        {
+            var tree = Vm("tree");
+            tree.Contains = "deleteaction";
+            Assert.That(((List<ViewModelPaths.Member>)Send(tree).Data!).Select(x => x.Path), Is.Not.Empty.And.All.Contain("DeleteAction"));
+
+            tree.Contains = ((List<ViewModelPaths.Member>)Send(Vm("tree")).Data!).Single(x => x.Path == "DisplayName").Value;
+            Assert.That(((List<ViewModelPaths.Member>)Send(tree).Data!).Select(x => x.Path), Does.Contain("DisplayName"), "a value counts too");
+        }
+
+        [Test]
+        public void Set_TakesSeveralMembers_AndSaysHowFarItCame()
+        {
+            const string tag = "Tags[IsDecodedCorrectly=true]";
+            var set = Vm("set");
+            set.Values = new() { [$"{tag}.Variables[FieldName=Start Time].ValueAsString"] = "0.5", [$"{tag}.Variables[FieldName=End Time].ValueAsString"] = "0.75" };
+
+            var reply = Send(set);
+
+            Assert.That(reply.Ok, Is.True, reply.Error);
+            Assert.That(((List<ViewModelPaths.Member>)reply.Data!).Select(x => x.Value), Is.EqualTo(new[] { "0.5", "0.75" }));
+            var changed = (DecodedMetaEntryBase)_editor.Tags.First(x => x.IsDecodedCorrectly)._input;
+            Assert.That((changed.StartTime, changed.EndTime), Is.EqualTo((0.5f, 0.75f)));
+
+            set.Values = new() { [$"{tag}.Variables[FieldName=Start Time].ValueAsString"] = "0.25", ["Nope"] = "1", ["DisplayName"] = "x" };
+            var stopped = Send(set);
+            Assert.That(stopped.Ok, Is.False);
+            Assert.That(stopped.Error, Does.StartWith("Nope: ").And.Contain("1 of 3"));
+            Assert.That(changed.StartTime, Is.EqualTo(0.25f));
+        }
+
+        [TestCase("get", "DisplyName", "DisplayName")]
+        [TestCase("get", "Tag", "Tags")]
+        [TestCase("set", "DisplyName", "DisplayName")]
+        [TestCase("invoke", "DeleteAction", "DeleteActionCommand")]
+        public void AWrongName_IsAnsweredWithTheClosestOnes(string name, string path, string closest) =>
+            Assert.That(Send(Vm(name, path, name == "set" ? "x" : null)).Error, Does.Match($@"Closest: .*\b{closest}\b"));
+
+        [Test]
+        public void Undo_WorksInAnEditorWithNoScene()
+        {
+            var tag = (DecodedMetaEntryBase)_editor.Tags.First(x => x.IsDecodedCorrectly)._input;
+            var before = tag.StartTime;
+            Send(Vm("set", "Tags[IsDecodedCorrectly=true].Variables[FieldName=Start Time].ValueAsString", "0.5"));
+
+            var reply = Send(new IpcRequest { Action = "undo" });
+
+            Assert.That(reply.Ok, Is.True, reply.Error);
+            Assert.That(((DecodedMetaEntryBase)_editor.Tags.First(x => x.IsDecodedCorrectly)._input).StartTime, Is.EqualTo(before));
+        }
+
+        [Test]
         public void Set_EditsATagsField_AsTypingInItsBoxDoes()
         {
             var reply = Send(Vm("set", "Tags[IsDecodedCorrectly=true].Variables[FieldName=Start Time].ValueAsString", "0.5"));

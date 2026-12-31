@@ -63,7 +63,7 @@ namespace Editors.Ipc
                 // NotifyAttr<T> is a value in a box: a step it has no property for goes on into its Value.
                 if (IsNotifyAttr(current.GetType()))
                     return Step(Unwrap(current), segment, at);
-                throw new ArgumentException($"{Describe(current.GetType())}{(at.Length == 0 ? "" : $" at {at}")} has no property {segment.Name}");
+                throw new ArgumentException($"{Describe(current.GetType())}{(at.Length == 0 ? "" : $" at {at}")} has no property {segment.Name}{Closest(segment.Name, Properties(current.GetType()).Select(x => x.Name))}");
             }
 
             var index = segment.Index!.Trim();
@@ -95,6 +95,26 @@ namespace Editors.Ipc
             throw new ArgumentException($"{at} ({Describe(current.GetType())}) can't take [{index}]");
         }
 
+        // The names nearest a wrong one: those that hold it first, then by how many letters differ.
+        static string Closest(string wrong, IEnumerable<string> names)
+        {
+            var near = names.Distinct().OrderBy(x => x.Contains(wrong, StringComparison.OrdinalIgnoreCase) ? 0 : Differences(x.ToLowerInvariant(), wrong.ToLowerInvariant())).Take(5).ToList();
+            return near.Count == 0 ? "" : $". Closest: {string.Join(", ", near)}";
+        }
+
+        static int Differences(string a, string b)
+        {
+            var row = Enumerable.Range(0, b.Length + 1).ToArray();
+            for (var i = 1; i <= a.Length; i++)
+            {
+                var diagonal = row[0];
+                row[0] = i;
+                for (var j = 1; j <= b.Length; j++)
+                    (diagonal, row[j]) = (row[j], Math.Min(Math.Min(row[j], row[j - 1]) + 1, diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)));
+            }
+            return row[b.Length];
+        }
+
         // The most derived property of that name: a "new" property hides its base's, as it does for a binding.
         static PropertyInfo? Property(Type type, string name)
         {
@@ -106,7 +126,7 @@ namespace Editors.Ipc
             return null;
         }
 
-        public static (List<Member> Members, bool Truncated) Tree(object root, string? path, int depth, int limit)
+        public static (List<Member> Members, bool Truncated) Tree(object root, string? path, int depth, int limit, string? contains = null)
         {
             var start = Resolve(root, path);
             var prefix = path?.Trim() ?? "";
@@ -118,6 +138,8 @@ namespace Editors.Ipc
 
             void Add(Member member)
             {
+                if (contains != null && !member.Path.Contains(contains, StringComparison.OrdinalIgnoreCase) && member.Value?.Contains(contains, StringComparison.OrdinalIgnoreCase) != true)
+                    return;
                 if (members.Count >= limit)
                     truncated = true;
                 else
@@ -181,7 +203,7 @@ namespace Editors.Ipc
                 if (property == null && IsNotifyAttr(parent.GetType()))
                     (parent, property) = (Unwrap(parent)!, Property(Unwrap(parent)!.GetType(), last.Name));
                 if (property == null)
-                    throw new ArgumentException($"{Describe(parent.GetType())} has no property {last.Name}");
+                    throw new ArgumentException($"{Describe(parent.GetType())} has no property {last.Name}{Closest(last.Name, Properties(parent.GetType()).Select(x => x.Name))}");
                 var current = property.GetValue(parent);
                 if (IsNotifyAttr(property.PropertyType) && current != null)
                 {
@@ -222,7 +244,8 @@ namespace Editors.Ipc
                 .Where(m => string.Equals(m.Name, last.Name, StringComparison.OrdinalIgnoreCase) && !m.IsGenericMethodDefinition && m.GetParameters().Length == (text == null ? 0 : 1))
                 .ToList();
             if (methods.Count == 0)
-                throw new ArgumentException($"{Describe(owner.GetType())} has no command or public method {last.Name} taking {(text == null ? "nothing" : "one value")}");
+                throw new ArgumentException($"{Describe(owner.GetType())} has no command or public method {last.Name} taking {(text == null ? "nothing" : "one value")}"
+                    + Closest(last.Name, Properties(owner.GetType()).Where(x => typeof(ICommand).IsAssignableFrom(x.PropertyType)).Select(x => x.Name).Concat(Methods(owner.GetType()).Select(x => x.Name))));
             var method = methods[0];
             object?[] arguments = text == null ? [] : [Convert(root, text, method.GetParameters()[0].ParameterType)];
             var result = method.Invoke(owner, arguments);

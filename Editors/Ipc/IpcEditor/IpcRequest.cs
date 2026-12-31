@@ -45,6 +45,21 @@
         public List<IpcView>? Views { get; set; }
         public int? Size { get; set; }
         public bool? Guides { get; set; }
+
+        // packs, import and export
+        public List<string>? Files { get; set; }
+        public string? Folder { get; set; }
+        public string? Pack { get; set; }
+        public bool? Replace { get; set; }
+
+        // scene and vm tree: what to list. vm set: several members in one call.
+        public string? Contains { get; set; }
+        public int? Lod { get; set; }
+        public Dictionary<string, string?>? Values { get; set; }
+
+        // result: the pendingId of a pending reply. log: the "next" of an earlier one.
+        public int? Id { get; set; }
+        public long? Since { get; set; }
     }
 
     public class IpcView

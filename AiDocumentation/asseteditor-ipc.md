@@ -6,8 +6,9 @@ This document describes the current IPC endpoint implemented by `AssetEditor`.
 - Transport: Windows named pipe
 - Pipe name: `TheAssetEditor.Ipc`
 - Protocol: JSON line per request (`UTF-8`, newline-terminated)
-- Supported actions: `open`, `find`, `load`, `ping`, and the editor actions `editors`, `scene`, `select`, `visible`,
-  `transform`, `command`, `camera`, `render`, `save`, `savepack`, `close`, `keyframe` and `vm` (see Editor actions)
+- Supported actions: `open`, `find`, `load`, `ping`, `result`, `log`, the pack actions `packs`, `import`, `export` and
+  `savepack` (see Pack actions), and the editor actions `editors`, `scene`, `select`, `visible`, `transform`, `command`,
+  `camera`, `render`, `undo`, `redo`, `save`, `close`, `keyframe` and `vm` (see Editor actions)
 
 ## Pipe Path (Windows)
 - `\\.\pipe\TheAssetEditor.Ipc`
@@ -45,7 +46,14 @@ Send one JSON object followed by a newline.
 - `load`: loads `packPathOnDisk` as `open` would, and opens no file; fails when `packPathOnDisk` is missing
 - `find`: every pack-internal path in the loaded packs that contains `path`, ignoring case, in path order, as
   `{"ok":true,"files":[...],"truncated":false}`. At most `limit` (default 200); `truncated` is `true` when there were more.
+  With a `*` or a `?` in it, `path` is a pattern instead: it may start anywhere in a path and has to fit up to its end, so
+  `vfx/*hellcannon*.xml` and `*.wsmodel` both work, and `*` goes through folders.
   Forward slashes are accepted. A `packPathOnDisk` is loaded first, so a mod pack's files can be found before they are opened
+
+- `result`: the reply an action came to after it answered `pending`. `id` is that reply's `pendingId`, the last one when
+  left out. It waits up to 30 seconds and answers `pending` again if the work still runs
+- `log`: `{file, next, entries}`, this run's log file and the warnings and errors in it, stack traces included, the last
+  `limit` (default 20) of them. Pass `next` back as `since` to get only what was written after it
 
 ### Request fields
 - `action` (required): `"open"`, `"find"`, `"load"`, `"ping"`, or an editor action (fields under Editor actions)
@@ -82,6 +90,7 @@ but `editors` and `command` work in Kitbash and in every editor built on `Editor
 Skeleton and the other 3D editors); any other tab answers `"... has no 3D scene"`. `camera` and `render` also work in the
 other tabs with a 3D view, such as the VFX editor, and `save`, `close` and `vm` in any tab. Every change goes through the
 editor's own commands, so its Undo takes it back. Replies carry their result in `data`.
+An action that throws answers `ok: false` with the exception's message.
 
 ```json
 {"action":"editors"}
@@ -89,12 +98,13 @@ editor's own commands, so its Undo takes it back. Replies carry their result in 
 {"action":"select","nodes":["Root/Editable Model/Lod 0/emp_karl_franz_body_01"]}
 {"action":"visible","nodes":["3f2c..."],"visible":false}
 {"action":"transform","translate":[0,0.1,0],"rotate":[0,90,0],"scale":[2,2,2],"pivot":"origin"}
-{"action":"command","name":"UndoCommand"}
+{"action":"command","name":"DeleteObjectCommand"}
+{"action":"undo"}
 {"action":"camera","yaw":45,"pitch":20,"zoom":6,"lookAt":[0,1,0]}
 {"action":"render","size":1000,"views":[{"yaw":0,"pitch":-10},{"yaw":180,"pitch":-10}]}
 ```
 - `editors`: `[{index, title, type, current}]`
-- `scene`: every node, depth first: `[{id, path, depth, type, visible, editable, selected, vertices, faces}]`; a node
+- `scene`: every node, or only those of one `lod` (0 is the first) or with the text `contains` in their path, depth first: `[{id, path, depth, type, visible, editable, selected, vertices, faces}]`; a node
   with no mesh has no `vertices` or `faces`
 - `select`: `nodes` takes ids, paths from `Root`, or names. A name used by more than one node (every LOD repeats its
   meshes' names) is refused with the ids it matches. `add: true` adds to the selection; no `nodes` clears it. Meshes only.
@@ -115,14 +125,15 @@ editor's own commands, so its Undo takes it back. Replies carry their result in 
   camera is put back at the end. `size` is the longest side in pixels, 64 to 4096 (the view's own size without it), and
   `guides: true` draws the grid, axis widget, labels and selection too. The tab is made the current one
 - `save`: the tab's own Save, as Ctrl+S runs it, into the active pack in memory
-- `savepack`: File > Save Pack, the active pack to its file on disk
+- `undo`, `redo`: one step in any editor that has undo, as `{step, canUndo, canRedo}`. Refused when there is nothing to
+  undo, and so is `command` with `UndoCommand`, which answered `ok` before
 - `close`: closes the tab. One with unsaved changes is refused unless `discard` is `true`
 - `keyframe`: the KeyFrame editor's Keyframes strip. `name` is `open`, `state`, `bones`, `frame`, `select`, `copy`, `paste`,
   `paste_flipped`, `undo` or `pose`
 
 The work runs on the UI thread. A command that opens a modal dialog holds that thread until the dialog closes, so after
 5 seconds the reply is `{"ok":true,"pending":true}` and the work carries on. `open`, `load` and `render` get 30
-seconds. If pending work then fails, the log says so. The dialog's own message loop keeps serving the pipe, so the next
+seconds. A pending reply has a `pendingId`, which `result` takes to give the reply the work came to. The dialog's own message loop keeps serving the pipe, so the next
 request is answered while it is open.
 
 ### `vm`: any editor's view model
@@ -142,22 +153,46 @@ the operation, `path` a member path, and `value` the text to set or the one argu
 - `tree`: the members under `path` (the editor itself when it is left out), `depth` levels down (default 1), at most
   `limit` (default 400, then `truncated`). Each is `{path, kind, type, value, writable, count, canExecute}`, and `kind` is
   `value`, `null`, `object`, `list`, `command`, `method` or `error` (a getter that threw). A list shows its `count` and
-  opens up to 100 items a level further down. Only the app's own objects are opened, so a WPF control or a
+  opens up to 100 items a level further down. `contains` lists only the members with that text in their path or value. Only the app's own objects are opened, so a WPF control or a
   `GraphicsDevice` shows as its type.
 - `get`: one member, in the same shape.
 - `set`: writes a property with a public setter, or a list item, as a two-way binding writes it, so the editor reacts
   as it does to its own control, and lands it on its undo stack only where typing in that control would. `value` is
   converted to the property's type: numbers in invariant culture, enums by name, vectors as `"x,y,z"`, `"null"`, and
-  `"@path"` for an object the path reaches. `"@@"` starts a literal `@`.
+  `"@path"` for an object the path reaches. `"@@"` starts a literal `@`. `values`, an object of paths and values, sets several in order
+  and stops at the first that fails, saying how many were set.
 - `invoke`: runs a command, refused while its `CanExecute` is false, or a public method taking nothing, or one value
   when `value` is given. A command's `value` goes in as text, or as an object with `"@path"`. A method returning a
   `Task` answers `"started"` without waiting for it.
-- A bad path, a value that will not convert, or anything the editor throws comes back as `ok: false` with the reason.
+- A wrong name is answered with the closest ones. A bad path, a value that will not convert, or anything the editor throws comes back as `ok: false` with the reason.
 - Paths are the editor's internal names, so they move when the code does. Find them with `tree`.
 
 Checked in the Release exe on 2026-11-19: `tree` read every editor the shipped exe can open, 24 of the 26, each in under
 half a second. The Twui editor is registered only while a debugger is attached, and the Mount Tool's menu entry is
 disabled, so neither can be opened there.
+
+## Pack actions
+```json
+{"action":"packs"}
+{"action":"packs","name":"create","path":"D:/mods/my_mod.pack"}
+{"action":"packs","name":"open","path":"D:/mods/my_mod.pack"}
+{"action":"packs","name":"activate","path":"my_mod"}
+{"action":"import","path":"ui/portraits","files":["D:/art/icon.png","D:/art/shields"]}
+{"action":"savepack"}
+{"action":"export","path":"variantmeshes/wh_variantmodels/hu1/emp/emp_karl_franz","folder":"D:/out"}
+```
+- `packs`: the loaded packs, `[{name, path, active, readOnly, unsaved, files}]`. `create` writes a new, empty `.pack` where
+  `path` says and `open` loads one for editing; both make it the active pack, the one editors save into. `activate` and
+  `close` take a pack's name or its file. An existing file is never created over, one of the game's own packs is not opened
+  for editing, a pack that `load` brought in is read-only and has to be closed before `open` takes it, and `close`
+  refuses a pack with unsaved changes unless `discard` is `true`. None of them adds to File > Open Recent
+- `import`: puts `files` (full paths of files or folders on disk; a folder keeps its name) under the folder `path` of the
+  active pack, in memory, as one File Explorer undo step, and answers with the `files` it added
+- `export`: writes a file or a folder of the packs into `folder` under its own name and answers with the `files` it wrote.
+  Without `pack`, each file is the copy the game would use, a mod's before the game's. More than 1,000 files are refused
+  unless `limit` allows them
+- `import` and `export` list the files that are already there and change nothing, unless `replace` is `true`
+- `savepack`: File > Save Pack, the active pack to its file on disk
 
 ## Response Format
 AssetEditor returns one JSON response line and closes the connection.
