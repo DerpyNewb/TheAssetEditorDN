@@ -99,6 +99,16 @@ namespace GameWorld.Core.Test.Animation.Posing
             Assert.That(found.Worst, Is.EqualTo(150).Within(2));
         }
 
+        [TestCase(20, false), TestCase(60, true)]
+        public void AKnee_IsJudgedByTheSecond_NotByTheFrame(int framesPerSecond, bool flips)
+        {
+            var clip = Standing();
+            clip.PlayTimeInSec = 40f / framesPerSecond;
+            clip.DynamicFrames[12].Rotation[ThighLeft] = About(Vector3.UnitY, 40);
+
+            Assert.That(Check(clip).Findings.Any(x => x.Check == "knee flip"), Is.EqualTo(flips));
+        }
+
         [Test]
         public void WristsAndSleeves_AreHeldToWhatCaDoes_OnBothSides()
         {

@@ -269,6 +269,19 @@ namespace Test.Ipc
             Assert.That((one.Found, one.Findings.Count), Is.EqualTo((sunk.Found, 1)));
         }
 
+        [Test]
+        public void Check_LeavesTheGroundOut_ForARiderWhoseFeetAreNeverNearIt()
+        {
+            var editor = OpenIdle();
+            foreach (var frame in editor.LoadedClip.DynamicFrames.Concat(editor.Rider.AnimationClip!.DynamicFrames).Distinct())
+                frame.Position[0] = new Vector3(0, -0.6f, 0);
+
+            var result = (EditorRequests.CheckResult)Ok(new IpcRequest { Action = "keyframe", Name = "check" }).Data!;
+
+            Assert.That(result.Findings.Select(x => x.Check), Has.None.EqualTo("below the ground").And.None.EqualTo("foot slide"));
+            Assert.That(result.Skipped, Has.Some.StartsWith("below the ground").And.Some.Contains("rider"));
+        }
+
         // The renderer's own place for every vertex is the judge, a weapon hung on a hand's prop bone included.
         [Test]
         public void Check_MeasuresTheGroundOnWhatIsDrawn_AWeaponIncluded()
