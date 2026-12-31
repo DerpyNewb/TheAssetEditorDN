@@ -32,5 +32,12 @@
   "SkeletonEditor.Settings.ShowBoneAxes": "显示骨骼轴",
   "SkeletonEditor.Settings.ShowBoneAxesTooltip": "绘制所选骨骼自身的轴：X 红色，Y 绿色，Z 蓝色",
   "SkeletonEditor.NoBoneSelected": "未选择骨骼。",
-  "SkeletonEditor.NothingToPaste": "请先复制一个骨骼；当前没有可粘贴的内容。"
+  "SkeletonEditor.NothingToPaste": "请先复制一个骨骼；当前没有可粘贴的内容。",
+  "SkeletonEditor.SaveCheck.Title": "骨架检查",
+  "SkeletonEditor.SaveCheck.Question": "此骨架存在游戏自带骨架都没有的问题，在游戏中可能无法正常使用：\n\n{0}\n\n仍要保存吗？",
+  "SkeletonEditor.SaveCheck.RepeatedName": "有多个骨骼使用了相同的名称：{0}。",
+  "SkeletonEditor.SaveCheck.NoName": "有 {0} 个骨骼没有名称。",
+  "SkeletonEditor.SaveCheck.TooManyBones": "骨架有 {0} 个骨骼；游戏中最多为 {1} 个。",
+  "SkeletonEditor.SaveCheck.ManyRoots": "有多个骨骼没有父骨骼：{0}。",
+  "SkeletonEditor.SaveCheck.HeaderName": "源骨架名称为“{0}”，但文件名为“{1}”。两者应当相同。"
 }

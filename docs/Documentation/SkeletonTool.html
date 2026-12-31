@@ -66,7 +66,8 @@
     <h2>Settings</h2>
     <ul>
         <li><b>Source Skeleton</b> - the skeleton name written into the saved file's header. It starts as the loaded
-        skeleton's name.</li>
+        skeleton's name. A skeleton saved under another file name in <code>animations\skeletons</code> takes that name,
+        unless you typed one here.</li>
         <li><b>Selected Bone Scale</b> - how big the selected bone is drawn. This only changes the view.</li>
         <li><b>Focus selected bone</b> - centres the camera on the selected bone.</li>
         <li><b>World transforms</b> - see above.</li>
@@ -80,6 +81,9 @@
     <p><b>File &rarr; Save</b> writes the skeleton <code>.anim</code> to the active pack or project, at the path in the <b>Skeleton</b>
     box, and a new <code>.bone_inv_trans_mats</code> next to it. <b>Save As</b> writes both under another name and carries on with
     those files. If a bone is scaled, it asks you to bake the scale first.</p>
+    <p>It also asks before it saves a skeleton with a problem that none of the game's skeletons have: a bone name used twice,
+    a bone with no name, or more than 256 bones. In <code>animations\skeletons</code> that includes more than one bone with no
+    parent, and a <b>Source Skeleton</b> name other than the file's.</p>
     <div class="warning">
         Models skinned to a skeleton, and animations made for it, refer to its bones by index. New bones are always
         added at the end of the list, which leaves the existing indices alone. Deleting a bone moves every bone after it

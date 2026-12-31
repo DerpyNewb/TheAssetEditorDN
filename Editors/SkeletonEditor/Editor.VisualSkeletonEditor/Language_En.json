@@ -32,5 +32,12 @@
   "SkeletonEditor.Settings.ShowBoneAxes": "Show bone axes",
   "SkeletonEditor.Settings.ShowBoneAxesTooltip": "Draw the selected bone's own axes: X red, Y green, Z blue",
   "SkeletonEditor.NoBoneSelected": "No bone is selected.",
-  "SkeletonEditor.NothingToPaste": "Copy a bone first; there is nothing to paste."
+  "SkeletonEditor.NothingToPaste": "Copy a bone first; there is nothing to paste.",
+  "SkeletonEditor.SaveCheck.Title": "Skeleton check",
+  "SkeletonEditor.SaveCheck.Question": "This skeleton has problems that none of the game's own skeletons have, and it may not work in the game:\n\n{0}\n\nSave it anyway?",
+  "SkeletonEditor.SaveCheck.RepeatedName": "More than one bone is named: {0}.",
+  "SkeletonEditor.SaveCheck.NoName": "{0} bone(s) have no name.",
+  "SkeletonEditor.SaveCheck.TooManyBones": "It has {0} bones; the most the game uses is {1}.",
+  "SkeletonEditor.SaveCheck.ManyRoots": "More than one bone has no parent: {0}.",
+  "SkeletonEditor.SaveCheck.HeaderName": "The Source Skeleton name is \"{0}\", but the file is named \"{1}\". They should be the same."
 }

@@ -397,14 +397,14 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
 
         public void Delete() => ChangeBones(() => BoneManipulator.Delete(SelectedBone, _techSkeletonNode.Skeleton));
 
-        public bool Save() => SaveSkeleton(bytes => _packFileSaveService.Save(SkeletonName, bytes, false));
+        public bool Save() => SaveSkeleton(() => SkeletonName);
 
         public bool CanSaveAs => _techSkeletonNode.Skeleton != null;
 
         // A path picked in the editable pack. The .bone_inv_trans_mats goes beside it, and the editor goes on with the new file.
-        public bool SaveAs() => SaveSkeleton(bytes => _packFileSaveService.SaveAs(".anim", bytes));
+        public bool SaveAs() => SaveSkeleton(() => _packFileSaveService.AskForSavePath(".anim"));
 
-        bool SaveSkeleton(Func<byte[], PackFile?> writeAnimation)
+        bool SaveSkeleton(Func<string?> pickPath)
         {
             if (_techSkeletonNode.Skeleton == null)
                 return false;
@@ -415,6 +415,18 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
                 return false;
             }
 
+            if (pickPath() is not { } path)
+                return false;
+
+            // A skeleton of the game is found by its file's name and has the same name inside. One saved under another file name
+            // takes that name, unless it has a name that was typed. The names of other .anim files are their own.
+            var isGameSkeleton = PathNormalization.NormalizeDirectoryPath(path).StartsWith(@"animations\skeletons\", StringComparison.OrdinalIgnoreCase);
+            var fileName = Path.GetFileNameWithoutExtension(path);
+            var headerName = isGameSkeleton && SameName(SourceSkeletonName, Path.GetFileNameWithoutExtension(CurrentFile.Name)) ? fileName : SourceSkeletonName;
+            if (MaySaveWithProblems(FindProblems(isGameSkeleton, headerName, fileName)) == false)
+                return false;
+            SourceSkeletonName = headerName;
+
             var skeletonClip = AnimationClip.CreateSkeletonAnimation(_techSkeletonNode.Skeleton);
             var animFile = skeletonClip.ConvertToFileFormat(_techSkeletonNode.Skeleton);
             animFile.Header.SkeletonName = SourceSkeletonName;
@@ -422,7 +434,7 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             // Made before either file is written, so a skeleton it can't be made for doesn't save half of it
             var invMatrixBytes = _techSkeletonNode.Skeleton.CreateInvMatrixFile().GetBytes();
 
-            var result = writeAnimation(animationBytes);
+            var result = _packFileSaveService.Save(path, animationBytes, false);
             if (result == null)
                 return false;
             CurrentFile = result;
@@ -436,6 +448,41 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
             HasUnsavedChanges = false;
             return true;
         }
+
+        static bool SameName(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+        const int MaxBones = 256;   // the most in a skeleton of the game; a model's vertices name a bone by one byte
+
+        List<string> FindProblems(bool isGameSkeleton, string headerName, string fileName)
+        {
+            var skeleton = _techSkeletonNode.Skeleton;
+            var problems = new List<string>();
+            var named = skeleton.BoneNames.Where(x => string.IsNullOrWhiteSpace(x) == false).ToList();
+            if (named.Count != skeleton.BoneCount)
+                problems.Add(Describe("NoName", skeleton.BoneCount - named.Count));
+            var repeated = named.GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Where(x => x.Count() > 1).Select(x => x.Key).ToList();
+            if (repeated.Count != 0)
+                problems.Add(Describe("RepeatedName", List(repeated)));
+            if (skeleton.BoneCount > MaxBones)
+                problems.Add(Describe("TooManyBones", skeleton.BoneCount, MaxBones));
+
+            // CA's skeletons outside this folder, those of chariots and engines, do have other names and a second root
+            if (isGameSkeleton == false)
+                return problems;
+            var roots = skeleton.BoneNames.Where((_, i) => skeleton.GetParentBoneIndex(i) == -1).ToList();
+            if (roots.Count > 1)
+                problems.Add(Describe("ManyRoots", List(roots)));
+            if (SameName(headerName, fileName) == false)
+                problems.Add(Describe("HeaderName", headerName, fileName));
+            return problems;
+
+            string Describe(string problem, params object[] values) => string.Format(_localizationManager.Get("SkeletonEditor.SaveCheck." + problem), values);
+            static string List(List<string> bones) => string.Join(", ", bones.Take(10)) + (bones.Count > 10 ? $" (+{bones.Count - 10})" : "");
+        }
+
+        bool MaySaveWithProblems(List<string> problems) => problems.Count == 0
+            || _packFileUiProvider.ShowYesNoBox(string.Format(_localizationManager.Get("SkeletonEditor.SaveCheck.Question"), string.Join("\n\n", problems)),
+                _localizationManager.Get("SkeletonEditor.SaveCheck.Title")) == ShowMessageBoxResult.OK;
 
         public void LoadRefMeshAction()
         {
