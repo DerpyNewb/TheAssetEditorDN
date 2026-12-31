@@ -18,6 +18,7 @@ namespace GameWorld.Core.Test.Animation.Posing
         List<AnimationReference> _references = null!;
         List<GameSkeleton> _caSkeletons = null!;
         int _skeletonsRead;
+        string? _nameInTheFiles;
 
         [SetUp]
         public void SetUp()
@@ -28,6 +29,7 @@ namespace GameWorld.Core.Test.Animation.Posing
             _references = [];
             _caSkeletons = [];
             _skeletonsRead = 0;
+            _nameInTheFiles = null;
         }
 
         [TearDown]
@@ -73,12 +75,14 @@ namespace GameWorld.Core.Test.Animation.Posing
             return new JointLimitStore(lookup.Object, _folder);
         }
 
-        static AnimationFile AsFile(GameSkeleton skeleton)
+        AnimationFile AsFile(GameSkeleton skeleton)
         {
             // One frame alone would be written as a pose, which no skeleton file is
             var clip = new AnimationClip();
             clip.DynamicFrames.AddRange([TestSkeletons.BindFrame(skeleton), TestSkeletons.BindFrame(skeleton)]);
-            return clip.ConvertToFileFormat(skeleton);
+            var file = clip.ConvertToFileFormat(skeleton);
+            file.Header.SkeletonName = _nameInTheFiles ?? skeleton.SkeletonName;
+            return file;
         }
 
         // Its CA clip turns the left forearm, and the body it stands in twice has none of its own
@@ -126,6 +130,35 @@ namespace GameWorld.Core.Test.Animation.Posing
             store.ClearOverride(team, arm);
             Assert.That(store.TryLoad(team)!.TryGet(arm, out _), Is.True);
             Assert.That(_skeletonsRead, Is.EqualTo(1), "putting a limit back read every CA skeleton again, on the window's thread");
+        }
+
+        // A mod can replace a CA skeleton with one that has another name inside. It looked for a donor of its own, and that one again
+        [Test]
+        public async Task ACaSkeletonWithAnotherNameInItsFile_IsStillThatSkeleton()
+        {
+            _nameInTheFiles = "someone_else";
+            var store = StoreWithAMan();
+            var team = JointLimitDonorsTests.Team();
+            Assert.That(store.TryLoad(team), Is.Null);
+
+            var limits = await store.MeasureAsync(team, null, CancellationToken.None);
+
+            Assert.That((limits!.Source, limits.Limits.Count), Is.EqualTo(("borrowed from man", 2)));
+        }
+
+        [TestCase(@"..\..\elsewhere\arm")]
+        [TestCase(@"C:\elsewhere\arm")]
+        [TestCase("../arm")]
+        public async Task APathForAName_StaysInTheFolder(string name)
+        {
+            _skeleton.SkeletonName = name;
+            AddClip(true, PackPath("data.pack"), -0.4f, 0.6f);
+            var store = Store();
+
+            await store.MeasureAsync(_skeleton, null, CancellationToken.None);
+            store.SaveOverride(_skeleton, Lower, null);
+
+            Assert.That(Directory.GetFiles(_folder).Select(Path.GetFileName), Is.EquivalentTo(new[] { "arm.json", "arm.overrides.json" }));
         }
 
         [Test]

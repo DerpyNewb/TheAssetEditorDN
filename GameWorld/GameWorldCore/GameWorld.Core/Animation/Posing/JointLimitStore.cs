@@ -48,16 +48,17 @@ namespace GameWorld.Core.Animation.Posing
             public Dictionary<string, LimitDto?> Limits { get; set; } = [];
         }
 
-        string MeasuredPath(GameSkeleton skeleton) => Path.Combine(folder, skeleton.SkeletonName + ".json");
-        string OverridesPath(GameSkeleton skeleton) => Path.Combine(folder, skeleton.SkeletonName + ".overrides.json");
+        // The name comes out of the skeleton's own file, which can hold a whole path
+        string MeasuredPath(GameSkeleton skeleton) => Path.Combine(folder, Path.GetFileName(skeleton.SkeletonName) + ".json");
+        string OverridesPath(GameSkeleton skeleton) => Path.Combine(folder, Path.GetFileName(skeleton.SkeletonName) + ".overrides.json");
 
         /// <summary>The cached limits with the overrides applied; null when nothing was measured, the file is unreadable or the CA packs changed.</summary>
-        public JointLimits? TryLoad(GameSkeleton skeleton)
+        public JointLimits? TryLoad(GameSkeleton skeleton) => TryLoadMeasured(skeleton) ?? Borrow(skeleton, TryLoadMeasured);
+
+        JointLimits? TryLoadMeasured(GameSkeleton skeleton)
         {
             var measured = Read(MeasuredPath(skeleton));
-            if (measured?.Stamp == null)
-                return Borrow(skeleton, TryLoad);
-            if (measured.Stamp != Stamp(CaReferences(skeleton)))
+            if (measured?.Stamp == null || measured.Stamp != Stamp(CaReferences(skeleton)))
                 return null;
             return ApplyOverrides(skeleton, ToLimits(skeleton, measured));
         }
@@ -67,7 +68,7 @@ namespace GameWorld.Core.Animation.Posing
         /// not cached yet. Null, with nothing written, when there are none of those either.
         /// </summary>
         public Task<JointLimits?> MeasureAsync(GameSkeleton skeleton, IProgress<int>? progress, CancellationToken cancel) =>
-            Task.Run(() => Measure(skeleton, progress, cancel) ?? Borrow(skeleton, x => TryLoad(x) ?? Measure(x, progress, cancel)), cancel);
+            Task.Run(() => Measure(skeleton, progress, cancel) ?? Borrow(skeleton, x => TryLoadMeasured(x) ?? Measure(x, progress, cancel)), cancel);
 
         JointLimits? Measure(GameSkeleton skeleton, IProgress<int>? progress, CancellationToken cancel)
         {
@@ -121,8 +122,8 @@ namespace GameWorld.Core.Animation.Posing
             var clips = lookup.CountCaAnimationsBySkeleton();
             if (clips.ContainsKey(skeleton.SkeletonName))
                 return [];
-            var candidates = clips.OrderBy(x => x.Key).Select(x => (File: lookup.GetSkeletonFileFromName(x.Key), Clips: x.Value))
-                .Where(x => x.File != null).Select(x => (new GameSkeleton(x.File!, null!), x.Clips));
+            var candidates = clips.OrderBy(x => x.Key).Select(x => (Name: x.Key, File: lookup.GetSkeletonFileFromName(x.Key), Clips: x.Value))
+                .Where(x => x.File != null).Select(x => (new GameSkeleton(x.File!, null!) { SkeletonName = x.Name }, x.Clips));
             return JointLimitDonors.Find(skeleton, candidates);
         }
 
