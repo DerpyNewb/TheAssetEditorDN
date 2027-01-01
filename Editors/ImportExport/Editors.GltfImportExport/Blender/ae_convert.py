@@ -7,6 +7,7 @@ https://github.com/robert-d-schultz/rmv2_anim_blender_import_export) by operator
 Always writes <job folder>/result.json: {ok, error, files: [{path, name, lods, packPath}], warnings}.
 """
 import json
+import re
 import struct
 import sys
 import traceback
@@ -135,7 +136,7 @@ def to_rmv2(job):
         for root in roots:
             bpy.context.view_layer.active_layer_collection = _layer_collection(bpy.context.view_layer.layer_collection, root)
             version = str(job["version"]) if job.get("version") else str(root.get("ae_version") or root.rmv2.version)
-            target = out_dir / (root.name + ".rigid_model_v2")
+            target = out_dir / (re.sub(r'[<>:"/\\|?*]', "_", root.name) + ".rigid_model_v2")
             bpy.ops.export_scene.rmv2(filepath=str(target), source="COLLECTION", version=version, **common)
             result["files"].append({"path": str(target), "name": target.name, "lods": written_lods(target),
                                     "packPath": root.get("ae_pack_path") or None})

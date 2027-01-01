@@ -231,6 +231,23 @@ public class BlenderImportTests
         Assert.That(outcome.AddedPackPaths, Is.EqualTo(new[] { @"test\karl body.rigid_model_v2" }));
     }
 
+    [Test]
+    [CancelAfter(300_000)]
+    public void ACollectionNameWithAPathInItStaysInTheJobFolder()
+    {
+        var runner = BlenderRunnerTests.RealRunner();
+        var dir = RmvToBlenderExportTests.OutFolder("path");
+        var name = $"ae_out_{Guid.NewGuid():N}";
+        var blend = MakeBlend("renamed", Path.Combine(dir, "path.blend"), WriteRmv2(dir, RmvToBlenderExportTests.KarlHammer), name: $@"..\..\{name}");
+        var (pfs, container) = Destination();
+
+        var outcome = new BlenderImporter(pfs, runner).Import(blend, container, "test", null, 0, false);
+
+        Assert.That(outcome.Result.Ok, Is.True, outcome.Result.Error);
+        Assert.That(outcome.AddedPackPaths, Is.EqualTo(new[] { $@"test\.._.._{name}.rigid_model_v2" }));
+        Assert.That(Directory.GetFiles(Path.Combine(Path.GetTempPath(), "AssetEditor"), name + "*", SearchOption.AllDirectories), Is.Empty);
+    }
+
     sealed class GarbageRunner(string file) : BlenderRunner(new ApplicationSettingsService(Game.Warhammer3))
     {
         public override BlenderResult Run(BlenderJob job, string jobFolder) =>

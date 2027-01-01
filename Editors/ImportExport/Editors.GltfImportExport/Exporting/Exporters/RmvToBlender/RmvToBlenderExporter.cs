@@ -3,6 +3,7 @@ using Editors.GltfImportExport.Blender;
 using GameWorld.Core.Services;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.PackFiles.Utility;
 using Shared.GameFormats.RigidModel;
 
 namespace Editors.GltfImportExport.Exporting.Exporters.RmvToBlender
@@ -57,7 +58,7 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToBlender
                 }
                 else
                 {
-                    skeletonAnim = Path.Combine(jobFolder, skeletonName + ".anim");
+                    skeletonAnim = Path.Combine(jobFolder, Path.GetFileName(skeletonName) + ".anim");
                     File.WriteAllBytes(skeletonAnim, skeleton.DataSource.ReadData());
                 }
             }
@@ -94,7 +95,13 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToBlender
                     warnings.Add($"Texture not found in any loaded pack: {path}");
                     continue;
                 }
-                var target = Path.Combine(textureRoot, path.Replace('/', '\\'));
+                var relativePath = path.Replace('/', '\\');
+                if (PathNormalization.IsStoredAsWritten(textureRoot, relativePath) == false)
+                {
+                    warnings.Add($"Texture not exported, its path leads out of the texture folder or is not one Windows can store: {path}");
+                    continue;
+                }
+                var target = Path.Combine(textureRoot, relativePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.WriteAllBytes(target, texture.DataSource.ReadData());
             }

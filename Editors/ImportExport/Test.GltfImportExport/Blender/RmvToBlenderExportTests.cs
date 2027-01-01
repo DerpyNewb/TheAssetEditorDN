@@ -1,9 +1,11 @@
 using Shared.Core.Games;
 using System.IO;
+using System.Text;
 using Editors.GltfImportExport.Blender;
 using Editors.GltfImportExport.Exporting.Exporters.RmvToBlender;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.PackFiles.Models.Containers;
 using Shared.Core.Settings;
 using Shared.GameFormats.RigidModel;
 using Shared.TestUtility;
@@ -79,5 +81,42 @@ public class RmvToBlenderExportTests
         Assert.That(File.Exists(output), Is.True);
         Assert.That(result.Warnings, Has.Some.Contains(".dds"));
         Assert.That(result.Warnings, Has.Some.Contains("skeleton"), "the bare pack has no humanoid01.anim either");
+    }
+
+    [Test]
+    public void AModelWhosePathsLeadOutOfTheFolderWritesNothingThere()
+    {
+        var name = $"ae_out_{Guid.NewGuid():N}";
+        var texture = $@"..\..\{name}.dds";
+        var skeleton = $@"..\..\{name}";
+        var bytes = KarlPack().FindFile(KarlBody)!.DataSource.ReadData();
+        Overwrite(bytes, "humanoid01", skeleton);
+        Overwrite(bytes, "emp_karl_franz_body_01_base_colour.dds", texture);
+        var pfs = PackFileServiceTestHelper.Create();
+        var container = pfs.CreateNewPackFileContainer("downloaded", PackFileType.MOD);
+        pfs.AddFilesToPack(container, [new NewPackFileEntry(Path.GetDirectoryName(KarlBody)!, PackFile.CreateFromBytes("emp_karl_franz.rigid_model_v2", bytes))]);
+        ((PackFileContainer)container).AddOrUpdateFile(texture, PackFile.CreateFromBytes(name + ".dds", [1]));
+        ((PackFileContainer)container).AddOrUpdateFile($@"animations\skeletons\{skeleton}.anim", PackFile.CreateFromBytes(name + ".anim", [1]));
+        var folder = OutFolder("out");
+        var settings = new ApplicationSettingsService(Game.Warhammer3);
+        settings.CurrentSettings.BlenderPath = Path.Combine(folder, "blender.exe");
+        File.WriteAllText(settings.CurrentSettings.BlenderPath, "not a program");
+
+        var result = new RmvToBlenderExporter(pfs, new BlenderRunner(settings)).Export(pfs.FindFile(KarlBody)!, Path.Combine(folder, "a", "b", "karl.blend"));
+
+        Assert.That(result.Warnings, Has.Some.Contains(texture).And.Some.Contains("not exported"));
+        Assert.That(result.Warnings, Has.None.Contains("without its rig"), "the skeleton was not found, so the test proves nothing about it");
+        Assert.That(Directory.GetFiles(folder, name + "*", SearchOption.AllDirectories), Is.Empty);
+        Assert.That(Directory.GetFiles(Path.Combine(Path.GetTempPath(), "AssetEditor"), name + "*"), Is.Empty);
+    }
+
+    // The whole zero-ended text that holds "old"
+    static void Overwrite(byte[] bytes, string old, string replacement)
+    {
+        var found = bytes.AsSpan().IndexOf(Encoding.ASCII.GetBytes(old));
+        Assert.That(found, Is.GreaterThan(0), old);
+        var start = Array.LastIndexOf(bytes, (byte)0, found) + 1;
+        bytes.AsSpan(start, Array.IndexOf(bytes, (byte)0, start) - start).Clear();
+        Encoding.ASCII.GetBytes(replacement).CopyTo(bytes, start);
     }
 }
