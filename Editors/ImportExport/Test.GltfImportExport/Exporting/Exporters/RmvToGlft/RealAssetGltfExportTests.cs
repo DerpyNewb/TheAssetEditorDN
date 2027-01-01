@@ -91,9 +91,8 @@ public class RealAssetGltfExportTests
             .Select(path => GetExpectedMaskOutputPath(outputDirectory, path!))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         Assert.That(expectedMaskOutputPaths, Is.Not.Empty);
-        var dialogs = new Mock<IStandardDialogs>();
         var lookup = new Mock<ISkeletonAnimationLookUpHelper>();
-        var exporter = CreateProductionExporter(packFileService, dialogs.Object, lookup.Object);
+        var exporter = CreateProductionExporter(packFileService, lookup.Object);
 
         try
         {
@@ -132,7 +131,6 @@ public class RealAssetGltfExportTests
             var remainingPngs = Directory.GetFiles(outputDirectory, "*.png");
             Assert.That(remainingPngs, Is.EquivalentTo(expectedMaskOutputPaths),
                 "Only the exact auxiliary mask paths produced by GltfTextureHandler should remain after a successful GLB save.");
-            dialogs.Verify(x => x.ShowExceptionWindow(It.IsAny<Exception>()), Times.Never);
         }
         finally
         {
@@ -170,10 +168,9 @@ public class RealAssetGltfExportTests
 
         var outputDirectory = CreateTempDirectory("asset-editor-throt-glb");
         var outputPath = Path.Combine(outputDirectory, "skv_throt.glb");
-        var dialogs = new Mock<IStandardDialogs>();
         var eventHub = new Mock<IGlobalEventHub>();
         using var skeletonLookup = new SkeletonAnimationLookUpHelper(packFileService, eventHub.Object);
-        var exporter = CreateProductionExporter(packFileService, dialogs.Object, skeletonLookup, complexMeshLoader);
+        var exporter = CreateProductionExporter(packFileService, skeletonLookup, complexMeshLoader);
 
         try
         {
@@ -284,7 +281,6 @@ public class RealAssetGltfExportTests
                 Assert.That(animatedTargets.Contains(parent) || animatedHierarchy.Contains(parent), Is.True,
                     $"The declared attachment bone '{parent.Name}' must be animated or lie in the animated hierarchy.");
             }
-            dialogs.Verify(x => x.ShowExceptionWindow(It.IsAny<Exception>()), Times.Never);
         }
         finally
         {
@@ -303,13 +299,12 @@ public class RealAssetGltfExportTests
         const string BindPose = @"animations\skeletons\humanoid01.anim";
         var pfs = PackFileServiceTestHelper.CreateFromPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"));
         var model = pfs.FindFile(@"variantmeshes\wh_variantmodels\hu1\emp\emp_karl_franz\emp_karl_franz.rigid_model_v2")!;
-        var dialogs = new Mock<IStandardDialogs>();
         var skeletonLookup = new SkeletonAnimationLookUpHelper(pfs, new Mock<IGlobalEventHub>().Object);
         var outputDirectory = CreateTempDirectory("asset-editor-karl-clips");
         try
         {
             var glb = Path.Combine(outputDirectory, "karl.glb");
-            CreateProductionExporter(pfs, dialogs.Object, skeletonLookup).Export(new RmvToGltfExporterSettings(
+            CreateProductionExporter(pfs, skeletonLookup).Export(new RmvToGltfExporterSettings(
                 model, [pfs.FindFile(Idle)!, pfs.FindFile(BindPose)!], glb,
                 ExportMaterials: false, ConvertMaterialTextureToBlender: false, ConvertNormalTextureToBlue: false, ExportAnimations: true, MirrorMesh: true));
             Assert.That(ModelRoot.Load(glb).LogicalAnimations, Has.Count.EqualTo(2), "the export carries both clips");
@@ -362,7 +357,6 @@ public class RealAssetGltfExportTests
 
     private static RmvToGltfExporter CreateProductionExporter(
         IPackFileService packFileService,
-        IStandardDialogs dialogs,
         ISkeletonAnimationLookUpHelper skeletonLookup,
         ComplexMeshLoader? complexMeshLoader = null)
     {
@@ -371,7 +365,7 @@ public class RealAssetGltfExportTests
         var normalExporter = new DdsToNormalPngExporter(packFileService, new SystemImageSaveHandler());
 
         return new RmvToGltfExporter(
-            new GltfSceneSaver(dialogs),
+            new GltfSceneSaver(),
             new GltfMeshBuilder(),
             new GltfTextureHandler(normalExporter, materialExporter, packFileService),
             new GltfSkeletonBuilder(packFileService),

@@ -29,8 +29,9 @@ namespace Editors.GltfImportExport.Importing.Importers.BlenderToRmv
         /// true writes it back there instead of into <paramref name="packFolder"/>.</param>
         /// <param name="wsModelGame">Writes a .wsmodel and its materials for this game beside each model that has none in any loaded
         /// pack; null writes none. A model that already has one, as a round trip to CA's path does, keeps it.</param>
+        /// <param name="overwrite">False imports nothing when the pack already has one of the files.</param>
         public BlenderImportOutcome Import(string diskFile, IPackFileContainer container, string packFolder, string? skeletonName, int version, bool autoLods,
-            Func<string, bool>? replaceOriginal = null, Game? wsModelGame = null)
+            Func<string, bool>? replaceOriginal = null, Game? wsModelGame = null, bool overwrite = true)
         {
             var jobFolder = BlenderRunner.NewJobFolder(Path.GetFileNameWithoutExtension(diskFile));
             var job = new BlenderJob("to_rmv2", Path.GetFullPath(diskFile), Path.Combine(jobFolder, "out"),
@@ -71,9 +72,11 @@ namespace Editors.GltfImportExport.Importing.Importers.BlenderToRmv
                         files.Add((Path.GetDirectoryName(packPath)!, Path.GetFileName(packPath), bytes));
                 }
             }
-            var entries = files.Select(f => new NewPackFileEntry(f.Folder, PackFile.CreateFromBytes(f.Name, f.Bytes))).ToList();
-            _packFileService.AddFilesToPack(container, entries);
             var added = files.Select(f => string.IsNullOrEmpty(f.Folder) ? f.Name : $@"{f.Folder}\{f.Name}").ToList();
+            var entries = files.Select(f => new NewPackFileEntry(f.Folder, PackFile.CreateFromBytes(f.Name, f.Bytes))).ToList();
+            var taken = PackFileDispatcherWriter.AddFilesToPackIfNoConflicts(_packFileService, container, entries, added, overwrite);
+            if (taken.Count != 0)
+                return new(result with { Ok = false, Error = $"The pack already has {string.Join(", ", taken)}. Nothing was written." }, [], null);
             return new(result, added, result.Files.Select(f => f.PackPath).FirstOrDefault(p => !string.IsNullOrEmpty(p)));
         }
     }

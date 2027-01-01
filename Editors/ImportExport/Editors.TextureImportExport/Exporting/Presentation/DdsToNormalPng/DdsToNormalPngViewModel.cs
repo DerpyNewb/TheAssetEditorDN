@@ -24,7 +24,7 @@ namespace Editors.TextureImportExport.Exporting.Presentation.DdsToNormalPng
 
         public void Execute(PackFile exportSource, string outputPath, bool generateImporter)
         {
-            _exporter.Export(exportSource.Name, outputPath, true);
+            _exporter.Export(exportSource, outputPath, true);
         }
     }
 }

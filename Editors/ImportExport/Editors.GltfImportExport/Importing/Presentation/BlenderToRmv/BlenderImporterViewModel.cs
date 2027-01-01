@@ -32,11 +32,20 @@ namespace Editors.GltfImportExport.Importing.Presentation.BlenderToRmv
         {
             // On the UI thread: Blender asks for blender.exe when it is not found, waits behind its busy window and asks before
             // writing a file back over the one it was exported from. The import window shows what it wrote.
-            BlenderImportOutcome Import() => importer.Import(importSource.Name, packFileContainer, outputPath,
-                string.IsNullOrWhiteSpace(SkeletonName) ? null : SkeletonName.Trim(), Version, GenerateLods, AskToReplace, gameType);
+            BlenderImportOutcome Import() => RunImport(importSource, outputPath, packFileContainer, gameType, AskToReplace, true);
             var dispatcher = System.Windows.Application.Current?.Dispatcher;
-            var outcome = dispatcher == null ? Import() : dispatcher.Invoke(Import);
+            return Describe(dispatcher == null ? Import() : dispatcher.Invoke(Import));
+        }
 
+        // Off the UI thread Blender shows nothing. A model always goes into the folder asked for, never back over its original.
+        public ImportResult ExecuteUnattended(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, Game game, bool replace, CancellationToken cancellationToken) =>
+            Describe(RunImport(importSource, outputPath, packFileContainer, game, null, replace));
+
+        BlenderImportOutcome RunImport(PackFile source, string folder, IPackFileContainer pack, Game game, Func<string, bool>? replaceOriginal, bool overwrite) =>
+            importer.Import(source.Name, pack, folder, string.IsNullOrWhiteSpace(SkeletonName) ? null : SkeletonName.Trim(), Version, GenerateLods, replaceOriginal, game, overwrite);
+
+        static ImportResult Describe(BlenderImportOutcome outcome)
+        {
             var result = outcome.Result;
             return result.Ok
                 ? ImportResult.Success(outcome.AddedPackPaths, result.Warnings)

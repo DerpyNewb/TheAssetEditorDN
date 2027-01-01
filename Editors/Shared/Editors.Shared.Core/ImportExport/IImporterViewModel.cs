@@ -26,6 +26,14 @@ namespace Editors.Shared.Core.ImportExport
         /// </summary>
         ImportResult Execute(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, Game game, IProgress<TaskProgress>? progress, CancellationToken cancellationToken);
 
+        /// <summary>
+        /// Execute for a caller with nobody at the screen, such as the pipe: it asks nothing and shows nothing. An
+        /// importer that does either, or that can write over files of the pack, overrides this.
+        /// </summary>
+        /// <param name="replace">Whether files already in the pack may be replaced.</param>
+        ImportResult ExecuteUnattended(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, Game game, bool replace, CancellationToken cancellationToken) =>
+            Execute(importSource, outputPath, packFileContainer, game, null, cancellationToken);
+
         public ImportSupportEnum CanImportFile(PackFile file);
     }
 }

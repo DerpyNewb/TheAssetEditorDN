@@ -187,6 +187,22 @@ public sealed class DdsTextureExporterTests
         Assert.That(ReadPixel(capture.PngData).R, Is.EqualTo(17));
     }
 
+    // The window hands over the file, not its path in the pack
+    [Test]
+    public void NormalAndMaterialMapsSaveToThePathPickedInTheExportWindow()
+    {
+        var file = PackFile.CreateFromBytes("x_normal.dds", CreateA8R8G8B8Dds(1, 1, [new Pixel(128, 128, 255, 255)]));
+        var packFileService = new Mock<IPackFileService>().Object;
+        var outputPath = Path.Combine(Path.GetTempPath(), "asset-host-textures", "picked name.png");
+        var (normal, material) = (new CapturedImage(), new CapturedImage());
+
+        new DdsToNormalPngViewModel(new DdsToNormalPngExporter(packFileService, normal)).Execute(file, outputPath, true);
+        new DdsToMaterialPngViewModel(new DdsToMaterialPngExporter(packFileService, material)).Execute(file, outputPath, true);
+
+        Assert.That((normal.Path, material.Path), Is.EqualTo((outputPath, outputPath)));
+        Assert.That(ReadPixel(normal.PngData!).B, Is.GreaterThan(250), "turned into a blue normal map");
+    }
+
     [TestCase("wh3_main_x_material_map.dds", "Dds_to_MaterialPng")]
     [TestCase("wh3_main_x_normal.dds", "Dds_to_NormalPng")]
     [TestCase("wh3_main_x_base_colour.dds", "Dds_to_Png")]

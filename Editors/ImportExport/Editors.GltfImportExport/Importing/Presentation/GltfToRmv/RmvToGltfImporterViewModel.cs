@@ -73,5 +73,11 @@ namespace Editors.GltfImportExport.Importing.Presentation.RmvToGltf
 
             return _importer.Import(settings, progress, cancellationToken);
         }
+
+        public ImportResult ExecuteUnattended(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, Game game, bool replace, CancellationToken cancellationToken)
+        {
+            OverwriteExisting = replace;
+            return Execute(importSource, outputPath, packFileContainer, game, null, cancellationToken);
+        }
     }
 }

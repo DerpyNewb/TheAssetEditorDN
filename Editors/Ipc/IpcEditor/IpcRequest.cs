@@ -65,6 +65,16 @@
         public string? Folder { get; set; }
         public string? Pack { get; set; }
         public bool? Replace { get; set; }
+        // Through a converter of the Export or Import window: Format is the extension to export as, Animations the clips to put
+        // in it. Name picks between converters for the same files, and Values sets the converter's options.
+        public string? Format { get; set; }
+        public List<string>? Animations { get; set; }
+        public bool? Convert { get; set; }
+
+        // play: the part of the scene, the animation set and the slot in it. Animation plays any animation instead.
+        public int? Object { get; set; }
+        public string? Set { get; set; }
+        public string? Slot { get; set; }
 
         // scene and vm tree: what to list. vm set: several members in one call.
         public string? Contains { get; set; }
@@ -87,6 +97,7 @@
     public class IpcView
     {
         public int? Frame { get; set; }
+        public int? Lod { get; set; }
         public float? Yaw { get; set; }
         public float? Pitch { get; set; }
         public float? Zoom { get; set; }

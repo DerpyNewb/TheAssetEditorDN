@@ -12,7 +12,10 @@ namespace Editors.TextureImportExport.Exporting.Exporters.DdsToNormalPng
 
     public interface IDdsToNormalPngExporter
     {
+        /// <summary>Writes the file, named after the texture, into the folder of <paramref name="outputPath"/>.</summary>
         public string Export(string filePath, string outputPath, bool convertToBlueNormalMap);
+        /// <summary>Writes exactly <paramref name="outputFilePath"/>.</summary>
+        public void Export(PackFile file, string outputFilePath, bool convertToBlueNormalMap);
         public ExportSupportEnum CanExportFile(PackFile file);
     }
 
@@ -48,7 +51,12 @@ namespace Editors.TextureImportExport.Exporting.Exporters.DdsToNormalPng
             var outputFilePath = Path.Combine(
                 outDirectory,
                 convertToBlueNormalMap ? fileName + ".png" : fileName + "_raw.png");
+            Export(packFile, outputFilePath, convertToBlueNormalMap);
+            return outputFilePath;
+        }
 
+        public void Export(PackFile packFile, string outputFilePath, bool convertToBlueNormalMap)
+        {
             var bytes = packFile.DataSource.ReadData();
             if (bytes == null || !bytes.Any())
                 throw new Exception($"Could not read file data. bytes.Count = {bytes?.Length}");
@@ -61,8 +69,6 @@ namespace Editors.TextureImportExport.Exporting.Exporters.DdsToNormalPng
                 imgBytes = ConvertPackedNormalToStandard(imgBytes);
 
             _imageSaveHandler.Save(imgBytes, outputFilePath);
-
-            return outputFilePath;
         }
 
         private static byte[] ConvertPackedNormalToStandard(byte[] pngBytes)

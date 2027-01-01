@@ -12,7 +12,10 @@ namespace Editors.TextureImportExport.Exporting.Exporters.DdsToMaterialPng
 
     public interface IDdsToMaterialPngExporter
     {
+        /// <summary>Writes the file, named after the texture, into the folder of <paramref name="outputPath"/>.</summary>
         public string Export(string filePath, string outputPath, bool convertToBlenderFormat);
+        /// <summary>Writes exactly <paramref name="outputFilePath"/>.</summary>
+        public void Export(PackFile file, string outputFilePath, bool convertToBlenderFormat);
         public ExportSupportEnum CanExportFile(PackFile file);
     }
 
@@ -36,7 +39,12 @@ namespace Editors.TextureImportExport.Exporting.Exporters.DdsToMaterialPng
                 filePath.Replace('\\', Path.DirectorySeparatorChar));
             var outDirectory = Path.GetDirectoryName(outputPath) ?? string.Empty;
             var outFilePath = Path.Combine(outDirectory, fileName + ".png");
+            Export(packFile, outFilePath, convertToBlenderFormat);
+            return outFilePath;
+        }
 
+        public void Export(PackFile packFile, string outputFilePath, bool convertToBlenderFormat)
+        {
             var bytes = packFile.DataSource.ReadData();
             if (bytes == null || !bytes.Any())
                 throw new Exception($"Could not read file data. bytes.Count = {bytes?.Length}");
@@ -50,9 +58,7 @@ namespace Editors.TextureImportExport.Exporting.Exporters.DdsToMaterialPng
                 imgBytes = ConvertToBlenderFormat(imgBytes);
             }
 
-            _imageSaveHandler.Save(imgBytes, outFilePath);
-
-            return outFilePath;
+            _imageSaveHandler.Save(imgBytes, outputFilePath);
         }
 
         public ExportSupportEnum CanExportFile(PackFile file)

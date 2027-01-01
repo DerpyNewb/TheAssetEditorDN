@@ -3,7 +3,9 @@ using Editors.KitbasherEditor.Core;
 using Editors.KitbasherEditor.Core.RootScene;
 using Editors.Shared.Core.Common.BaseControl;
 using GameWorld.Core.Animation;
+using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
+using GameWorld.Core.SceneNodes;
 using Microsoft.Xna.Framework;
 using Shared.Core.Editors;
 
@@ -31,6 +33,15 @@ namespace Editors.Ipc
             if (views.FirstOrDefault(x => x.Frame < 0 || x.Frame > last) is { } outside)
                 return IpcResponse.Failure($"frame {outside.Frame} is outside the clip, 0 to {last}");
 
+            var lods = new List<Rmv2LodNode>();
+            Get<SceneManager>(editor).RootNode.ForeachNodeRecursive(x =>
+            {
+                if (x is Rmv2LodNode lod)
+                    lods.Add(lod);
+            });
+            if (views.FirstOrDefault(x => x.Lod != null && lods.All(lod => lod.LodValue != x.Lod)) is { } missing)
+                return IpcResponse.Failure($"No LOD {missing.Lod} in {editor.DisplayName}; it shows {(lods.Count == 0 ? "no model with LODs" : $"LOD {string.Join(", ", lods.Select(x => x.LodValue).Distinct().Order())}")}");
+
             if (_editorManager.GetCurrentEditor() != editor)
                 _editorManager.SetEditorAsCurrent(editor);
 
@@ -40,6 +51,7 @@ namespace Editors.Ipc
             var before = camera.CaptureNavigationState();
             var setsFrames = playback != null && views.Any(x => x.Frame != null);
             var (frameBefore, wasPlaying) = (playback?.Player.CurrentFrame ?? 0, playback?.Player.IsPlaying == true);
+            var shownBefore = lods.Where(x => x.IsVisible).ToHashSet();
             var rendered = new List<RenderedView>();
             try
             {
@@ -49,6 +61,7 @@ namespace Editors.Ipc
                     Turn(camera, view.Yaw, view.Pitch, view.Zoom, view.LookAt);
                     if (setsFrames)
                         playback!.PauseOn(view.Frame ?? frameBefore);
+                    Show(view.Lod);
                     var saving = engine.SaveNextFrame(new SaveRenderImageSettings("view", false, request.Guides == true, 1, folder, request.Size));
                     if (await Task.WhenAny(saving, Task.Delay(FrameTimeout)) != saving)
                         return IpcResponse.Failure($"The 3D view drew no frame in {FrameTimeout.TotalSeconds} s");
@@ -61,6 +74,7 @@ namespace Editors.Ipc
             finally
             {
                 camera.TryApplyNavigationState(before);
+                Show(null);
                 if (setsFrames)
                 {
                     playback!.PauseOn(frameBefore);
@@ -69,6 +83,17 @@ namespace Editors.Ipc
                 }
             }
             return Data(rendered);
+
+            // A model with fewer LODs than the others shows its last one, as in the game. None asked for: as the scene was.
+            void Show(int? wanted)
+            {
+                foreach (var model in lods.GroupBy(x => x.Parent))
+                {
+                    var last = model.Max(x => x.LodValue);
+                    foreach (var lod in model)
+                        lod.IsVisible = wanted == null ? shownBefore.Contains(lod) : lod.LodValue == Math.Min(wanted.Value, last);
+                }
+            }
         }
 
         /// <summary>The clip a tab plays, driven as its own frame and play buttons drive it, so everything playing with it follows.</summary>

@@ -6,9 +6,10 @@ This document describes the current IPC endpoint implemented by `AssetEditor`.
 - Transport: Windows named pipe
 - Pipe name: `TheAssetEditor.Ipc`
 - Protocol: JSON line per request (`UTF-8`, newline-terminated)
-- Supported actions: `open`, `find`, `load`, `ping`, `result`, `log`, the pack actions `packs`, `import`, `export` and
-  `savepack` (see Pack actions), and the editor actions `editors`, `scene`, `select`, `visible`, `transform`, `command`,
-  `camera`, `render`, `undo`, `redo`, `save`, `close`, `keyframe` and `vm` (see Editor actions)
+- Supported actions: `open`, `find`, `load`, `ping`, `result`, `log`, the pack actions `packs`, `import`, `export`,
+  `skeleton` and `savepack` (see Pack actions), and the editor actions `editors`, `scene`, `select`, `visible`,
+  `transform`, `command`, `camera`, `render`, `play`, `undo`, `redo`, `save`, `close`, `keyframe` and `vm` (see Editor
+  actions)
 
 ## Pipe Path (Windows)
 - `\\.\pipe\TheAssetEditor.Ipc`
@@ -102,6 +103,7 @@ An action that throws answers `ok: false` with the exception's message.
 {"action":"undo"}
 {"action":"camera","yaw":45,"pitch":20,"zoom":6,"lookAt":[0,1,0]}
 {"action":"render","size":1000,"views":[{"yaw":0,"pitch":-10},{"yaw":180,"pitch":-10}]}
+{"action":"play","set":"hu17_dlc16_throt","slot":"ATTACK_5"}
 ```
 - `editors`: `[{index, title, type, current}]`
 - `scene`: every node, or only those of one `lod` (0 is the first) or with the text `contains` in their path, depth first: `[{id, path, depth, type, visible, editable, selected, vertices, faces}]`; a node
@@ -126,7 +128,15 @@ An action that throws answers `ok: false` with the exception's message.
   `guides: true` draws the grid, axis widget, labels and selection too. The tab is made the current one. A view may also
   have a `frame` of the clip the tab plays, so several poses come back from one request; a view without one then shows the
   frame the tab was on. The clip goes back to that frame at the end, and plays on if it was playing. Each reply has the
-  `frame` it shows. A tab with no clip loaded, or with its animation player off, refuses a `frame`
+  `frame` it shows. A tab with no clip loaded, or with its animation player off, refuses a `frame`. A view may also have a
+  `lod`: every model then shows that LOD, or its last one when it has fewer. The LODs shown before come back at the end,
+  and nothing is added to the undo history
+- `play`: what plays on a part of SuperView, or of another editor with animation sets. `set` picks an animation set by its
+  path or name, `slot` one of its slots by name or by `index`, its row in the set (variants of a slot share its name), and `animation` plays
+  any animation of the part's skeleton with no slot. Part of a name is enough when only one holds it. `object` is the part,
+  0 when left out. It answers `{part, skeleton, set, slot, animation, frames}`; with nothing to pick, also with the `sets`
+  and the picked set's `slots`, those with the text `contains` and at most `limit` (200). A tab with unsaved changes
+  refuses to change what plays, since that could drop them
 - `save`: the tab's own Save, as Ctrl+S runs it, into the active pack in memory. With `path`, its Save as, to that path in
   the pack with no save window, and the tab carries on with the new file. The path is put in lower case and gets the
   editor's extension, and the reply gives it back. A file already there is replaced only when `replace` is `true`. Kitbash
@@ -138,8 +148,8 @@ An action that throws answers `ok: false` with the exception's message.
   `paste_flipped`, `undo`, `pose`, `set`, `reach` or `check`. See Posing
 
 The work runs on the UI thread. A command that opens a modal dialog holds that thread until the dialog closes, so after
-5 seconds the reply is `{"ok":true,"pending":true}` and the work carries on. `open`, `load` and `render` get 30
-seconds. A pending reply has a `pendingId`, which `result` takes to give the reply the work came to. The dialog's own message loop keeps serving the pipe, so the next
+5 seconds the reply is `{"ok":true,"pending":true}` and the work carries on. `open`, `load`, `render` and the
+conversions of `import` and `export` get 30 seconds. A pending reply has a `pendingId`, which `result` takes to give the reply the work came to. The dialog's own message loop keeps serving the pipe, so the next
 request is answered while it is open.
 
 ### Posing
@@ -253,6 +263,9 @@ disabled, so neither can be opened there.
 {"action":"import","path":"ui/portraits","files":["D:/art/icon.png","D:/art/shields"]}
 {"action":"savepack"}
 {"action":"export","path":"variantmeshes/wh_variantmodels/hu1/emp/emp_karl_franz","folder":"D:/out"}
+{"action":"export","path":"variantmeshes/.../emp_karl_franz.rigid_model_v2","folder":"D:/out","format":"glb","animations":["animations/battle/.../hu1_2hh_stand_idle_01.anim"]}
+{"action":"import","path":"animations/my_mod","files":["D:/out/emp_karl_franz.glb"],"convert":true,"values":{"ImportMeshes":"false","ImportMaterials":"false"}}
+{"action":"skeleton","path":"humanoid01","contains":"hand"}
 ```
 - `packs`: the loaded packs, `[{name, path, active, readOnly, unsaved, files}]`. `create` writes a new, empty `.pack` where
   `path` says and `open` loads one for editing; both make it the active pack, the one editors save into. `activate` and
@@ -266,6 +279,24 @@ disabled, so neither can be opened there.
   Without `pack`, each file is the copy the game would use, a mod's before the game's. More than 1,000 files are refused
   unless `limit` allows them
 - `import` and `export` list the files that are already there and change nothing, unless `replace` is `true`
+- `export` with a `format` converts one file with a converter of the Export window: a model to `gltf`, `glb`, `blend` or
+  `obj`, a texture to `png`. `animations` are clips of the model's skeleton to put in the file (glTF only; none without it).
+  A conversion can write textures beside the model under names of its own, so a `folder` that holds anything is refused
+  unless `replace` is `true`. The reply names every file it wrote, and its `data` the `converter` and its `notes`
+- `import` with `convert: true` converts `files` with the converters of the Import window: `.gltf`, `.glb`, `.blend` and `.obj` to
+  models, with their skeletons and clips from glTF, and pictures to `.dds`. Each file is its own undo step, and the first
+  that fails stops the rest. `data` has each file's `warnings` and `details`. A clip comes back at the rate of its keys, so set
+  Blender's scene to the clip's own rate, 20 for most, before it imports the glTF; at its default of 24 it makes a clip of 24
+- For both, `values` sets options of the converter by the names its window binds to (`ExportTextures`, `ImportAnimations`,
+  `AutoScaleHumanoid`, `SkeletonName`, `TextureType`; a wrong one is answered with the closest), and `name` picks a converter by
+  part of its name where several take the file, such as `"static"`. Nothing is asked: a model from a `.blend` goes into `path`, not
+  back over its original. The Blender formats need Blender and ChaosRobie's io_scene_rmv2 add-on
+- `skeleton`: reads a skeleton, by path or by its name in `animations/skeletons`, or the bones a clip carries, and opens nothing:
+  `{path, name, boneCount, problems, matrices, bones}`. Each bone has its `index`, `name`, `parent` (an index, -1 for none) and
+  `position` at rest in model space; `contains` lists only the bones with that text. `problems` are the rules every
+  skeleton of the game keeps that this one breaks: names missing or repeated, over 256 bones, more than one root, another
+  name inside than the file's, a parent after its child, and a `.bone_inv_trans_mats` that is missing or was made for other
+  positions. Empty is a skeleton with none of these
 - `savepack`: File > Save Pack, the active pack to its file on disk
 
 ## Response Format

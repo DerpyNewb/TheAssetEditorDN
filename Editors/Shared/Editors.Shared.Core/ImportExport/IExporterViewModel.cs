@@ -21,6 +21,21 @@ namespace Editors.Shared.Core.ImportExport
         void Initialize(PackFile exportSource) { }
 
         public void Execute(PackFile exportSource, string outputPath, bool generateImporter);
+
+        /// <summary>
+        /// Execute for a caller with nobody at the screen, such as the pipe: it asks nothing and shows nothing. An
+        /// exporter that does either overrides this. Returns what the user would have been told, and throws when
+        /// nothing was exported.
+        /// </summary>
+        /// <param name="animations">Pack paths of the animations to put in the file; none by default.</param>
+        IReadOnlyList<string> ExecuteUnattended(PackFile exportSource, string outputPath, IReadOnlyList<string> animations)
+        {
+            if (animations.Count != 0)
+                throw new NotSupportedException($"{DisplayName} exports no animations");
+            Execute(exportSource, outputPath, false);
+            return [];
+        }
+
         public ExportSupportEnum CanExportFile(PackFile file);
     }
 }

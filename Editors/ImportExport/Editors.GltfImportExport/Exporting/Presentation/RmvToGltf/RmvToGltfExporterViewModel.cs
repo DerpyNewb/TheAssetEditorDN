@@ -6,6 +6,7 @@ using Editors.GltfImportExport.Exporting.Exporters.RmvToGltf;
 using GameWorld.Core.Services;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.PackFiles.Utility;
 using Shared.Ui.Common.DataTemplates;
 
 namespace Editors.GltfImportExport.Exporting.Presentation.RmvToGltf
@@ -37,6 +38,7 @@ namespace Editors.GltfImportExport.Exporting.Presentation.RmvToGltf
         private readonly IGltfAnimationCatalogResolver _animationCatalogResolver;
         private PackFile? _initializedSource;
         private string _catalogResolutionStatus = string.Empty;
+        private bool _skeletonIsMissing;
 
         public ObservableCollection<GltfAnimationSelectionItem> AnimationOptions { get; } = [];
 
@@ -78,6 +80,7 @@ namespace Editors.GltfImportExport.Exporting.Presentation.RmvToGltf
         {
             ClearAnimationOptions();
             _initializedSource = exportSource;
+            _skeletonIsMissing = false;
             SkeletonName = null;
             OnPropertyChanged(nameof(SkeletonName));
             _catalogResolutionStatus = string.Empty;
@@ -115,6 +118,7 @@ namespace Editors.GltfImportExport.Exporting.Presentation.RmvToGltf
 
             if (catalog.HasSkeletonFile == false)
             {
+                _skeletonIsMissing = true;
                 SkeletonStatus = $"Skeleton '{catalog.SkeletonName}' was not found in the loaded packs.";
                 AnimationStatus = "No animations available.";
                 return;
@@ -186,6 +190,34 @@ namespace Editors.GltfImportExport.Exporting.Presentation.RmvToGltf
                 ExportAnimations,
                 true);
             _exporter.Export(settings);
+        }
+
+        public IReadOnlyList<string> ExecuteUnattended(PackFile exportSource, string outputPath, IReadOnlyList<string> animations)
+        {
+            if (!ReferenceEquals(_initializedSource, exportSource))
+                Initialize(exportSource);
+
+            SelectNoneAnimations();
+            var unknown = new List<string>();
+            foreach (var path in animations.Select(PathNormalization.NormalizeFileName))
+            {
+                // Of several packs with the animation, the one the game would use
+                var file = _packFileService.FindFile(path);
+                var container = file == null ? null : _packFileService.GetPackFileContainer(file);
+                if (AnimationOptions.Where(x => x.DisplayName.Equals(path, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(x => x.Reference.Container == container).FirstOrDefault() is { } item)
+                    item.IsSelected = true;
+                else
+                    unknown.Add(path);
+            }
+            if (unknown.Count != 0)
+                throw new InvalidOperationException($"Not an animation of the model's skeleton ({SkeletonName ?? "it has none"}): {string.Join(", ", unknown)}");
+
+            // The exporter would ask whether to go on without it
+            if (_skeletonIsMissing)
+                ExportAnimations = false;
+            Execute(exportSource, outputPath, false);
+            return string.IsNullOrWhiteSpace(ResolutionStatus) ? [] : ResolutionStatus.Split(Environment.NewLine);
         }
 
         private List<PackFile> ResolveSelectedAnimationFiles(out int unresolvedCount)

@@ -42,14 +42,14 @@ namespace Editors.Ipc
                 return await Result(request.Id, cancellationToken);
             if (Is(action, "log"))
                 return Logging.LogName.Length == 0 ? IpcResponse.Failure("This run writes no log") : IpcLog.Read(Logging.LogName, request.Since ?? 0, request.Limit is > 0 ? request.Limit.Value : IpcLog.DefaultLimit);
+            if (EditorRequests.TakesLonger(request) && _editorRequests != null && _uiDispatcher != null)
+                return await ReplyWithin(FileReplyTimeout, action!, _uiDispatcher.InvokeAsync(() => _editorRequests.HandleLongerAsync(request), cancellationToken).Unwrap(), cancellationToken);
             if (EditorRequests.Handles(action) && _editorRequests != null && _uiDispatcher != null)
             {
                 // A command can open a modal dialog and hold the UI thread until it closes. Answer before then, so the
                 // caller can see the dialog; the dialog's own loop keeps serving the pipe's next requests.
                 return await ReplyWithin(EditorReplyTimeout, action, _uiDispatcher.InvokeAsync(() => _editorRequests.Handle(request), cancellationToken), cancellationToken);
             }
-            if (Is(action, "render") && _editorRequests != null && _uiDispatcher != null)
-                return await ReplyWithin(FileReplyTimeout, action, _uiDispatcher.InvokeAsync(() => _editorRequests.RenderAsync(request), cancellationToken).Unwrap(), cancellationToken);
             if (action == null || Is(action, "open") == false && Is(action, "load") == false && Is(action, "find") == false)
                 return IpcResponse.Failure($"Unsupported action \"{action}\"; one of ping, open, load, find, render, result, log, {string.Join(", ", EditorRequests.Actions)}");
 

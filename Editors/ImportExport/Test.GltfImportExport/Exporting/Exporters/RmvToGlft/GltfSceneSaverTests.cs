@@ -1,7 +1,5 @@
 using Editors.GltfImportExport.Exporting.Exporters.RmvToGltf.Helpers;
 using System.IO;
-using Moq;
-using Shared.Core.Services;
 using SharpGLTF.Schema2;
 
 namespace Test.GltfImportExport.Exporting.Exporters.RmvToGlft;
@@ -12,13 +10,12 @@ public class GltfSceneSaverTests
     public void SavesReloadableGlbWhenOutputUsesGlbExtension()
     {
         var outputPath = Path.Combine(Path.GetTempPath(), $"asset-editor-{Guid.NewGuid():N}.glb");
-        var dialogs = new Mock<IStandardDialogs>();
 
         try
         {
             var model = ModelRoot.CreateModel();
             model.UseScene("default");
-            var saver = new GltfSceneSaver(dialogs.Object);
+            var saver = new GltfSceneSaver();
 
             saver.Save(model, outputPath);
 
@@ -26,7 +23,6 @@ public class GltfSceneSaverTests
             ModelRoot.Validate(outputPath);
             var reloaded = ModelRoot.Load(outputPath);
             Assert.That(reloaded, Is.Not.Null);
-            dialogs.Verify(x => x.ShowExceptionWindow(It.IsAny<Exception>()), Times.Never);
         }
         finally
         {
@@ -47,7 +43,7 @@ public class GltfSceneSaverTests
 
         try
         {
-            var saver = new GltfSceneSaver(new Mock<IStandardDialogs>().Object);
+            var saver = new GltfSceneSaver();
             var model = ModelRoot.CreateModel();
             model.UseScene("default");
             saver.Save(model, outputPath, [texturePath]);
@@ -78,7 +74,7 @@ public class GltfSceneSaverTests
 
         try
         {
-            var saver = new GltfSceneSaver(new Mock<IStandardDialogs>().Object);
+            var saver = new GltfSceneSaver();
             var model = ModelRoot.CreateModel();
             model.UseScene("default");
             saver.Save(model, outputPath, [texturePath, texturePath]);
@@ -105,17 +101,15 @@ public class GltfSceneSaverTests
         var outputPath = Path.Combine(outputDirectory, "missing", "model.glb");
         var texturePath = Path.Combine(outputDirectory, "body.png");
         File.WriteAllBytes(texturePath, [1, 2, 3]);
-        var dialogs = new Mock<IStandardDialogs>();
 
         try
         {
-            var saver = new GltfSceneSaver(dialogs.Object);
+            var saver = new GltfSceneSaver();
             var model = ModelRoot.CreateModel();
             model.UseScene("default");
-            saver.Save(model, outputPath, [texturePath]);
 
+            Assert.That(() => saver.Save(model, outputPath, [texturePath]), Throws.ArgumentException);
             Assert.That(File.Exists(texturePath), Is.True);
-            dialogs.Verify(x => x.ShowExceptionWindow(It.IsAny<Exception>()), Times.Once);
         }
         finally
         {

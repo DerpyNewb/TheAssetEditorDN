@@ -23,7 +23,7 @@ namespace Editors.TextureImportExport.Exporting.Presentation.DdsToMaterialPng
 
         public void Execute(PackFile exportSource, string outputPath, bool generateImporter) 
         {
-            _exporter.Export(exportSource.Name, outputPath, SwapBlender);
+            _exporter.Export(exportSource, outputPath, SwapBlender);
         }
     }
 }

@@ -19,5 +19,13 @@ namespace Editors.GltfImportExport.Exporting.Presentation.RmvToBlender
 
         public void Execute(PackFile exportSource, string outputPath, bool generateImporter) =>
             BlenderResultReport.Show("Export to Blender", exporter.Export(exportSource, outputPath));
+
+        public IReadOnlyList<string> ExecuteUnattended(PackFile exportSource, string outputPath, IReadOnlyList<string> animations)
+        {
+            if (animations.Count != 0)
+                throw new NotSupportedException($"{OutputExtension} files are exported without animations; glb and gltf take them");
+            var result = exporter.Export(exportSource, outputPath);
+            return result.Ok ? result.Warnings : throw new InvalidOperationException(result.Error ?? "Blender failed without a message.");
+        }
     }
 }

@@ -438,6 +438,46 @@ namespace Test.Ipc
             Assert.That((player.CurrentFrame, player.IsPlaying), Is.EqualTo((7, false)));
         }
 
+        [Test]
+        public void Render_OfALod_ShowsThatLod_AndPutsTheSceneBack()
+        {
+            var root = Service<SceneManager>().RootNode;
+            var lods = new List<Rmv2LodNode>();
+            root.ForeachNodeRecursive(x => { if (x is Rmv2LodNode lod) lods.Add(lod); });
+            Assert.That(lods.Select(x => x.LodValue).Distinct().Count(), Is.GreaterThan(1), "the model has more than one LOD to tell apart");
+            var before = lods.Select(x => x.IsVisible).ToList();
+            var shown = new List<string>();
+            foreach (var lod in lods)
+                lod.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ISceneNode.IsVisible)) shown.Add($"{lod.LodValue}:{lod.IsVisible}"); };
+
+            var reply = SendAndDraw(new IpcRequest { Action = "render", Size = 160, Views = [new() { Lod = 0 }, new() { Lod = 3 }, new() { Lod = 0 }] });
+
+            Assert.That(reply.Ok, Is.True, reply.Error);
+            var views = (List<EditorRequests.RenderedView>)reply.Data!;
+            try
+            {
+                var pictures = views.Select(x => Drawn.Pixels(x.File)).ToList();
+                Assert.That(Drawn.Changed(pictures[0], pictures[1]), Is.GreaterThan(50), "LOD 3 is drawn as LOD 0");
+                Assert.That(Drawn.Changed(pictures[0], pictures[2]), Is.LessThan(50), "LOD 0 is drawn two ways");
+                Assert.That(shown, Does.Contain("3:True"));
+                Assert.That(lods.Select(x => x.IsVisible), Is.EqualTo(before));
+                Assert.That(Service<Editors.KitbasherEditor.Core.KitbasherViewModel>().HasUnsavedChanges, Is.False);
+            }
+            finally
+            {
+                foreach (var view in views)
+                    File.Delete(view.File);
+            }
+        }
+
+        [Test]
+        public void Render_OfALodTheSceneHasNot_IsRefused()
+        {
+            var reply = Send(new IpcRequest { Action = "render", Views = [new() { Lod = 9 }] });
+
+            Assert.That((reply.Ok, reply.Error), Is.EqualTo((false, "No LOD 9 in emp_karl_franz.rigid_model_v2; it shows LOD 0, 1, 2, 3")));
+        }
+
         [TestCase(63), TestCase(4097)]
         public void Render_RefusesASizeOutOfRange(int size)
         {
@@ -483,7 +523,7 @@ namespace Test.Ipc
         [Test]
         public async Task ACommandStillRunning_AnswersPending_InsteadOfHoldingThePipe()
         {
-            var handler = new IpcRequestHandler(null!, null!, null!, null!, new EditorRequests(null!, null!, null!, null!, null!, null!, null!, null!), new NeverDispatcher());
+            var handler = new IpcRequestHandler(null!, null!, null!, null!, new EditorRequests(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!), new NeverDispatcher());
 
             var request = handler.HandleAsync(new IpcRequest { Action = "command", Name = "SaveCommand" }, CancellationToken.None);
             Assert.That(await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(30))), Is.SameAs(request), "the reply waited for the UI thread");

@@ -451,34 +451,8 @@ namespace Editor.VisualSkeletonEditor.SkeletonEditor
 
         static bool SameName(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-        const int MaxBones = 256;   // the most in a skeleton of the game; a model's vertices name a bone by one byte
-
-        List<string> FindProblems(bool isGameSkeleton, string headerName, string fileName)
-        {
-            var skeleton = _techSkeletonNode.Skeleton;
-            var problems = new List<string>();
-            var named = skeleton.BoneNames.Where(x => string.IsNullOrWhiteSpace(x) == false).ToList();
-            if (named.Count != skeleton.BoneCount)
-                problems.Add(Describe("NoName", skeleton.BoneCount - named.Count));
-            var repeated = named.GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Where(x => x.Count() > 1).Select(x => x.Key).ToList();
-            if (repeated.Count != 0)
-                problems.Add(Describe("RepeatedName", List(repeated)));
-            if (skeleton.BoneCount > MaxBones)
-                problems.Add(Describe("TooManyBones", skeleton.BoneCount, MaxBones));
-
-            // CA's skeletons outside this folder, those of chariots and engines, do have other names and a second root
-            if (isGameSkeleton == false)
-                return problems;
-            var roots = skeleton.BoneNames.Where((_, i) => skeleton.GetParentBoneIndex(i) == -1).ToList();
-            if (roots.Count > 1)
-                problems.Add(Describe("ManyRoots", List(roots)));
-            if (SameName(headerName, fileName) == false)
-                problems.Add(Describe("HeaderName", headerName, fileName));
-            return problems;
-
-            string Describe(string problem, params object[] values) => string.Format(_localizationManager.Get("SkeletonEditor.SaveCheck." + problem), values);
-            static string List(List<string> bones) => string.Join(", ", bones.Take(10)) + (bones.Count > 10 ? $" (+{bones.Count - 10})" : "");
-        }
+        List<string> FindProblems(bool isGameSkeleton, string headerName, string fileName) =>
+            SkeletonCheck.Find(_techSkeletonNode.Skeleton, isGameSkeleton, headerName, fileName).Select(x => x.Describe(_localizationManager)).ToList();
 
         bool MaySaveWithProblems(List<string> problems) => problems.Count == 0
             || _packFileUiProvider.ShowYesNoBox(string.Format(_localizationManager.Get("SkeletonEditor.SaveCheck.Question"), string.Join("\n\n", problems)),

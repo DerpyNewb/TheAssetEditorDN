@@ -21,6 +21,8 @@ using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.History;
 using Shared.Core.PackFiles.Utility;
 using Shared.Core.Editors;
+using Shared.Core.Services;
+using Shared.Core.Settings;
 using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands;
 
 namespace Editors.Ipc
@@ -30,7 +32,7 @@ namespace Editors.Ipc
     public partial class EditorRequests
     {
         public static readonly string[] Actions = ["editors", "scene", "select", "visible", "transform", "command", "camera", "keyframe",
-            "undo", "redo", "save", "savepack", "close", "packs", "import", "export", "vm"];
+            "undo", "redo", "save", "savepack", "close", "packs", "import", "export", "skeleton", "play", "vm"];
 
         readonly IEditorManager _editorManager;
         readonly IScopeRepository _scopes;
@@ -40,10 +42,16 @@ namespace Editors.Ipc
         readonly IPackFileContainerLoader _packLoader;
         readonly FileExplorerHistory _history;
         readonly PackExportService _packExport;
+        readonly IServiceProvider _services;
+        readonly ApplicationSettingsService _settings;
+        readonly LocalizationManager _localization;
 
         public EditorRequests(IEditorManager editorManager, IScopeRepository scopes, IUiCommandFactory commands, IPackFileService packFileService, EditorSaveService editorSaveService,
-            IPackFileContainerLoader packLoader, FileExplorerHistory history, PackExportService packExport)
+            IPackFileContainerLoader packLoader, FileExplorerHistory history, PackExportService packExport, IServiceProvider services, ApplicationSettingsService settings, LocalizationManager localization)
         {
+            _services = services;
+            _settings = settings;
+            _localization = localization;
             _packLoader = packLoader;
             _history = history;
             _packExport = packExport;
@@ -90,6 +98,8 @@ namespace Editors.Ipc
                 return Import(request);
             if (action == "export")
                 return Export(request);
+            if (action == "skeleton")
+                return Skeleton(request);
 
             if (FindEditor(request, out var editor) is { } error)
                 return error;
@@ -99,6 +109,8 @@ namespace Editors.Ipc
                 return Close(editor, request.Discard == true);
             if (action == "vm")
                 return ViewModel(editor, request);
+            if (action == "play")
+                return Play(editor, request);
             if (action is "undo" or "redo")
                 return Undo(editor, action == "redo");
 

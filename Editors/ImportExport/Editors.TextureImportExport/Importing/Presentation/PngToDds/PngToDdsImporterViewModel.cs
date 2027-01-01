@@ -51,6 +51,12 @@ namespace Editors.TextureImportExport.Importing.Presentation.PngToDds
             }
         }
 
+        public ImportResult ExecuteUnattended(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, Game game, bool replace, CancellationToken cancellationToken)
+        {
+            OverwriteExisting = replace;
+            return Execute(importSource, outputPath, packFileContainer, game, null, cancellationToken);
+        }
+
         // From CA's suffixes, and the ones this editor's own exports and Blender's add.
         public static TextureType GuessTextureType(string fileName)
         {
