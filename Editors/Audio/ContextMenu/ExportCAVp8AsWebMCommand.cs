@@ -3,6 +3,7 @@ using Editors.Audio.Shared.Storage;
 using Editors.Audio.Shared.Utilities;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles;
+using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.Ui.BaseDialogs.PackFileTree;
 using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands;
@@ -54,7 +55,7 @@ namespace Editors.Audio.ContextMenu
 
             var caVp8PackFilePath = _packFileService.GetFullPath(packFile);
             var wemPackFile = _movieAudioResolver.ResolveMovieWem(caVp8PackFilePath);
-            var webMPath = Path.Combine(dialogResult.FolderPath, Path.ChangeExtension(packFile.Name, ".webm"));
+            var webMPath = Path.Combine(dialogResult.FolderPath, Path.ChangeExtension(PathNormalization.DiskFileName(packFile.Name), ".webm"));
             var webMBytes = CAVp8Exporter.ExportToWebM(packFile, wemPackFile);
             _fileSystemAccess.FileWriteAllBytes(webMPath, webMBytes);
         }

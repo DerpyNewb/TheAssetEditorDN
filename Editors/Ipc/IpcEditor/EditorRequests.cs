@@ -14,7 +14,6 @@ using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
 using GameWorld.Core.WpfWindow;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Xna.Framework;
 using Shared.Core.ErrorHandling;
 using Shared.Core.Events;
@@ -43,14 +42,14 @@ namespace Editors.Ipc
         readonly IPackFileContainerLoader _packLoader;
         readonly FileExplorerHistory _history;
         readonly PackExportService _packExport;
-        readonly IServiceScopeFactory _serviceScopes;
+        readonly IServiceProvider _services;
         readonly ApplicationSettingsService _settings;
         readonly LocalizationManager _localization;
 
         public EditorRequests(IEditorManager editorManager, IScopeRepository scopes, IUiCommandFactory commands, IPackFileService packFileService, EditorSaveService editorSaveService,
-            IPackFileContainerLoader packLoader, FileExplorerHistory history, PackExportService packExport, IServiceScopeFactory serviceScopes, ApplicationSettingsService settings, LocalizationManager localization)
+            IPackFileContainerLoader packLoader, FileExplorerHistory history, PackExportService packExport, IServiceProvider services, ApplicationSettingsService settings, LocalizationManager localization)
         {
-            _serviceScopes = serviceScopes;
+            _services = services;
             _settings = settings;
             _localization = localization;
             _packLoader = packLoader;

@@ -244,12 +244,19 @@ namespace Editors.Ipc
             if (request == null)
                 return IpcResponse.Failure("Invalid JSON");
 
-            using var scope = _scopeFactory.CreateScope();
-            var handler = scope.ServiceProvider.GetRequiredService<IIpcRequestHandler>();
+            return await HandleAsync(request, cancellationToken);
+        }
 
+        internal async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken cancellationToken)
+        {
+            var scope = _scopeFactory.CreateScope();
+            Task? stillRunning = null;
             try
             {
-                return await handler.HandleAsync(request, cancellationToken);
+                var response = await scope.ServiceProvider.GetRequiredService<IIpcRequestHandler>().HandleAsync(request, cancellationToken);
+                if (response.Pending == true)
+                    stillRunning = scope.ServiceProvider.GetRequiredService<PendingReplies>().Find(response.PendingId)?.Work;
+                return response;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -259,6 +266,14 @@ namespace Editors.Ipc
             {
                 _logger.Here().Error(ex, "IPC request handling failed");
                 return IpcResponse.Failure($"{request.Action} failed: {ex.Message}");
+            }
+            finally
+            {
+                // The work behind a pending reply goes on using the scope's services
+                if (stillRunning == null)
+                    scope.Dispose();
+                else
+                    _ = stillRunning.ContinueWith(_ => scope.Dispose(), TaskScheduler.Default);
             }
         }
 

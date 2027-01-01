@@ -287,8 +287,9 @@ disabled, so neither can be opened there.
 - `import` with `convert: true` converts `files` with the converters of the Import window: `.gltf`, `.glb`, `.blend` and `.obj` to
   models, with their skeletons and clips from glTF, and pictures to `.dds`. Nothing goes in when one of the files has no
   converter, or not the options of `values`. Each file is its own undo step, and the first that fails after that stops the
-  rest; the error names those that went in before it. `data` has each file's `warnings` and `details`. A clip comes back at the rate of its keys, so set
-  Blender's scene to the clip's own rate, 20 for most, before it imports the glTF; at its default of 24 it makes a clip of 24
+  rest; the failure's `files` are those that went in before it. An import whose pack is closed meanwhile fails. `data` has
+  each file's `warnings` and `details`. A clip comes back at the rate of its keys, so set Blender's scene to the clip's own
+  rate, 20 for most, before it imports the glTF; at its default of 24 it makes a clip of 24
 - For both, `values` sets options of the converter by the names its window binds to (`ExportTextures`, `ImportAnimations`,
   `AutoScaleHumanoid`, `SkeletonName`, `TextureType`; a wrong one is answered with the closest), and `name` picks a converter by
   part of its name where several take the file, such as `"static"`. Nothing is asked: a model from a `.blend` goes into `path`, not

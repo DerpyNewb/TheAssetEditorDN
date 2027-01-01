@@ -28,7 +28,8 @@ namespace Editors.Shared.Core.ImportExport
 
         /// <summary>
         /// Execute for a caller with nobody at the screen, such as the pipe: it asks nothing and shows nothing. An
-        /// importer that does either, or that can write over files of the pack, overrides this.
+        /// importer that does either, or that can write over files of the pack, overrides this. Its files go into the pack in one
+        /// call of <see cref="PackFileDispatcherWriter"/>, which makes the undo step; written another way, they get none.
         /// </summary>
         /// <param name="replace">Whether files already in the pack may be replaced.</param>
         ImportResult ExecuteUnattended(PackFile importSource, string outputPath, IPackFileContainer packFileContainer, Game game, bool replace, CancellationToken cancellationToken) =>

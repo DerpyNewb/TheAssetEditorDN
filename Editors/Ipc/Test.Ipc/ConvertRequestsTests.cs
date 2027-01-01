@@ -34,6 +34,8 @@ namespace Test.Ipc
             public ManualResetEventSlim Started { get; } = new();
             public ManualResetEventSlim Go { get; } = new();
             public bool Fails { get; set; }
+            public string OutputName { get; set; } = "";
+            public void Initialize(PackFile inputFile) => OutputName = Path.GetFileNameWithoutExtension(inputFile.Name) + ".txt";
             public string DisplayName => "Slow";
             public string OutputExtension => ".txt";
             public string[] InputExtensions => [".slow"];
@@ -46,8 +48,8 @@ namespace Test.Ipc
                     throw new InvalidOperationException("it broke");
                 if (Go.Wait(TimeSpan.FromSeconds(20)) == false)
                     throw new TimeoutException("the importer was not let go");
-                PackFileDispatcherWriter.AddFilesToPackIfNoConflicts(packs(), pack, [new NewPackFileEntry(outputPath, PackFile.CreateFromBytes("slow.txt", [1]))], [outputPath + @"\slow.txt"]);
-                return ImportResult.Success([outputPath + @"\slow.txt"]);
+                PackFileDispatcherWriter.AddFilesToPackIfNoConflicts(packs(), pack, [new NewPackFileEntry(outputPath, PackFile.CreateFromBytes(OutputName, [1]))], [outputPath + @"\" + OutputName]);
+                return ImportResult.Success([outputPath + @"\" + OutputName]);
             }
         }
 
@@ -234,6 +236,7 @@ namespace Test.Ipc
             var reply = Send(new IpcRequest { Action = "import", Path = "test", Files = [Write("wall_normal.png", Png()), Write("one.slow", [1])], Convert = true });
 
             Assert.That(reply.Error, Does.StartWith("one.slow was not imported").And.Contain("it broke").And.Contain(@"test\wall_normal.dds"));
+            Assert.That(reply.Files, Is.EqualTo(new[] { @"test\wall_normal.dds" }));
         }
 
         [Test]
@@ -248,20 +251,45 @@ namespace Test.Ipc
             Assert.That(Packs.GetActiveContainer()!.ContainsFile(@"test\wall_normal.dds"), Is.False);
         }
 
-        // The server ends the request's scope with the pending reply, and the work goes on
+        // As a plugin may register its importer
         [Test]
-        public void Import_GoesOn_AfterTheScopeOfItsRequestIsGone()
+        public void Import_GivesEachFileItsOwnSetup_WhenOneConverterTakesThemAll()
         {
-            var files = new[] { Write("one.slow", [1]), Write("wall_normal.png", Png()), Write("roof_normal.png", Png()) };
-            Task<IpcResponse> work;
-            using (var scope = _runner.ServiceProvider.CreateScope())
-                work = scope.ServiceProvider.GetRequiredService<EditorRequests>().HandleLongerAsync(new IpcRequest { Action = "import", Path = "test", Files = [.. files], Convert = true });
             _waiting.Go.Set();
 
-            var reply = Wait(work);
+            var reply = Ok(new IpcRequest { Action = "import", Path = "test", Files = [Write("one.slow", [1]), Write("two.slow", [1])], Convert = true });
 
-            Assert.That(reply.Error, Is.Null);
-            Assert.That(reply.Files, Is.EqualTo(new[] { @"test\slow.txt", @"test\wall_normal.dds", @"test\roof_normal.dds" }));
+            Assert.That(reply.Files, Is.EqualTo(new[] { @"test\one.txt", @"test\two.txt" }));
+        }
+
+        [Test]
+        public void Import_KeepsTheCallersOption_OverTheOneTheFileNameGives()
+        {
+            _waiting.Go.Set();
+
+            var reply = Ok(new IpcRequest { Action = "import", Path = "test", Files = [Write("one.slow", [1])], Convert = true, Values = new() { ["OutputName"] = "mine.txt" } });
+
+            Assert.That(reply.Files, Is.EqualTo(new[] { @"test\mine.txt" }));
+        }
+
+        [Test]
+        public void Import_Fails_WhenItsPackIsClosedMeanwhile()
+        {
+            var pack = Packs.GetActiveContainer()!;
+            var reply = _handler.HandleAsync(new IpcRequest { Action = "import", Path = "test", Files = [Write("one.slow", [1])], Convert = true }, CancellationToken.None);
+            WaitUntilStarted();
+
+            Packs.UnloadPackContainer(pack);
+            _waiting.Go.Set();
+
+            Assert.That(Wait(reply).Error, Does.StartWith($"{pack.Name} was closed while one.slow was converted"));
+        }
+
+        void WaitUntilStarted()
+        {
+            var started = new DispatcherFrame();
+            Task.Run(() => { _waiting.Started.Wait(TimeSpan.FromSeconds(20)); started.Continue = false; });
+            Dispatcher.PushFrame(started);
         }
 
         [Test]
@@ -269,9 +297,7 @@ namespace Test.Ipc
         {
             var (pack, history) = (Packs.GetActiveContainer()!, _runner.ServiceProvider.GetRequiredService<FileExplorerHistory>());
             var reply = _handler.HandleAsync(new IpcRequest { Action = "import", Path = "test", Files = [Write("one.slow", [1])], Convert = true }, CancellationToken.None);
-            var started = new DispatcherFrame();
-            Task.Run(() => { _waiting.Started.Wait(TimeSpan.FromSeconds(20)); started.Continue = false; });
-            Dispatcher.PushFrame(started);
+            WaitUntilStarted();
 
             using (history.Record("Mine"))
                 Packs.AddFilesToPack(pack, [new NewPackFileEntry("mine", PackFile.CreateFromBytes("mine.txt", [1]))]);
@@ -281,7 +307,7 @@ namespace Test.Ipc
 
             Assert.That(history.UndoDescription, Is.EqualTo("Import one.slow"));
             history.Undo();
-            Assert.That((pack.ContainsFile(@"test\slow.txt"), pack.ContainsFile(@"mine\mine.txt")), Is.EqualTo((false, true)));
+            Assert.That((pack.ContainsFile(@"test\one.txt"), pack.ContainsFile(@"mine\mine.txt")), Is.EqualTo((false, true)));
         }
 
         [TestCase("wall_normal"), TestCase("wall_material_map"), TestCase("wall_base_colour")]

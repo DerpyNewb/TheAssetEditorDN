@@ -19,12 +19,9 @@ namespace Editors.Ipc
 
         public async Task<IpcResponse> HandleLongerAsync(IpcRequest request)
         {
-            // The scope this object came from ends with the pending reply
-            using var scope = _serviceScopes.CreateScope();
             try
             {
-                return Is(request, "render") ? await RenderAsync(request)
-                    : Is(request, "import") ? await ImportConverted(request, scope.ServiceProvider) : await ExportConverted(request, scope.ServiceProvider);
+                return Is(request, "render") ? await RenderAsync(request) : Is(request, "import") ? await ImportConverted(request) : await ExportConverted(request);
             }
             catch (Exception e)
             {
@@ -35,7 +32,7 @@ namespace Editors.Ipc
 
         static string Messages(Exception e) => e.InnerException == null || e.Message.Contains(e.InnerException.Message) ? e.Message : $"{e.Message} {Messages(e.InnerException)}";
 
-        async Task<IpcResponse> ExportConverted(IpcRequest request, IServiceProvider services)
+        async Task<IpcResponse> ExportConverted(IpcRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Path) || string.IsNullOrWhiteSpace(request.Folder))
                 return IpcResponse.Failure("export needs \"path\", a file in the packs, and \"folder\", where to put it on disk");
@@ -47,7 +44,7 @@ namespace Editors.Ipc
                 return IpcResponse.Failure($"No file {path} in {pack?.Name ?? "the loaded packs"}; with a \"format\", export takes one file");
 
             var extension = "." + request.Format!.Trim().TrimStart('.').ToLowerInvariant();
-            var all = services.GetServices<IExporterViewModel>().Select(x => (Converter: x, Support: x.CanExportFile(file))).Where(x => x.Support != ExportSupportEnum.NotSupported).ToList();
+            var all = _services.GetServices<IExporterViewModel>().Select(x => (Converter: x, Support: x.CanExportFile(file))).Where(x => x.Support != ExportSupportEnum.NotSupported).ToList();
             var fitting = all.Where(x => Extensions(x.Converter).Contains(extension) && Named(x.Converter.DisplayName, request)).ToList();
             if (fitting.Count == 0)
                 return IpcResponse.Failure(all.Count == 0 ? $"Nothing converts {file.Name}"
@@ -95,7 +92,7 @@ namespace Editors.Ipc
 
         // One undo step per file, as the Import window makes it. Nothing goes in when a file has no converter or an option is
         // wrong; after that the first file that fails stops the rest.
-        async Task<IpcResponse> ImportConverted(IpcRequest request, IServiceProvider services)
+        async Task<IpcResponse> ImportConverted(IpcRequest request)
         {
             if (_packFileService.GetActiveContainer() is not { } pack)
                 return IpcResponse.Failure(NoActivePack);
@@ -111,7 +108,7 @@ namespace Editors.Ipc
             foreach (var path in paths)
             {
                 var source = new PackFile(path, new FileSystemSource(path));
-                var all = services.GetServices<IImporterViewModel>().ToList();
+                var all = _services.GetServices<IImporterViewModel>().ToList();
                 var fitting = all.Select(x => (Converter: x, Support: x.CanImportFile(source))).Where(x => x.Support != ImportSupportEnum.NotSupported && Named(x.Converter.DisplayName, request)).ToList();
                 if (fitting.Count == 0)
                     return Failed(path, $"nothing converts it; the converters take {string.Join(", ", all.SelectMany(x => x.InputExtensions).Distinct())}");
@@ -135,6 +132,9 @@ namespace Editors.Ipc
                 {
                     result = await Task.Run(() =>
                     {
+                        // Again, as a plugin's converter can be one object for every file
+                        converter.Initialize(source);
+                        SetOptions(converter, request);
                         PackFileDispatcherWriter.UndoStep.Value = () => _history.Record($"Import {Path.GetFileName(path)}", folder);
                         return converter.ExecuteUnattended(source, folder, pack, _settings.CurrentSettings.ActiveGame, request.Replace == true, CancellationToken.None);
                     });
@@ -144,6 +144,8 @@ namespace Editors.Ipc
                     Logging.Create<EditorRequests>().Here().Error(e, $"IPC import of {path} failed");
                     return Failed(path, Messages(e));
                 }
+                if (_packFileService.GetAllPackfileContainers().Contains(pack) == false)
+                    return IpcResponse.Failure($"{pack.Name} was closed while {Path.GetFileName(path)} was converted, and nothing of this import is in the packs");
                 if (result.Succeeded == false)
                     return Failed(path, string.Join("\n", result.Errors) + (result.Exception?.InnerException is { } inner ? $" {Messages(inner)}" : ""));
                 imported.AddRange(result.OutputPaths);
@@ -151,8 +153,11 @@ namespace Editors.Ipc
             }
             return new IpcResponse { Ok = true, Files = imported, Data = new { pack = Describe(pack), converted = reports } };
 
-            IpcResponse Failed(string path, string why) =>
-                IpcResponse.Failure($"{Path.GetFileName(path)} was not imported: {why}{(imported.Count == 0 ? "" : $"\nImported before it:\n{PackExportService.ListPaths(imported)}")}");
+            IpcResponse Failed(string path, string why) => new()
+            {
+                Error = $"{Path.GetFileName(path)} was not imported: {why}{(imported.Count == 0 ? "" : $"\nImported before it:\n{PackExportService.ListPaths(imported)}")}",
+                Files = imported.Count == 0 ? null! : imported,
+            };
         }
     }
 }

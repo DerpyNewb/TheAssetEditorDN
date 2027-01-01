@@ -3,6 +3,7 @@ using System.IO;
 using Editors.Audio.Shared.Utilities;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.PackFiles.Utility;
 using Shared.Core.Services;
 using Shared.Ui.BaseDialogs.PackFileTree;
 using Shared.Ui.BaseDialogs.PackFileTree.ContextMenu.Commands;
@@ -42,7 +43,7 @@ namespace Editors.Audio.ContextMenu
 
             DirectoryHelper.EnsureCreated(dialogResult.FolderPath);
 
-            var ivfPath = Path.Combine(dialogResult.FolderPath, Path.ChangeExtension(packFile.Name, ".ivf"));
+            var ivfPath = Path.Combine(dialogResult.FolderPath, Path.ChangeExtension(PathNormalization.DiskFileName(packFile.Name), ".ivf"));
             var ivfBytes = CAVp8Exporter.ExportToIvf(packFile);
             _fileSystemAccess.FileWriteAllBytes(ivfPath, ivfBytes);
         }
