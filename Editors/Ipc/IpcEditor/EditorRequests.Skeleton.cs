@@ -10,8 +10,8 @@ namespace Editors.Ipc
     {
         const string SkeletonFolder = @"animations\skeletons\";
 
-        /// <param name="Position">Where the bone rests, in model space.</param>
-        public record BoneInfo(int Index, string Name, int Parent, float[] Position);
+        /// <param name="Position">Where the bone rests, in model space. Null for a clip that leaves some bones to the skeleton.</param>
+        public record BoneInfo(int Index, string Name, int Parent, float[]? Position);
 
         /// <param name="Matrices">The .bone_inv_trans_mats beside the skeleton; null when there is none.</param>
         public record SkeletonInfo(string Path, string Name, int BoneCount, List<string> Problems, string? Matrices, List<BoneInfo> Bones);
@@ -42,9 +42,10 @@ namespace Editors.Ipc
             if (isGameSkeleton && MatrixProblem(skeleton, matrices?.DataSource.ReadDataAsChunk(), matricesPath) is { } problem)
                 problems.Add(problem);
 
+            var hasPositions = isGameSkeleton || animation.AnimationParts.FirstOrDefault()?.TranslationMappings.All(x => x.HasValue) == true;
             var bones = Enumerable.Range(0, skeleton.BoneCount)
                 .Where(x => request.Contains == null || skeleton.BoneNames[x].Contains(request.Contains, StringComparison.OrdinalIgnoreCase))
-                .Select(x => new BoneInfo(x, skeleton.BoneNames[x], skeleton.GetParentBoneIndex(x), ToArray(skeleton.GetWorldTransform(x).Translation)))
+                .Select(x => new BoneInfo(x, skeleton.BoneNames[x], skeleton.GetParentBoneIndex(x), hasPositions ? ToArray(skeleton.GetWorldTransform(x).Translation) : null))
                 .ToList();
             return Data(new SkeletonInfo(path, skeleton.SkeletonName, skeleton.BoneCount, problems, matrices == null ? null : matricesPath, bones));
 

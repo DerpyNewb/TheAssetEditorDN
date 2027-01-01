@@ -13,6 +13,7 @@ using Serilog;
 using Shared.CoreLog;
 using Shared.Core.Misc;
 using Shared.Core.PackFiles.Models.Containers;
+using Shared.Core.PackFiles.Utility;
 using Shared.GameFormats.Animation;
 
 namespace GameWorld.Core.Animation.Posing
@@ -49,8 +50,8 @@ namespace GameWorld.Core.Animation.Posing
         }
 
         // The name comes out of the skeleton's own file, which can hold a whole path
-        string MeasuredPath(GameSkeleton skeleton) => Path.Combine(folder, Path.GetFileName(skeleton.SkeletonName) + ".json");
-        string OverridesPath(GameSkeleton skeleton) => Path.Combine(folder, Path.GetFileName(skeleton.SkeletonName) + ".overrides.json");
+        string MeasuredPath(GameSkeleton skeleton) => Path.Combine(folder, PathNormalization.DiskFileName(skeleton.SkeletonName) + ".json");
+        string OverridesPath(GameSkeleton skeleton) => Path.Combine(folder, PathNormalization.DiskFileName(skeleton.SkeletonName) + ".overrides.json");
 
         /// <summary>The cached limits with the overrides applied; null when nothing was measured, the file is unreadable or the CA packs changed.</summary>
         public JointLimits? TryLoad(GameSkeleton skeleton) => TryLoadMeasured(skeleton) ?? Borrow(skeleton, TryLoadMeasured);

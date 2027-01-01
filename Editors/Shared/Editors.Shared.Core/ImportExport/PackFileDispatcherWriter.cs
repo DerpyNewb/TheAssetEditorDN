@@ -10,6 +10,12 @@ namespace Editors.Shared.Core.ImportExport;
 /// </summary>
 public static class PackFileDispatcherWriter
 {
+    /// <summary>
+    /// Opens the undo step for what this call chain writes. For an import beside which the packs can change, as the pipe's:
+    /// a step held open while a file is converted takes in every change made meanwhile. The Import window holds its own.
+    /// </summary>
+    public static AsyncLocal<Func<IDisposable>?> UndoStep { get; } = new();
+
     public static IReadOnlyList<string> AddFilesToPackIfNoConflicts(
         IPackFileService packFileService,
         IPackFileContainer container,
@@ -17,6 +23,7 @@ public static class PackFileDispatcherWriter
         IReadOnlyList<string> targetPaths,
         bool overwriteExisting = false)
     {
+        var undoStep = UndoStep.Value;
         IReadOnlyList<string> AddFiles()
         {
             var conflicts = overwriteExisting ? [] : targetPaths
@@ -27,7 +34,8 @@ public static class PackFileDispatcherWriter
             if (conflicts.Count != 0)
                 return conflicts;
 
-            packFileService.AddFilesToPack(container, files);
+            using (undoStep?.Invoke())
+                packFileService.AddFilesToPack(container, files);
             return [];
         }
 

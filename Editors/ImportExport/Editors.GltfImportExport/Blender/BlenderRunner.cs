@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Shared.Core.ErrorHandling;
+using Shared.Core.PackFiles.Utility;
 using Shared.Core.Settings;
 
 namespace Editors.GltfImportExport.Blender
@@ -29,7 +30,7 @@ namespace Editors.GltfImportExport.Blender
 
         public static string NewJobFolder(string stem)
         {
-            var dir = Path.Combine(Path.GetTempPath(), "AssetEditor", "BlenderJobs", $"{stem}-{Guid.NewGuid():N}");
+            var dir = Path.Combine(Path.GetTempPath(), "AssetEditor", "BlenderJobs", $"{PathNormalization.DiskFileName(stem)}-{Guid.NewGuid():N}");
             Directory.CreateDirectory(dir);
             return dir;
         }

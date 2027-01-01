@@ -7,6 +7,7 @@ using GameWorld.Core.Services;
 using Shared.GameFormats.RigidModel;
 using Shared.GameFormats.RigidModel.Types;
 using Shared.Core.PackFiles;
+using Shared.Core.PackFiles.Utility;
 using Editors.TextureImportExport.Misc;
 using SharpGLTF.Materials;
 
@@ -254,7 +255,7 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToGltf.Helpers
                         text.Path,
                         settings.OutputPath,
                         session.CollisionSafe
-                            ? GetCollisionSafeStem(session, cacheKey, text.Path, Path.GetFileNameWithoutExtension(text.Path))
+                            ? GetCollisionSafeStem(session, cacheKey, text.Path, DiskStem(text.Path))
                             : null);
                 }
             }
@@ -312,8 +313,8 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToGltf.Helpers
                 {
                     // Export normal map variants with proper YCoCg decoding
                     var outputStem = session.CollisionSafe
-                        ? GetCollisionSafeStem(session, cacheKey, text.Path, Path.GetFileNameWithoutExtension(text.Path))
-                        : Path.GetFileNameWithoutExtension(text.Path);
+                        ? GetCollisionSafeStem(session, cacheKey, text.Path, DiskStem(text.Path))
+                        : DiskStem(text.Path);
                     ExportNormalMapVariants(text.Path, settings.OutputPath, outputStem);
                     ExportDisplacementFromNormalMap(text.Path, settings.OutputPath, settings, outputStem);
 
@@ -337,6 +338,8 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToGltf.Helpers
                 output.Add(new TextureResult(meshIndex, systemPath, KnownChannel.Normal));
         }
 
+        private static string DiskStem(string packFilePath) => Path.GetFileNameWithoutExtension(PathNormalization.DiskFileName(packFilePath));
+
         private void ExportNormalMapVariants(string packFilePath, string outputPath, string? outputStem = null)
         {
             if (_packFileService == null)
@@ -346,7 +349,7 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToGltf.Helpers
             if (packFile == null)
                 return;
 
-            var fileName = outputStem ?? Path.GetFileNameWithoutExtension(packFilePath);
+            var fileName = outputStem ?? DiskStem(packFilePath);
             var outDirectory = Path.GetDirectoryName(outputPath) ?? string.Empty;
 
             var bytes = packFile.DataSource.ReadData();
@@ -366,7 +369,7 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToGltf.Helpers
             if (packFile == null)
                 return;
 
-            var fileName = outputStem ?? Path.GetFileNameWithoutExtension(packFilePath);
+            var fileName = outputStem ?? DiskStem(packFilePath);
             var outDirectory = Path.GetDirectoryName(outputPath) ?? string.Empty;
 
             var bytes = packFile.DataSource.ReadData();
@@ -427,7 +430,7 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToGltf.Helpers
             RmvToGltfExporterSettings settings,
             string? outputStem)
         {
-            var fileName = outputStem ?? Path.GetFileNameWithoutExtension(normalMapPath);
+            var fileName = outputStem ?? DiskStem(normalMapPath);
             var outDirectory = Path.GetDirectoryName(outputPath) ?? string.Empty;
 
             if (_packFileService == null)

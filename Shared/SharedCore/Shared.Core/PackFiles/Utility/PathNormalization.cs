@@ -28,6 +28,10 @@ namespace Shared.Core.PackFiles.Utility
             return string.Equals(Path.GetFullPath(path), path, StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>The last part of an in-pack path as the name of a file on disk, with what such a name can't have replaced.
+        /// Path.GetFileName keeps the "c:" of "x\c:name", and Path.Combine then leaves out the folder it is given.</summary>
+        public static string DiskFileName(string path) => string.Join("_", Path.GetFileName(path).Split(Path.GetInvalidFileNameChars()));
+
         /// <summary>Whether Windows can store a file or folder under the name, without changing it.</summary>
         public static bool IsValidName(string name) =>
             string.IsNullOrWhiteSpace(name) == false

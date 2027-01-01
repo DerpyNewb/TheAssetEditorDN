@@ -43,7 +43,7 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToBlender
             var warnings = new List<string>();
             var jobFolder = BlenderRunner.NewJobFolder(Path.GetFileNameWithoutExtension(rmv2.Name));
             var bytes = rmv2.DataSource.ReadData();
-            var modelPath = Path.Combine(jobFolder, rmv2.Name);
+            var modelPath = Path.Combine(jobFolder, PathNormalization.DiskFileName(rmv2.Name));
             File.WriteAllBytes(modelPath, bytes);
 
             var skeletonName = ModelFactory.Create().LoadOnlyHeaders(bytes).Header.SkeletonName;
@@ -58,7 +58,7 @@ namespace Editors.GltfImportExport.Exporting.Exporters.RmvToBlender
                 }
                 else
                 {
-                    skeletonAnim = Path.Combine(jobFolder, Path.GetFileName(skeletonName) + ".anim");
+                    skeletonAnim = Path.Combine(jobFolder, PathNormalization.DiskFileName(skeletonName) + ".anim");
                     File.WriteAllBytes(skeletonAnim, skeleton.DataSource.ReadData());
                 }
             }

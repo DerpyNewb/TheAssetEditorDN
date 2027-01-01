@@ -32,6 +32,22 @@ namespace Editors.Ipc
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         };
 
+        internal static readonly JsonSerializerOptions RequestOptions = new(SerializerOptions) { Converters = { new TextFromAnyValue() } };
+
+        // A slot's index and the values of "values" are text here, and a caller may write them as the numbers and booleans they are
+        sealed class TextFromAnyValue : JsonConverter<string>
+        {
+            public override string? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType switch
+            {
+                JsonTokenType.Number => Encoding.UTF8.GetString(reader.ValueSpan),
+                JsonTokenType.True => "true",
+                JsonTokenType.False => "false",
+                _ => reader.GetString(),
+            };
+
+            public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+        }
+
         private readonly ILogger _logger = Logging.Create<AssetEditorIpcServer>();
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly object _syncLock = new();
@@ -218,11 +234,11 @@ namespace Editors.Ipc
             IpcRequest? request;
             try
             {
-                request = JsonSerializer.Deserialize<IpcRequest>(line, SerializerOptions);
+                request = JsonSerializer.Deserialize<IpcRequest>(line, RequestOptions);
             }
-            catch (JsonException)
+            catch (JsonException e)
             {
-                return IpcResponse.Failure("Invalid JSON");
+                return IpcResponse.Failure($"Invalid JSON: {e.Message}");
             }
 
             if (request == null)

@@ -113,6 +113,8 @@ namespace Test.Ipc
 
             Assert.That(info.Name, Is.EqualTo("humanoid01"));
             Assert.That(info.Problems, Is.Empty);
+            Assert.That(info.Bones, Is.Not.Empty);
+            Assert.That(info.Bones.Select(x => x.Position), Is.All.Null, "the clip leaves most bones' places to the skeleton");
         }
 
         [Test]

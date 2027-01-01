@@ -138,7 +138,7 @@ namespace Editors.GltfImportExport.Importing.Importers.GltfToRmv
                 if (conflicts.Count != 0)
                 {
                     var errors = conflicts.Select(path => $"The pack already contains {path}").ToList();
-                    errors.Add("Nothing was written. Tick \"Overwrite existing files\" to replace them.");
+                    errors.Add("Nothing was written, because \"Overwrite existing files\" is off.");
                     return GltfImportResult.Failure(errors);
                 }
             }

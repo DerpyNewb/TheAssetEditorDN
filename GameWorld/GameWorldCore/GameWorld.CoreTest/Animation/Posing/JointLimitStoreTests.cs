@@ -146,10 +146,11 @@ namespace GameWorld.Core.Test.Animation.Posing
             Assert.That((limits!.Source, limits.Limits.Count), Is.EqualTo(("borrowed from man", 2)));
         }
 
-        [TestCase(@"..\..\elsewhere\arm")]
-        [TestCase(@"C:\elsewhere\arm")]
-        [TestCase("../arm")]
-        public async Task APathForAName_StaysInTheFolder(string name)
+        [TestCase(@"..\..\elsewhere\arm", "arm")]
+        [TestCase(@"C:\elsewhere\arm", "arm")]
+        [TestCase("../arm", "arm")]
+        [TestCase(@"elsewhere\c:arm", "c_arm")]
+        public async Task APathForAName_StaysInTheFolder(string name, string file)
         {
             _skeleton.SkeletonName = name;
             AddClip(true, PackPath("data.pack"), -0.4f, 0.6f);
@@ -158,7 +159,7 @@ namespace GameWorld.Core.Test.Animation.Posing
             await store.MeasureAsync(_skeleton, null, CancellationToken.None);
             store.SaveOverride(_skeleton, Lower, null);
 
-            Assert.That(Directory.GetFiles(_folder).Select(Path.GetFileName), Is.EquivalentTo(new[] { "arm.json", "arm.overrides.json" }));
+            Assert.That(Directory.GetFiles(_folder).Select(Path.GetFileName), Is.EquivalentTo(new[] { file + ".json", file + ".overrides.json" }));
         }
 
         [Test]

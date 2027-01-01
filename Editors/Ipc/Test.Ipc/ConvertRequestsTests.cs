@@ -1,10 +1,13 @@
 using System.Windows.Threading;
 using Editors.GltfImportExport;
 using Editors.Ipc;
+using Editors.Shared.Core.ImportExport;
 using GameWorld.Core.Animation;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using Shared.Core.Games;
 using Shared.Core.PackFiles;
+using Shared.Core.PackFiles.History;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.Services;
 using Shared.GameFormats.Animation;
@@ -23,12 +26,38 @@ namespace Test.Ipc
         AssetEditorTestRunner _runner = null!;
         IIpcRequestHandler _handler = null!;
         string _folder = null!;
+        WaitingImporter _waiting = null!;
+
+        // Takes .slow files, and writes one into the pack once it is let go
+        sealed class WaitingImporter(Func<IPackFileService> packs) : IImporterViewModel
+        {
+            public ManualResetEventSlim Started { get; } = new();
+            public ManualResetEventSlim Go { get; } = new();
+            public bool Fails { get; set; }
+            public string DisplayName => "Slow";
+            public string OutputExtension => ".txt";
+            public string[] InputExtensions => [".slow"];
+            public ImportSupportEnum CanImportFile(PackFile file) => file.Name.EndsWith(".slow") ? ImportSupportEnum.Supported : ImportSupportEnum.NotSupported;
+
+            public ImportResult Execute(PackFile source, string outputPath, IPackFileContainer pack, Game game, IProgress<TaskProgress>? progress, CancellationToken cancel)
+            {
+                Started.Set();
+                if (Fails)
+                    throw new InvalidOperationException("it broke");
+                if (Go.Wait(TimeSpan.FromSeconds(20)) == false)
+                    throw new TimeoutException("the importer was not let go");
+                PackFileDispatcherWriter.AddFilesToPackIfNoConflicts(packs(), pack, [new NewPackFileEntry(outputPath, PackFile.CreateFromBytes("slow.txt", [1]))], [outputPath + @"\slow.txt"]);
+                return ImportResult.Success([outputPath + @"\slow.txt"]);
+            }
+        }
 
         [SetUp]
         public void Load()
         {
+            _waiting = new WaitingImporter(() => Packs);
             _folder = Directory.CreateTempSubdirectory("ipc_convert_").FullName;
-            _runner = new AssetEditorTestRunner([new IpcPlugin(), new GltfImportExportPlugin()], forceValidateServiceScopes: false);
+            _runner = new AssetEditorTestRunner([new IpcPlugin(), new GltfImportExportPlugin()], forceValidateServiceScopes: false,
+                configureServices: services => services.AddSingleton<IImporterViewModel>(_waiting));
             _runner.LoadPackFile(PathHelper.GetDataFile("Karl_and_celestialgeneral.pack"), true, loadAsGamePack: true);
             _handler = _runner.ServiceProvider.GetRequiredService<IIpcRequestHandler>();
         }
@@ -45,9 +74,10 @@ namespace Test.Ipc
         string Disk(string name) => Path.Combine(_folder, name);
 
         // With a dispatcher running on this thread, as the conversion comes back to the UI thread
-        IpcResponse Send(IpcRequest request)
+        IpcResponse Send(IpcRequest request) => Wait(_handler.HandleAsync(request, CancellationToken.None));
+
+        static IpcResponse Wait(Task<IpcResponse> reply)
         {
-            var reply = _handler.HandleAsync(request, CancellationToken.None);
             var waiting = new DispatcherFrame();
             reply.ContinueWith(_ => waiting.Continue = false, TaskScheduler.Default);
             Dispatcher.PushFrame(waiting);
@@ -188,14 +218,70 @@ namespace Test.Ipc
         }
 
         [Test]
-        public void Import_StopsAtTheFileNothingReads_AndNamesWhatWentInBefore()
+        public void Import_StopsAtTheFileThatFails_AndNamesWhatWentInBefore()
         {
             var png = Write("wall_normal.png", Png());
-            var reply = Send(new IpcRequest { Action = "import", Path = "test", Files = [png, Write("song.mp3", [1])], Convert = true });
+            var reply = Send(new IpcRequest { Action = "import", Path = "test", Files = [png, Write("bad.glb", [1, 2, 3])], Convert = true });
 
-            Assert.That(reply.Error, Does.StartWith("song.mp3 was not imported").And.Contain(".glb").And.Contain(@"test\wall_normal.dds"));
+            Assert.That(reply.Error, Does.StartWith("bad.glb was not imported").And.Contain("Can't read the glTF/GLB file").And.Contain(@"test\wall_normal.dds"));
             Assert.That(Packs.GetActiveContainer()!.ContainsFile(@"test\wall_normal.dds"), Is.True);
-            Assert.That(Send(new IpcRequest { Action = "import", Path = "test", Files = [Write("bad.glb", [1, 2, 3])], Convert = true }).Error, Does.Contain("Can't read the glTF/GLB file"));
+        }
+
+        [Test]
+        public void Import_NamesWhatWentInBefore_WhenAConverterThrows()
+        {
+            _waiting.Fails = true;
+            var reply = Send(new IpcRequest { Action = "import", Path = "test", Files = [Write("wall_normal.png", Png()), Write("one.slow", [1])], Convert = true });
+
+            Assert.That(reply.Error, Does.StartWith("one.slow was not imported").And.Contain("it broke").And.Contain(@"test\wall_normal.dds"));
+        }
+
+        [Test]
+        public void Import_ChecksEveryFile_BeforeTheFirstGoesIn()
+        {
+            var png = Write("wall_normal.png", Png());
+            string? Error(string other, Dictionary<string, string?>? values = null) =>
+                Send(new IpcRequest { Action = "import", Path = "test", Files = [png, other], Convert = true, Values = values }).Error;
+
+            Assert.That(Error(Write("song.mp3", [1])), Does.StartWith("song.mp3 was not imported").And.Contain(".glb"));
+            Assert.That(Error(Write("model.glb", [1, 2, 3]), new() { ["TextureType"] = "Normal" }), Does.StartWith("model.glb was not imported").And.Contain("no property TextureType"));
+            Assert.That(Packs.GetActiveContainer()!.ContainsFile(@"test\wall_normal.dds"), Is.False);
+        }
+
+        // The server ends the request's scope with the pending reply, and the work goes on
+        [Test]
+        public void Import_GoesOn_AfterTheScopeOfItsRequestIsGone()
+        {
+            var files = new[] { Write("one.slow", [1]), Write("wall_normal.png", Png()), Write("roof_normal.png", Png()) };
+            Task<IpcResponse> work;
+            using (var scope = _runner.ServiceProvider.CreateScope())
+                work = scope.ServiceProvider.GetRequiredService<EditorRequests>().HandleLongerAsync(new IpcRequest { Action = "import", Path = "test", Files = [.. files], Convert = true });
+            _waiting.Go.Set();
+
+            var reply = Wait(work);
+
+            Assert.That(reply.Error, Is.Null);
+            Assert.That(reply.Files, Is.EqualTo(new[] { @"test\slow.txt", @"test\wall_normal.dds", @"test\roof_normal.dds" }));
+        }
+
+        [Test]
+        public void WhatIsDoneWhileAFileIsConverted_IsNoPartOfTheImportsUndoStep()
+        {
+            var (pack, history) = (Packs.GetActiveContainer()!, _runner.ServiceProvider.GetRequiredService<FileExplorerHistory>());
+            var reply = _handler.HandleAsync(new IpcRequest { Action = "import", Path = "test", Files = [Write("one.slow", [1])], Convert = true }, CancellationToken.None);
+            var started = new DispatcherFrame();
+            Task.Run(() => { _waiting.Started.Wait(TimeSpan.FromSeconds(20)); started.Continue = false; });
+            Dispatcher.PushFrame(started);
+
+            using (history.Record("Mine"))
+                Packs.AddFilesToPack(pack, [new NewPackFileEntry("mine", PackFile.CreateFromBytes("mine.txt", [1]))]);
+            Assert.That(history.UndoDescription, Is.EqualTo("Mine"));
+            _waiting.Go.Set();
+            Assert.That(Wait(reply).Error, Is.Null);
+
+            Assert.That(history.UndoDescription, Is.EqualTo("Import one.slow"));
+            history.Undo();
+            Assert.That((pack.ContainsFile(@"test\slow.txt"), pack.ContainsFile(@"mine\mine.txt")), Is.EqualTo((false, true)));
         }
 
         [TestCase("wall_normal"), TestCase("wall_material_map"), TestCase("wall_base_colour")]

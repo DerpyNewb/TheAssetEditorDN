@@ -4,6 +4,7 @@ using Editors.TextureImportExport.Misc;
 using Editors.TextureImportExport;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
+using Shared.Core.PackFiles.Utility;
 using Shared.GameFormats.RigidModel.Types;
 using Editors.TextureImportExport.Importing.Presentation.PngToDds;
 
@@ -45,8 +46,7 @@ namespace Editors.TextureImportExport.Exporting.Exporters.DdsToNormalPng
             if (packFile == null)
                 return "";
 
-            var fileName = Path.GetFileNameWithoutExtension(
-                filePath.Replace('\\', Path.DirectorySeparatorChar));
+            var fileName = Path.GetFileNameWithoutExtension(PathNormalization.DiskFileName(filePath));
             var outDirectory = Path.GetDirectoryName(outputPath) ?? string.Empty;
             var outputFilePath = Path.Combine(
                 outDirectory,

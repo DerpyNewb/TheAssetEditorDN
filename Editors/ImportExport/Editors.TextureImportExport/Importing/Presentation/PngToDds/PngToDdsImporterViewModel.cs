@@ -42,7 +42,7 @@ namespace Editors.TextureImportExport.Importing.Presentation.PngToDds
                 var path = Path.Combine(outputPath, name);
                 var conflicts = PackFileDispatcherWriter.AddFilesToPackIfNoConflicts(packFileService, packFileContainer, [new NewPackFileEntry(outputPath, dds)], [path], OverwriteExisting);
                 if (conflicts.Count != 0)
-                    return ImportResult.Failure([$"{path} already exists. Tick Overwrite existing file to replace it."]);
+                    return ImportResult.Failure([$"{path} already exists, and \"Overwrite existing file\" is off."]);
                 return ImportResult.Success([path]);
             }
             catch (Exception e)

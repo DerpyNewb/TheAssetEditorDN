@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Text.Json;
 using Editors.Ipc;
 
 namespace Test.Ipc
@@ -34,6 +35,16 @@ namespace Test.Ipc
         public void LineOverTheLimit_IsRejected()
         {
             Assert.ThrowsAsync<InvalidDataException>(() => Read(new string('x', 101) + "\n"));
+        }
+
+        [Test]
+        public void TextFields_TakeNumbersAndBooleans()
+        {
+            var request = JsonSerializer.Deserialize<IpcRequest>("""{"action":"play","slot":3,"values":{"a":false,"b":1.50,"c":null,"d":"x"}}""", AssetEditorIpcServer.RequestOptions)!;
+
+            Assert.That(request.Slot, Is.EqualTo("3"));
+            Assert.That(request.Values, Is.EqualTo(new Dictionary<string, string?> { ["a"] = "false", ["b"] = "1.50", ["c"] = null, ["d"] = "x" }));
+            Assert.That(() => JsonSerializer.Deserialize<IpcRequest>("""{"action":"play","slot":[3]}""", AssetEditorIpcServer.RequestOptions), Throws.InstanceOf<JsonException>().With.Message.Contains("slot"));
         }
 
         [Test]

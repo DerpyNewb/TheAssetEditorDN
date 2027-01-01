@@ -108,6 +108,25 @@ namespace Test.Ipc
         }
 
         [Test]
+        public void AnotherSet_DropsTheSlotOfTheOneBefore_AndAWrongSlotChangesNothing()
+        {
+            var other = Play().GetProperty("sets").EnumerateArray().Select(x => x.GetString()!).First(x => x.Replace('\\', '/') != Set);
+            var before = Play(x => (x.Set, x.Slot) = (Set, "ATTACK_5"));
+
+            Assert.That(Error(x => (x.Set, x.Slot) = (other, "no_such_slot")), Does.Contain("no_such_slot"));
+            Assert.That(Error(x => (x.Set, x.Slot) = (other, "99999")), Does.Contain("has no slot 99999"));
+            Assert.That(Play().GetProperty("set").GetString(), Is.EqualTo(before.GetProperty("set").GetString()));
+            Assert.That(Play().GetProperty("slot").GetProperty("Slot").GetString(), Is.EqualTo("ATTACK_5"));
+            Assert.That(Play(x => x.Set = Set).GetProperty("slot").GetProperty("Slot").GetString(), Is.EqualTo("ATTACK_5"), "the same set keeps it");
+
+            var playing = Play(x => x.Set = other);
+
+            Assert.That(playing.GetProperty("set").GetString(), Is.EqualTo(other));
+            Assert.That(playing.GetProperty("slot").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(playing.GetProperty("animation").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        }
+
+        [Test]
         public void AnAnimation_PlaysWithNoSlot()
         {
             Play(x => (x.Set, x.Slot) = (Set, "ATTACK_5"));

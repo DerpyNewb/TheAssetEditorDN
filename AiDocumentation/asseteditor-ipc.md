@@ -133,7 +133,8 @@ An action that throws answers `ok: false` with the exception's message.
   and nothing is added to the undo history
 - `play`: what plays on a part of SuperView, or of another editor with animation sets. `set` picks an animation set by its
   path or name, `slot` one of its slots by name or by `index`, its row in the set (variants of a slot share its name), and `animation` plays
-  any animation of the part's skeleton with no slot. Part of a name is enough when only one holds it. `object` is the part,
+  any animation of the part's skeleton with no slot. Another `set` without a `slot` plays nothing. A `set` or `slot` that isn't
+  there changes nothing. Part of a name is enough when only one holds it. `object` is the part,
   0 when left out. It answers `{part, skeleton, set, slot, animation, frames}`; with nothing to pick, also with the `sets`
   and the picked set's `slots`, those with the text `contains` and at most `limit` (200). A tab with unsaved changes
   refuses to change what plays, since that could drop them
@@ -284,8 +285,9 @@ disabled, so neither can be opened there.
   A conversion can write textures beside the model under names of its own, so a `folder` that holds anything is refused
   unless `replace` is `true`. The reply names every file it wrote, and its `data` the `converter` and its `notes`
 - `import` with `convert: true` converts `files` with the converters of the Import window: `.gltf`, `.glb`, `.blend` and `.obj` to
-  models, with their skeletons and clips from glTF, and pictures to `.dds`. Each file is its own undo step, and the first
-  that fails stops the rest. `data` has each file's `warnings` and `details`. A clip comes back at the rate of its keys, so set
+  models, with their skeletons and clips from glTF, and pictures to `.dds`. Nothing goes in when one of the files has no
+  converter, or not the options of `values`. Each file is its own undo step, and the first that fails after that stops the
+  rest; the error names those that went in before it. `data` has each file's `warnings` and `details`. A clip comes back at the rate of its keys, so set
   Blender's scene to the clip's own rate, 20 for most, before it imports the glTF; at its default of 24 it makes a clip of 24
 - For both, `values` sets options of the converter by the names its window binds to (`ExportTextures`, `ImportAnimations`,
   `AutoScaleHumanoid`, `SkeletonName`, `TextureType`; a wrong one is answered with the closest), and `name` picks a converter by
@@ -293,7 +295,8 @@ disabled, so neither can be opened there.
   back over its original. The Blender formats need Blender and ChaosRobie's io_scene_rmv2 add-on
 - `skeleton`: reads a skeleton, by path or by its name in `animations/skeletons`, or the bones a clip carries, and opens nothing:
   `{path, name, boneCount, problems, matrices, bones}`. Each bone has its `index`, `name`, `parent` (an index, -1 for none) and
-  `position` at rest in model space; `contains` lists only the bones with that text. `problems` are the rules every
+  `position` at rest in model space. A clip that leaves some bones' places to the skeleton, as most do, gives no positions; ask
+  for its skeleton, which `name` is. `contains` lists only the bones with that text. `problems` are the rules every
   skeleton of the game keeps that this one breaks: names missing or repeated, over 256 bones, more than one root, another
   name inside than the file's, a parent after its child, and a `.bone_inv_trans_mats` that is missing or was made for other
   positions. Empty is a skeleton with none of these

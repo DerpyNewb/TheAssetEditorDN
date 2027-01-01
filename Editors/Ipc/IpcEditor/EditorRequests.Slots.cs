@@ -3,7 +3,6 @@ using Editors.Shared.Core.Common.BaseControl;
 using Shared.Core.Editors;
 using Shared.Core.PackFiles.Utility;
 using Shared.GameFormats.AnimationPack;
-using Shared.Ui.Common;
 
 namespace Editors.Ipc
 {
@@ -35,24 +34,32 @@ namespace Editors.Ipc
             if (request.Animation != null && (request.Set != null || request.Slot != null))
                 return IpcResponse.Failure("play takes \"animation\", or \"set\" and \"slot\", not both");
 
+            // Both are found before either is picked, so a wrong one changes nothing
+            var set = lists.FragmentList.SelectedItem;
             if (request.Set != null)
             {
-                var (set, error) = Pick(lists.FragmentList, request.Set, x => [x.FullPath, x.Name, Path.GetFileNameWithoutExtension(x.FullPath)], "animation set", part.Data.Skeleton.SkeletonName);
+                (set, var error) = Pick(lists.FragmentList.PossibleValues, request.Set, x => [x.FullPath, x.Name, Path.GetFileNameWithoutExtension(x.FullPath)], "animation set", part.Data.Skeleton.SkeletonName);
                 if (set == null)
                     return IpcResponse.Failure(error);
-                lists.FragmentList.SelectedItem = set;
             }
+            var anotherSet = ReferenceEquals(set, lists.FragmentList.SelectedItem) == false;
+            AnimationBinEntryGenericFormat? slot = null;
             if (request.Slot != null)
             {
-                if (lists.FragmentList.SelectedItem is not { } set)
+                if (set == null)
                     return IpcResponse.Failure("No animation set is picked; give \"set\" too");
-                var (slot, error) = int.TryParse(request.Slot, out var row)
-                    ? (lists.FragmentSlotList.PossibleValues.ElementAtOrDefault(row), $"{set.Name} has no slot {row}; it has {lists.FragmentSlotList.PossibleValues.Count()}")
-                    : Pick(lists.FragmentSlotList, request.Slot, x => [x.DisplayName, x.SlotName], "slot", set.Name);
+                var slotsOfSet = (anotherSet ? set.Entries : lists.FragmentSlotList.PossibleValues).ToList();
+                (slot, var error) = int.TryParse(request.Slot, out var row)
+                    ? (slotsOfSet.ElementAtOrDefault(row), $"{set.Name} has no slot {row}; it has {slotsOfSet.Count}")
+                    : Pick(slotsOfSet, request.Slot, x => [x.DisplayName, x.SlotName], "slot", set.Name);
                 if (slot == null)
                     return IpcResponse.Failure(error);
-                lists.FragmentSlotList.SelectedItem = slot;
             }
+            if (anotherSet)
+                lists.FragmentList.SelectedItem = set;
+            // A slot of the set before this one doesn't play on
+            if (anotherSet || slot != null)
+                lists.FragmentSlotList.SelectedItem = slot;
             if (request.Animation != null)
             {
                 var path = PathNormalization.NormalizeFileName(request.Animation);
@@ -88,11 +95,11 @@ namespace Editors.Ipc
         }
 
         // The first with that name; the exact ones before those that only hold it, when just one does
-        static (T? Item, string Error) Pick<T>(FilterCollection<T> list, string wanted, Func<T, string[]> names, string kind, string owner) where T : class
+        static (T? Item, string Error) Pick<T>(IEnumerable<T> list, string wanted, Func<T, string[]> names, string kind, string owner) where T : class
         {
             // A pack can name a set with either slash
             static string Plain(string name) => name.Trim().Replace('/', '\\');
-            var items = list.PossibleValues.ToList();
+            var items = list.ToList();
             if (items.FirstOrDefault(x => names(x).Any(n => Plain(n).Equals(Plain(wanted), StringComparison.OrdinalIgnoreCase))) is { } exact)
                 return (exact, "");
             var near = items.Where(x => names(x).Any(n => Plain(n).Contains(Plain(wanted), StringComparison.OrdinalIgnoreCase))).ToList();

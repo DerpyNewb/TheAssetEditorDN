@@ -203,6 +203,21 @@ public sealed class DdsTextureExporterTests
         Assert.That(ReadPixel(normal.PngData!).B, Is.GreaterThan(250), "turned into a blue normal map");
     }
 
+    [Test]
+    public void AnInPackNameWithADriveInItStaysInTheFolder()
+    {
+        const string path = @"variantmeshes\x\c:wall.dds";
+        var file = PackFile.CreateFromBytes("c:wall.dds", CreateA8R8G8B8Dds(1, 1, [new Pixel(37, 110, 180, 255)]));
+        var packs = new Mock<IPackFileService>();
+        packs.Setup(x => x.FindFile(path, null)).Returns(file);
+        var (material, normal) = (new CapturedImage(), new CapturedImage());
+
+        new DdsToMaterialPngExporter(packs.Object, material).Export(path, @"d:\out\model.gltf", false);
+        new DdsToNormalPngExporter(packs.Object, normal).Export(path, @"d:\out\model.gltf", true);
+
+        Assert.That((material.Path, normal.Path), Is.EqualTo((@"d:\out\c_wall.png", @"d:\out\c_wall.png")));
+    }
+
     [TestCase("wh3_main_x_material_map.dds", "Dds_to_MaterialPng")]
     [TestCase("wh3_main_x_normal.dds", "Dds_to_NormalPng")]
     [TestCase("wh3_main_x_base_colour.dds", "Dds_to_Png")]

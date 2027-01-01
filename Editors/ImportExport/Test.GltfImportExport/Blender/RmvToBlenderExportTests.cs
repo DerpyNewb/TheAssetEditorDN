@@ -83,18 +83,20 @@ public class RmvToBlenderExportTests
         Assert.That(result.Warnings, Has.Some.Contains("skeleton"), "the bare pack has no humanoid01.anim either");
     }
 
-    [Test]
-    public void AModelWhosePathsLeadOutOfTheFolderWritesNothingThere()
+    [TestCase(@"..\..\", "")]
+    [TestCase(@"x\c:", "c:")]   // a drive without a folder is the current one there
+    public void AModelWhosePathsLeadOutOfTheFolderWritesNothingThere(string before, string beforeModel)
     {
         var name = $"ae_out_{Guid.NewGuid():N}";
-        var texture = $@"..\..\{name}.dds";
-        var skeleton = $@"..\..\{name}";
+        var texture = $"{before}{name}.dds";
+        var skeleton = $"{before}{name}";
+        var model = $"{beforeModel}{name}.rigid_model_v2";
         var bytes = KarlPack().FindFile(KarlBody)!.DataSource.ReadData();
         Overwrite(bytes, "humanoid01", skeleton);
         Overwrite(bytes, "emp_karl_franz_body_01_base_colour.dds", texture);
         var pfs = PackFileServiceTestHelper.Create();
         var container = pfs.CreateNewPackFileContainer("downloaded", PackFileType.MOD);
-        pfs.AddFilesToPack(container, [new NewPackFileEntry(Path.GetDirectoryName(KarlBody)!, PackFile.CreateFromBytes("emp_karl_franz.rigid_model_v2", bytes))]);
+        ((PackFileContainer)container).AddOrUpdateFile($@"test\{model}", PackFile.CreateFromBytes(model, bytes));
         ((PackFileContainer)container).AddOrUpdateFile(texture, PackFile.CreateFromBytes(name + ".dds", [1]));
         ((PackFileContainer)container).AddOrUpdateFile($@"animations\skeletons\{skeleton}.anim", PackFile.CreateFromBytes(name + ".anim", [1]));
         var folder = OutFolder("out");
@@ -102,12 +104,13 @@ public class RmvToBlenderExportTests
         settings.CurrentSettings.BlenderPath = Path.Combine(folder, "blender.exe");
         File.WriteAllText(settings.CurrentSettings.BlenderPath, "not a program");
 
-        var result = new RmvToBlenderExporter(pfs, new BlenderRunner(settings)).Export(pfs.FindFile(KarlBody)!, Path.Combine(folder, "a", "b", "karl.blend"));
+        var result = new RmvToBlenderExporter(pfs, new BlenderRunner(settings)).Export(pfs.FindFile($@"test\{model}")!, Path.Combine(folder, "a", "b", "karl.blend"));
 
         Assert.That(result.Warnings, Has.Some.Contains(texture).And.Some.Contains("not exported"));
         Assert.That(result.Warnings, Has.None.Contains("without its rig"), "the skeleton was not found, so the test proves nothing about it");
         Assert.That(Directory.GetFiles(folder, name + "*", SearchOption.AllDirectories), Is.Empty);
         Assert.That(Directory.GetFiles(Path.Combine(Path.GetTempPath(), "AssetEditor"), name + "*"), Is.Empty);
+        Assert.That(Directory.GetFileSystemEntries(Path.GetFullPath("c:"), name + "*"), Is.Empty);
     }
 
     // The whole zero-ended text that holds "old"

@@ -59,5 +59,17 @@ namespace Shared.CoreTest.PackFiles.Utility
         {
             Assert.That(PathNormalization.IsStoredAsWritten(folder, relativePath), Is.EqualTo(expected));
         }
+
+        [TestCase("file.txt", "file.txt")]
+        [TestCase(@"data\sub/file.txt", "file.txt")]
+        [TestCase(@"..\..\file.txt", "file.txt")]
+        [TestCase(@"c:\data\file.txt", "file.txt")]
+        [TestCase(@"data\c:file.txt", "c_file.txt")]
+        [TestCase(@"data\what?.txt", "what_.txt")]
+        public void DiskFileName_IsAlwaysANameInTheFolderItIsPutIn(string path, string expected)
+        {
+            Assert.That(PathNormalization.DiskFileName(path), Is.EqualTo(expected));
+            Assert.That(Path.Combine(@"d:\out", PathNormalization.DiskFileName(path)), Is.EqualTo(@"d:\out\" + expected));
+        }
     }
 }
