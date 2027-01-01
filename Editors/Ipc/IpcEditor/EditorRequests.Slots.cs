@@ -43,23 +43,25 @@ namespace Editors.Ipc
                     return IpcResponse.Failure(error);
             }
             var anotherSet = ReferenceEquals(set, lists.FragmentList.SelectedItem) == false;
-            AnimationBinEntryGenericFormat? slot = null;
+            int? slotRow = null;
             if (request.Slot != null)
             {
                 if (set == null)
                     return IpcResponse.Failure("No animation set is picked; give \"set\" too");
                 var slotsOfSet = (anotherSet ? set.Entries : lists.FragmentSlotList.PossibleValues).ToList();
-                (slot, var error) = int.TryParse(request.Slot, out var row)
+                var (slot, error) = int.TryParse(request.Slot, out var row)
                     ? (slotsOfSet.ElementAtOrDefault(row), $"{set.Name} has no slot {row}; it has {slotsOfSet.Count}")
                     : Pick(slotsOfSet, request.Slot, x => [x.DisplayName, x.SlotName], "slot", set.Name);
                 if (slot == null)
                     return IpcResponse.Failure(error);
+                slotRow = slotsOfSet.IndexOf(slot);
             }
             if (anotherSet)
                 lists.FragmentList.SelectedItem = set;
-            // A slot of the set before this one doesn't play on
-            if (anotherSet || slot != null)
-                lists.FragmentSlotList.SelectedItem = slot;
+            // A slot of the set before this one doesn't play on. The slot comes out of the list the editor made, as a set makes
+            // its entries anew each time they are read.
+            if (anotherSet || slotRow != null)
+                lists.FragmentSlotList.SelectedItem = slotRow is { } at ? lists.FragmentSlotList.PossibleValues.ElementAt(at) : null;
             if (request.Animation != null)
             {
                 var path = PathNormalization.NormalizeFileName(request.Animation);

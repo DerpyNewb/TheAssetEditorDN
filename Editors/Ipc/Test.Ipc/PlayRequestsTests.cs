@@ -66,6 +66,8 @@ namespace Test.Ipc
             Assert.That(playing.GetProperty("animation").GetString(), Does.Contain("attack_05"));
             var rat = _superView.SceneObjects[0];
             Assert.That(rat.FragAndSlotSelection.FragmentSlotList.SelectedItem?.SlotName, Is.EqualTo("ATTACK_5"));
+            Assert.That(rat.FragAndSlotSelection.FragmentSlotList.SelectedItem,
+                Is.SameAs(rat.FragAndSlotSelection.FragmentSlotList.PossibleValues.ElementAtOrDefault(playing.GetProperty("slot").GetProperty("Index").GetInt32())), "a row of the editor's own list");
             Assert.That(rat.Data.AnimationClip?.DynamicFrames, Has.Count.EqualTo(playing.GetProperty("frames").GetInt32()));
             Assert.That(_superView.MetaEditor.Tags, Is.Not.Empty, "the slot's meta came with it");
 
