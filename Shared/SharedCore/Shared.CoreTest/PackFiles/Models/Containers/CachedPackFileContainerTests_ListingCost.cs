@@ -81,7 +81,7 @@ namespace Shared.CoreTest.PackFiles.Models.Containers
             var source = PackFileContainer.CreateCaPackFile("Saved", Game.Warhammer3, @"c:\game\data");
             source.SourcePackFilePaths.Add(parent.FilePath);
             source.AddOrUpdateFile("after\\new.dds", new PackFile("new.dds", new PackedFileSource(parent, 0, 10, false, false, CompressionFormat.None, 0)));
-            container.Save("second", source);
+            container.Save("second", source, []);
 
             Assert.Multiple(() =>
             {

@@ -447,6 +447,17 @@ namespace GameWorld.Core.Test.Vfx
             return particles.Select(p => p.Velocity).ToArray();
         }
 
+        // cine_impact_sand's start_burrowing_dust has a 5..20 degree SpawnAngle and no SpreadArc.
+        [TestCase("", 5, 20)]
+        [TestCase("""<property name="SpreadMethod" quality="0" value="true"/>""", 0, 0)]
+        public void AbsentSpreadArc_SamplesTheWholeCircleRegardlessOfSpawnAngle(string method, int from, int to)
+        {
+            var properties = method + """<ranged_property name="SpawnSpread" quality="0" min="-1" max="30"/>""";
+            var velocities = Spray(properties + $"""<property name="SpawnAngle" quality="0" x="{from}" y="{to}"/>""");
+            Assert.That(velocities, Is.EqualTo(Spray(properties)));
+            Assert.That(velocities.Select(v => (v.X > 0, v.Z > 0)).Distinct().Count(), Is.EqualTo(4));
+        }
+
         [TestCase(0, 1, 0)]
         [TestCase(-90, 0, 1)]
         [TestCase(90, 0, -1)]

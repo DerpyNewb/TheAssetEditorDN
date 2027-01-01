@@ -28,6 +28,7 @@ namespace Editors.Audio.Shared.Storage
 
         void EnsureGameFilesCache();
         void Load(List<string> languages);
+        void LoadGameLanguage();
         void Clear();
         List<HircItem> GetHircs(AkBkHircType type);
         List<HircItem> GetHircs(uint id);
@@ -104,7 +105,10 @@ namespace Editors.Audio.Shared.Storage
             if (e.Container == null || e.Container.IsCaPackFile || _loadedLayers.Count == 0)
                 return;
 
-            Load([]);
+            List<string> languages;
+            lock (_gate)
+                languages = [.. _loadedBnkDataLanguages];
+            Load(languages);
         }
 
         public void EnsureGameFilesCache()
@@ -125,15 +129,6 @@ namespace Editors.Audio.Shared.Storage
         {
             lock (_loadGate)
             {
-                List<string> requestedLanguages;
-                lock (_gate)
-                {
-                    requestedLanguages = _loadedBnkDataLanguages
-                        .Union(languages, StringComparer.OrdinalIgnoreCase)
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .ToList();
-                }
-
                 var gameInformation = GameInformationDatabase.GetGameById(_applicationSettingsService.CurrentSettings.ActiveGame);
                 if (gameInformation.BankGeneratorVersion == BankGeneratorVersion.Unsupported)
                     return;
@@ -142,9 +137,11 @@ namespace Editors.Audio.Shared.Storage
                 if (cacheSources.Count == 0)
                     return;
 
-                LoadCacheSources(cacheSources, requestedLanguages);
+                LoadCacheSources(cacheSources, languages);
             }
         }
+
+        public void LoadGameLanguage() => Load([Wh3LanguageInformation.GetLanguageAsString(Wh3LanguageInformation.GetGameLanguage(_applicationSettingsService))]);
 
         internal void LoadCacheSources(List<AudioCacheSource> cacheSources, List<string> requestedLanguages)
         {
@@ -153,10 +150,7 @@ namespace Editors.Audio.Shared.Storage
             {
                 if (_loadedLayers.Count != 0
                     && fingerprint == _loadedFingerprint
-                    && requestedLanguages.All(
-                        language => _loadedBnkDataLanguages.Contains(
-                            language,
-                            StringComparer.OrdinalIgnoreCase)))
+                    && requestedLanguages.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(_loadedBnkDataLanguages))
                 {
                     return;
                 }
@@ -699,20 +693,8 @@ namespace Editors.Audio.Shared.Storage
 
         private static bool IsLanguageIncluded(string bnkPath, List<string> languages)
         {
-            if (languages.Count == 0)
-                return true;
-
-            var normalisedPath = bnkPath.Replace('/', '\\');
-            var localisedLanguages = Wh3LanguageInformation.GetAllLanguages().Where(language => !language.Equals("sfx", StringComparison.OrdinalIgnoreCase));
-            foreach (var language in localisedLanguages)
-            {
-                if (!normalisedPath.Contains($"\\{language}\\", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                return languages.Contains(language, StringComparer.OrdinalIgnoreCase);
-            }
-
-            return true;
+            var language = Wh3LanguageInformation.GetLanguageFromBnkFilePath(bnkPath);
+            return language == Wh3Language.Sfx || languages.Contains(Wh3LanguageInformation.GetLanguageAsString(language), StringComparer.OrdinalIgnoreCase);
         }
 
         private static void DisposeLayers(List<LoadedLayer> layers)
@@ -760,8 +742,8 @@ namespace Editors.Audio.Shared.Storage
                     if (!fallbackReferencesById.TryGetValue(request.HircId, out var candidates) || candidates.Count == 0)
                         continue;
 
-                    WarnIfAmbiguousHircReference(request.HircId, request.ReferringBnkFilePath, candidates.Select(candidate => candidate.BnkPath));
-                    selectedReferenceByRequest[request] = candidates[0];
+                    var bnkPath = SelectFallbackBnkPath(request, candidates.Select(candidate => candidate.BnkPath).ToList());
+                    selectedReferenceByRequest[request] = candidates.First(candidate => candidate.BnkPath == bnkPath);
                 }
             }
 
@@ -798,8 +780,28 @@ namespace Editors.Audio.Shared.Storage
                 .OrderBy(candidate => candidate.BnkFilePath, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(candidate => candidate.IndexInFile)
                 .ToList();
-            WarnIfAmbiguousHircReference(request.HircId, request.ReferringBnkFilePath, orderedCandidates.Select(candidate => candidate.BnkFilePath));
-            return orderedCandidates[0];
+            var bnkPath = SelectFallbackBnkPath(request, orderedCandidates.Select(candidate => candidate.BnkFilePath).ToList());
+            return orderedCandidates.First(candidate => candidate.BnkFilePath == bnkPath);
+        }
+
+        // IDs are the same in every language, so several languages' banks can have the object.
+        // The one in the referring bank's own language is the right one, then one that every language uses.
+        private string SelectFallbackBnkPath(HircReferenceRequest request, List<string> candidateBnkPaths)
+        {
+            var referringLanguage = Wh3LanguageInformation.GetLanguageFromBnkFilePath(request.ReferringBnkFilePath ?? string.Empty);
+            var suitableBnkPaths = FindBnkPathsForLanguage(candidateBnkPaths, referringLanguage);
+            if (suitableBnkPaths.Count == 0)
+                suitableBnkPaths = FindBnkPathsForLanguage(candidateBnkPaths, Wh3Language.Sfx);
+            if (suitableBnkPaths.Count == 0)
+                suitableBnkPaths = candidateBnkPaths;
+
+            WarnIfAmbiguousHircReference(request.HircId, request.ReferringBnkFilePath, suitableBnkPaths);
+            return suitableBnkPaths[0];
+        }
+
+        private static List<string> FindBnkPathsForLanguage(List<string> bnkPaths, Wh3Language language)
+        {
+            return bnkPaths.Where(bnkPath => Wh3LanguageInformation.GetLanguageFromBnkFilePath(bnkPath) == language).ToList();
         }
 
         private bool TryGetCachedHirc(uint id, string bnkFilePath, out HircItem hirc)

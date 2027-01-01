@@ -97,17 +97,22 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Text="{loc:Loc SettingsWindow.ActiveGame}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.ActiveGameTooltip}"/>
                     <ComboBox Grid.Row="0" Grid.Column="1" Width="150" Margin="0, 0, 0, 5" SelectedItem="{Binding ActiveGame, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
                               ItemsSource="{Binding Games}" ItemTemplate="{StaticResource SettingsEnumConverterTemplate}" ToolTip="{loc:Loc SettingsWindow.ActiveGameTooltip}"/>
 
-                    <TextBlock Grid.Row="1" Text="{loc:Loc SettingsWindow.LoadGameFileOnStartup}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.LoadGameFileOnStartupTooltip}"/>
-                    <CheckBox Grid.Row="1" Grid.Column="1" Margin="-1, 0, 0, 5" IsChecked="{Binding LoadCaPacksByDefault, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" ToolTip="{loc:Loc SettingsWindow.LoadGameFileOnStartupTooltip}"/>
+                    <TextBlock Grid.Row="1" Text="{loc:Loc SettingsWindow.GameLanguage}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.GameLanguageTooltip}"/>
+                    <ComboBox Grid.Row="1" Grid.Column="1" Width="150" Margin="0, 0, 0, 5" SelectedValue="{Binding GameLanguage, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
+                              ItemsSource="{Binding GameLanguages}" DisplayMemberPath="Name" SelectedValuePath="Language" ToolTip="{loc:Loc SettingsWindow.GameLanguageTooltip}"/>
 
-                    <TextBlock Grid.Row="2" Text="{loc:Loc SettingsWindow.ShowCaWems}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.ShowCaWemsTooltip}"/>
-                    <CheckBox Grid.Row="2" Grid.Column="1" Margin="-1, 0, 0, 5" IsChecked="{Binding ShowCAWemFiles, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" ToolTip="{loc:Loc SettingsWindow.ShowCaWemsTooltip}"/>
+                    <TextBlock Grid.Row="2" Text="{loc:Loc SettingsWindow.LoadGameFileOnStartup}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.LoadGameFileOnStartupTooltip}"/>
+                    <CheckBox Grid.Row="2" Grid.Column="1" Margin="-1, 0, 0, 5" IsChecked="{Binding LoadCaPacksByDefault, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" ToolTip="{loc:Loc SettingsWindow.LoadGameFileOnStartupTooltip}"/>
+
+                    <TextBlock Grid.Row="3" Text="{loc:Loc SettingsWindow.ShowCaWems}" Margin="5, 0, 15, 0" ToolTip="{loc:Loc SettingsWindow.ShowCaWemsTooltip}"/>
+                    <CheckBox Grid.Row="3" Grid.Column="1" Margin="-1, 0, 0, 5" IsChecked="{Binding ShowCAWemFiles, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" ToolTip="{loc:Loc SettingsWindow.ShowCaWemsTooltip}"/>
                 </Grid>
             </StackPanel>
         </TabItem>

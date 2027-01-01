@@ -27,7 +27,7 @@ namespace GameWorld.Core.Components.Navigation
         private const float LINE_THICKNESS = 2f;        // Axis line thickness
         private const float CIRCLE_RADIUS = 8f;         // Label circle radius
         private const float CENTER_RADIUS = 6f;         // Center indicator radius
-        private const float SUN_RADIUS = 5f;            // Sun marker radius, rays outside it
+        private const float SUN_RADIUS = 5f;            // Light marker radius, without its rays
 
         // Colors (Blender style)
         private static readonly Color s_colorX = new(220, 60, 60);    // Red
@@ -36,7 +36,7 @@ namespace GameWorld.Core.Components.Navigation
         private static readonly Color s_colorHighlight = new(255, 200, 50); // Gold
         private static readonly Color s_colorOutline = new(40, 40, 40); // Dark outline
         private static readonly Color s_colorCenter = new(80, 80, 80); // Center circle
-        private static readonly Color s_colorSun = new(255, 214, 90); // Sun marker
+        private static readonly Color s_colorSun = new(255, 214, 90); // Light marker
 
         // Rendering
         private Texture2D _whiteTexture;
@@ -169,17 +169,15 @@ namespace GameWorld.Core.Components.Navigation
             DrawSun();
         }
 
-        /// <summary>Where the sun marker sits: the way to the sun the models are lit from (ParticleRenderItem.Sun), seen through the
-        /// camera as the axes are, radius from the centre; and whether the sun is on the camera's side, lighting the face seen.</summary>
         public static (Vector2 Screen, bool TowardCamera) SunMarker(CommonShaderParameters parameters, Vector2 centre, float radius)
         {
             var toSun = Vector3.TransformNormal(ParticleRenderItem.Sun(parameters).ToSun, parameters.View);
             return (centre + new Vector2(-toSun.X, -toSun.Y) * radius, toSun.Z > 0);
         }
 
-        // The light turns with the camera (CommonShaderParameterBuilder), so the marker is built from the same parameters the models get.
         private void DrawSun()
         {
+            // The light turns with the camera, so the store's angles alone don't give its direction
             var viewport = _deviceResolver.Device.Viewport;
             var parameters = CommonShaderParameterBuilder.Build(_camera, _sceneParameters, viewport.Width, viewport.Height);
             var (marker, towardCamera) = SunMarker(parameters, _screenPosition, GIZMO_SIZE / (AXIS_LENGTH * 2));
@@ -190,7 +188,7 @@ namespace GameWorld.Core.Components.Navigation
                 var ray = new Vector2(MathF.Cos(i * MathHelper.PiOver4), MathF.Sin(i * MathHelper.PiOver4));
                 DrawThickLine(marker + ray * (SUN_RADIUS + 2), marker + ray * (SUN_RADIUS + 5), s_colorSun, 1.5f);
             }
-            // Solid lighting the face seen, hollow behind the model.
+
             if (towardCamera)
                 DrawFilledCircle(marker, SUN_RADIUS, s_colorSun);
             DrawCircleOutline(marker, SUN_RADIUS, towardCamera ? s_colorOutline * 0.8f : s_colorSun, 1.5f);

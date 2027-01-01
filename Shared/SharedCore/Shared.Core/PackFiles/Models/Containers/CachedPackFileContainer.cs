@@ -19,28 +19,20 @@ namespace Shared.Core.PackFiles.Models.Containers
     internal class CachedPackFileContainer : IPackFileContainerInternal, IDisposable
     {
         private static readonly ILogger _logger = Logging.CreateStatic(typeof(CachedPackFileContainer));
-        private const int CurrentSchemaVersion = 9;
+        private const int CurrentSchemaVersion = 10;
 
-        private CacheDbContext _context;
+        private CacheDbContext _db;
         private readonly DbContextOptions<CacheDbContext> _dbOptions;
-
-        // EF closes a connection it opened itself after every query, and with pooling off the next one opened the cache's file
-        // again: 5 ms a lookup, and 3 s of the bin grid's checks on every edit. Opened here, it stays open until Save or Dispose.
-        private CacheDbContext Db
-        {
-            get
-            {
-                if (_context.Database.GetDbConnection().State != System.Data.ConnectionState.Open)
-                    _context.Database.OpenConnection();
-                return _context;
-            }
-        }
         private readonly object _dbLock = new();
         private SqliteConnection? _keepAliveConnection;
 
         // The files handed out and still in use, by path. Editors, tabs and lookups compare files by reference, so a file
         // has to be the same object each time, as it is in the other containers.
         private readonly ConcurrentDictionary<string, WeakReference<PackFile>> _filesInUse = new();
+
+        // Handed out to every caller until the next Save, so callers must not change them
+        private SortedDictionary<string, List<string>>? _filesByFolder;
+        private (string Key, List<(string Path, PackFile File)> Files)? _lastSearch;
 
         public CacheStorageMode StorageMode { get; }
         public string? DbFilePath { get; }
@@ -68,8 +60,8 @@ namespace Shared.Core.PackFiles.Models.Containers
             _dbOptions = new DbContextOptionsBuilder<CacheDbContext>()
                 .UseSqlite($"Data Source={dbFilePath};Pooling=False")
                 .Options;
-            _context = new CacheDbContext(_dbOptions);
-            _context.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+            _db = new CacheDbContext(_dbOptions);
+            _db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
         }
 
         /// <summary>
@@ -83,26 +75,27 @@ namespace Shared.Core.PackFiles.Models.Containers
             PackFileSettings.OutputPath = DbFilePath;
             StorageMode = DbFilePath == null ? CacheStorageMode.InMemory : CacheStorageMode.File;
             _dbOptions = dbOptions;
-            _context = new CacheDbContext(dbOptions);
-            _context.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+            _db = new CacheDbContext(dbOptions);
+            _db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
         }
 
         /// <summary>
         /// Saves the contents of a PackFileContainer into this cached container's database.
         /// </summary>
-        public void Save(string fingerprint, PackFileContainer source)
+        public void Save(string fingerprint, PackFileContainer source, List<LanguageFile> languageFiles)
         {
             var game = source.PackFileSettings.Game;
             GameInformationDatabase.GetGameById(game);
-            foreach (var file in source.GetAllFiles().Values)
+            var files = source.GetAllFiles().Select(x => new LanguageFile(x.Key, x.Value, null, null)).Concat(languageFiles).ToList();
+            foreach (var file in files)
             {
-                if (file.DataSource is PackedFileSource packed)
+                if (file.File.DataSource is PackedFileSource packed)
                     packed.Parent.EnsureGame(game);
             }
-            _logger.Here().Information($"Saving cache for '{source.Name}' with {source.GetFileCount()} files");
+            _logger.Here().Information($"Saving cache for '{source.Name}' with {files.Count} files");
 
-            // The kept connection would hold the file the schema is about to delete.
-            _context.Database.CloseConnection();
+            // An open file can't be deleted
+            _db.Database.CloseConnection();
 
             // Use EF to create the schema
             using (var db = new CacheDbContext(_dbOptions))
@@ -136,8 +129,8 @@ namespace Shared.Core.PackFiles.Models.Containers
                 using (var cmd = connection.CreateCommand())
                 {
                     cmd.Transaction = transaction;
-                    cmd.CommandText = @"INSERT INTO FileList (RelativePath, FileName, Extension, FolderPath, SourcePackFilePath, Offset, Size, IsEncrypted, IsCompressed, CompressionFormat, UncompressedSize)
-                                    VALUES ($relativePath, $fileName, $extension, $folderPath, $sourcePackFilePath, $offset, $size, $isEncrypted, $isCompressed, $compressionFormat, $uncompressedSize)";
+                    cmd.CommandText = @"INSERT INTO FileList (RelativePath, FileName, Extension, FolderPath, SourcePackFilePath, Offset, Size, IsEncrypted, IsCompressed, CompressionFormat, UncompressedSize, TextLanguage, AudioLanguage)
+                                    VALUES ($relativePath, $fileName, $extension, $folderPath, $sourcePackFilePath, $offset, $size, $isEncrypted, $isCompressed, $compressionFormat, $uncompressedSize, $textLanguage, $audioLanguage)";
 
                     var pRelativePath = cmd.Parameters.Add("$relativePath", SqliteType.Text);
                     var pFileName = cmd.Parameters.Add("$fileName", SqliteType.Text);
@@ -150,10 +143,12 @@ namespace Shared.Core.PackFiles.Models.Containers
                     var pIsCompressed = cmd.Parameters.Add("$isCompressed", SqliteType.Integer);
                     var pCompressionFormat = cmd.Parameters.Add("$compressionFormat", SqliteType.Integer);
                     var pUncompressedSize = cmd.Parameters.Add("$uncompressedSize", SqliteType.Integer);
+                    var pTextLanguage = cmd.Parameters.Add("$textLanguage", SqliteType.Text);
+                    var pAudioLanguage = cmd.Parameters.Add("$audioLanguage", SqliteType.Text);
 
                     cmd.Prepare();
 
-                    foreach (var (relativePath, packFile) in source.GetAllFiles())
+                    foreach (var (relativePath, packFile, textLanguage, audioLanguage) in files)
                     {
                         if (packFile.DataSource is not PackedFileSource fileSource)
                             continue;
@@ -172,6 +167,8 @@ namespace Shared.Core.PackFiles.Models.Containers
                         pIsCompressed.Value = fileSource.IsCompressed ? 1 : 0;
                         pCompressionFormat.Value = (int)fileSource.CompressionFormat;
                         pUncompressedSize.Value = (long)fileSource.UncompressedSize;
+                        pTextLanguage.Value = (object?)textLanguage?.ToString() ?? DBNull.Value;
+                        pAudioLanguage.Value = (object?)audioLanguage?.ToString() ?? DBNull.Value;
 
                         cmd.ExecuteNonQuery();
                     }
@@ -192,12 +189,13 @@ namespace Shared.Core.PackFiles.Models.Containers
             SourcePackFilePaths = new HashSet<string>(source.SourcePackFilePaths);
             PackFileSettings.Game = source.PackFileSettings.Game;
 
-            // Recreate the context so this instance can be queried after Save()
             _filesByFolder = null;
             _lastSearch = null;
-            _context.Dispose();
-            _context = new CacheDbContext(_dbOptions);
-            _context.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+
+            // Recreate _db so this instance can be queried after Save()
+            _db.Dispose();
+            _db = new CacheDbContext(_dbOptions);
+            _db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
         }
 
         /// <summary>
@@ -268,6 +266,9 @@ namespace Shared.Core.PackFiles.Models.Containers
                 SystemFilePath = cacheInfo.SystemFilePath,
             };
             container.PackFileSettings.Game = game;
+
+            // Without this EF opens and closes the cache file again for every query
+            container._db.Database.OpenConnection();
 
             if (!string.IsNullOrEmpty(cacheInfo.SourcePackFilePaths))
             {
@@ -367,7 +368,7 @@ namespace Shared.Core.PackFiles.Models.Containers
             var fingerprint = "factory_fp";
             using (var temp = new CachedPackFileContainer(containerName, dbOptions))
             {
-                temp.Save(fingerprint, source);
+                temp.Save(fingerprint, source, []);
             }
 
             var result = CreateFromFingerPrint(dbOptions, fingerprint)!;
@@ -377,16 +378,24 @@ namespace Shared.Core.PackFiles.Models.Containers
 
         public void Dispose()
         {
-            _context.Dispose();
+            _db.Dispose();
             _keepAliveConnection?.Dispose();
             _keepAliveConnection = null;
+        }
+
+        // The cache has every language's files. Until this is called, only those that every language uses can be found.
+        public void UseLanguage(GameLanguageHelper gameLanguageHelper)
+        {
+            _db.TextLanguage = gameLanguageHelper.TextLanguage.ToString();
+            _db.AudioLanguage = gameLanguageHelper.AudioLanguage.ToString();
+            SourcePackFilePaths.RemoveWhere(path => gameLanguageHelper.ShouldLoad(path) == false);
         }
 
         public int GetFileCount()
         {
             lock (_dbLock)
             {
-                return Db.Files.Count();
+                return _db.Files.Count();
             }
         }
 
@@ -396,7 +405,7 @@ namespace Shared.Core.PackFiles.Models.Containers
             CachedFileEntity? entry;
             lock (_dbLock)
             {
-                entry = Db.Files.FirstOrDefault(f => f.RelativePath == lowerPath);
+                entry = _db.Files.FirstOrDefault(f => f.RelativePath == lowerPath);
             }
 
             return entry != null ? ToPackFile(entry) : null;
@@ -407,7 +416,7 @@ namespace Shared.Core.PackFiles.Models.Containers
             var lowerPath = PathNormalization.NormalizeFileName(path);
             lock (_dbLock)
             {
-                return Db.Files.Any(f => f.RelativePath == lowerPath);
+                return _db.Files.Any(f => f.RelativePath == lowerPath);
             }
         }
 
@@ -416,15 +425,13 @@ namespace Shared.Core.PackFiles.Models.Containers
             if (file.DataSource is not PackedFileSource source)
                 return null;
 
-            // The pack loader lowercases every path, so every name in the cache is lowercase. Comparing the column itself to the
-            // lowered name, not lower() of it, lets SQLite use its FileName index: lowering the column read all 750,000 rows of
-            // the game's cache, 100 ms for one of its own files and 300 ms for anyone else's, on every lookup.
-            var name = file.Name.ToLowerInvariant();
+            // Names are stored in lowercase. Calling ToLower on the column would stop SQLite from using its index.
+            var lowerName = file.Name.ToLower();
             CachedFileEntity? entry;
             lock (_dbLock)
             {
-                entry = Db.Files.FirstOrDefault(f =>
-                    f.FileName == name &&
+                entry = _db.Files.FirstOrDefault(f =>
+                    f.FileName == lowerName &&
                     f.SourcePackFilePath == source.Parent.FilePath &&
                     f.Offset == source.Offset &&
                     f.Size == source.Size &&
@@ -443,7 +450,7 @@ namespace Shared.Core.PackFiles.Models.Containers
             List<CachedFileEntity> entries;
             lock (_dbLock)
             {
-                entries = Db.Files
+                entries = _db.Files
                     .Where(f => f.Extension == extention)
                     .ToList();
             }
@@ -451,19 +458,15 @@ namespace Shared.Core.PackFiles.Models.Containers
             return ToPackFiles(entries);
         }
 
-        // The Browse dialog asks the same thing every time it opens, every .dds and .png, and reading the game's 89,000 of
-        // them took 0.6 s of every click. The last answer is kept until Save, and callers share it, so must not change it.
-        (string Key, List<(string Path, PackFile File)> Files)? _lastSearch;
-
         public List<(string Path, PackFile File)> SearchFiles(string? textFilter, IReadOnlyList<string>? extensions)
         {
-            var key = (textFilter ?? "") + "\0" + string.Join("\0", extensions ?? []);
+            var key = string.Join('\0', [textFilter, .. extensions ?? []]);
             lock (_dbLock)
             {
-                if (_lastSearch is { } last && last.Key == key)
-                    return last.Files;
+                if (_lastSearch?.Key == key)
+                    return _lastSearch.Value.Files;
 
-                IQueryable<CachedFileEntity> query = Db.Files;
+                IQueryable<CachedFileEntity> query = _db.Files;
 
                 if (extensions != null && extensions.Count > 0)
                 {
@@ -488,12 +491,8 @@ namespace Shared.Core.PackFiles.Models.Containers
             var escaped = text.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_");
             var pattern = PackFileListSearch.IsPattern(text) ? "%" + escaped.Replace('*', '%').Replace('?', '_') : $"%{escaped}%";
             lock (_dbLock)
-                return Db.Files.Select(f => f.RelativePath).Where(x => EF.Functions.Like(x, pattern, "!")).ToList();
+                return _db.Files.Select(f => f.RelativePath).Where(x => EF.Functions.Like(x, pattern, "!")).ToList();
         }
-
-        // Every Browse dialog builds its tree from this, and listing the game's 750,000 files took 1.3 s of every click. The
-        // cache cannot change but by Save, which drops it. Callers share the one listing, so must not change it.
-        SortedDictionary<string, List<string>>? _filesByFolder;
 
         public SortedDictionary<string, List<string>> GetAllFilesByFolder()
         {
@@ -503,7 +502,7 @@ namespace Shared.Core.PackFiles.Models.Containers
                 if (_filesByFolder != null)
                     return _filesByFolder;
 
-                var rows = Db.Files
+                var rows = _db.Files
                     .Select(f => new { f.FolderPath, f.FileName })
                     .ToList();
 
@@ -516,7 +515,8 @@ namespace Shared.Core.PackFiles.Models.Containers
                 }
 
                 _logger.Here().Information("Getting all files from cached container took {ElapsedMilliseconds} ms", time.ElapsedMilliseconds);
-                return _filesByFolder = sorted;
+                _filesByFolder = sorted;
+                return sorted;
             }
         }
 
@@ -526,7 +526,7 @@ namespace Shared.Core.PackFiles.Models.Containers
             List<CachedFileEntity> entries;
             lock (_dbLock)
             {
-                entries = Db.Files.ToList();
+                entries = _db.Files.ToList();
             }
             _logger.Here().Information("Getting all files from cached container took {ElapsedMilliseconds} ms", time.ElapsedMilliseconds);
 

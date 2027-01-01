@@ -3,7 +3,6 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Editors.AnimationMeta.Presentation;
-using Editors.Audio.Shared.GameInformation.Warhammer3;
 using Editors.Audio.Shared.Storage;
 using Editors.Audio.SoundTriggers;
 using Editors.Shared.Core.Common;
@@ -104,7 +103,7 @@ namespace Editors.SuperView
             _ui = SynchronizationContext.Current;
             LoadSounds = token => Task.Run(() =>
             {
-                audio.Load([Wh3LanguageInformation.GetLanguageAsString(Wh3Language.EnglishUK)]);
+                audio.LoadGameLanguage();
                 token.ThrowIfCancellationRequested();
                 var tags = AudioMetadataTags.Read(_packFileService);
                 return new SoundTriggerResolver(tags.Find, id => audio.GetHircs(id).ToList(), id => audio.FindWem(id.ToString()) != null);
