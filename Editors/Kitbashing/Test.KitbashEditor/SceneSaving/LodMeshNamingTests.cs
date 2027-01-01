@@ -17,9 +17,9 @@ namespace Test.KitbashEditor.SceneSaving
         [TestCase(LodStrategy.AssetEditor, "gondor_shield_lod1", "gondor_shield")]
         [TestCase(LodStrategy.Lod0ForAll, "gondor_shield", "gondor_shield")]
         [TestCase(LodStrategy.Lod0ForAll, "gondor_shield_LOD12", "gondor_shield")]
-        [TestCase(LodStrategy.Lod0ForAll, "a_mesh_name_of_27_character", "a_mesh_name_of_27_character")]
-        [TestCase(LodStrategy.Lod0ForAll, "a_mesh_name_of_28_characters", "a_mesh_name_of_28_character")]
-        [TestCase(LodStrategy.AssetEditor, "a_mesh_name_of_32_characters_abc", "a_mesh_name_of_32_character")]
+        [TestCase(LodStrategy.Lod0ForAll, "a_mesh_name_of_26_letters_", "a_mesh_name_of_26_letters_")]
+        [TestCase(LodStrategy.Lod0ForAll, "a_mesh_name_of_27_character", "a_mesh_name_of_27_characte")]
+        [TestCase(LodStrategy.AssetEditor, "a_mesh_name_of_32_characters_abc", "a_mesh_name_of_32_characte")]
         [TestCase(LodStrategy.Lod0ForAll, "a_mesh_name_of_30_bytes_\u00e9\u00e9\u00e9", "a_mesh_name_of_30_bytes_\u00e9")]
         public void AutomaticLods_UseOneBasedSuffix_InSceneAndSavedModel(LodStrategy strategy, string sourceName, string expectedBaseName)
         {

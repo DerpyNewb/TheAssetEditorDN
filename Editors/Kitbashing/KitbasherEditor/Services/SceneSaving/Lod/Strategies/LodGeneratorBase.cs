@@ -10,8 +10,8 @@ namespace Editors.KitbasherEditor.Services.SceneSaving.Lod.Strategies
 {
     public abstract class LodGeneratorBase
     {
-        // The bytes a rigid model has for a mesh name. Saving cuts off the rest.
-        private const int MaxMeshNameBytes = 32;
+        // A rigid model has 32 bytes for a mesh name, and the last stays zero as in the game's own. Saving cuts off the rest.
+        private const int MaxMeshNameBytes = 31;
 
         private readonly ILogger _logger;
 
